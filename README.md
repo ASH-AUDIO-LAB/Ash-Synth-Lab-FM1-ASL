@@ -8,6 +8,17 @@ Felucca is open-source custom synthesizer firmware for the **M-VAVE FM-1**.
 
 The FM-1 is the only supported hardware target. This project does not provide, maintain, or accept requests for ports to other devices or software platforms.
 
+## ASH Volca-Killer fork
+
+This repository is the independent **ASH Volca-Killer** customisation of Felucca for the M-VAVE FM-1.
+
+- Project author / alias: **Andoni Sanmamed Hurtado — ASH** ([`@ash_techno`](https://instagram.com/ash_techno)).
+- Direction: hypnotic, dark and acid techno sound design, with MIDI-clock synchronisation to an external Roland TR-8.
+- Firmware base: [Hügelton Instruments / Felucca](https://github.com/hugelton/Felucca). Original copyright notices, third-party notices and licences remain in force.
+- Current implementation status and hardware constraints: [ASH_VOLCA_KILLER.md](ASH_VOLCA_KILLER.md).
+
+The ASH splash screen is a brief boot identity screen; it is not a claim that the full custom DSP and editor feature set is already implemented.
+
 ## Install
 
 **Stable release: 1.8.4.** Connect your FM-1 by USB and use the [web installer](https://hugelton.github.io/Felucca/) in Chrome or Edge. The installer offers a way back to the official V15 or V16 firmware. Back up your projects and presets before changing firmware.
