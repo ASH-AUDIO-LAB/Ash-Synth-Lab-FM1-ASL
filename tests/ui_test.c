@@ -10123,6 +10123,8 @@ static int test_ash_melodic_grid(void)
     bad += check("ASH melodic grid only enters on explicit STEP REC", melodic_grid_on() && song.grid == 4u);
     tap_key(key_at(0, 0));
     bad += check("ASH melodic grid: white step 1 adds the last LIVE note", t->step[0].n == 1u && t->step[0].note[0] == 64u);
+    t->seq_idx = 1u; /* move the playhead away so the active hit is steadily visible */
+    bad += check("ASH melodic grid: active step lights its white key", (key_leds(0) & (1u << key_at(0, 0))) != 0u);
     tap_key(key_at(0, 0));
     bad += check("ASH melodic grid: same step toggles that note off", t->step[0].n == 0u && t->step[0].time == ST_REST);
     tap_key(key_at(1, GK_PGUP));
