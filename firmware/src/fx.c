@@ -14,15 +14,19 @@ static const int32_t ASH_EQ_GAIN[25] = {
     26029, 29205, 32768, 36766, 41252, 46286, 51934, 58271, 65381, 73358,
     82309, 92353, 103622, 116265, 130452
 };
+static inline int32_t ash_eq_mulq15(int32_t x, int32_t g)
+{
+    return (int32_t)(((int64_t)x * g) >> 15);
+}
 static int32_t ash_eq_sample(int32_t x, int32_t *state, const int8_t *gain)
 {
     int32_t band[4], y;
     int64_t sum;
     uint32_t i, active = 0;
-    state[0] += mulq15(x - state[0], ASH_EQ_ALPHA[0]);
-    state[1] += mulq15(x - state[1], ASH_EQ_ALPHA[1]);
-    state[2] += mulq15(x - state[2], ASH_EQ_ALPHA[2]);
-    state[3] += mulq15(x - state[3], ASH_EQ_ALPHA[3]);
+    state[0] += ash_eq_mulq15(x - state[0], ASH_EQ_ALPHA[0]);
+    state[1] += ash_eq_mulq15(x - state[1], ASH_EQ_ALPHA[1]);
+    state[2] += ash_eq_mulq15(x - state[2], ASH_EQ_ALPHA[2]);
+    state[3] += ash_eq_mulq15(x - state[3], ASH_EQ_ALPHA[3]);
     band[0] = state[0];
     band[1] = state[1] - state[0];
     band[2] = state[2] - state[1];
@@ -34,9 +38,9 @@ static int32_t ash_eq_sample(int32_t x, int32_t *state, const int8_t *gain)
         active |= (uint32_t)(db != 0);
         delta = ASH_EQ_GAIN[db + 12] - 32768;
         if (delta > 0)
-            sum += mulq15(band[i], (uint32_t)delta);
+            sum += ash_eq_mulq15(band[i], delta);
         else if (delta < 0)
-            sum -= mulq15(band[i], (uint32_t)-delta);
+            sum -= ash_eq_mulq15(band[i], -delta);
     }
     if (!active)
         return x;
