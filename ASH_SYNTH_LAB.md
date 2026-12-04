@@ -21,7 +21,7 @@ Known repository state at commit `264c058e700c225e890cfa777832aa2343beb120`:
 - ASH preset wrappers exist for **ANALOG, PHASE, LOFI and TRIO**.
 - These banks contain **22 ASH-labelled preset entries**: ANALOG 8, PHASE 4, LOFI 5 and TRIO 5. This is a source-code count, not a claim that every sound has been auditioned on an FM-1.
 - The web editor mock was updated to reflect these banks.
-- The CI workflow for this commit was still running at the last status check. Do not call it passed until its final conclusion and artifact are confirmed.
+- The firmware compilation step passed, but the full regression job **failed**: the golden-render baseline reports 25 new renders and 3 old LOFI renders no longer present. Voice, routing and health checks reported no failures. No installable artifact was published because the regression gate failed. The expected audio baselines must be reviewed and updated only after confirming the preset changes are intentional.
 - The firmware has not been installed or physically tested on the user's FM-1.
 
 ## Target sound families
