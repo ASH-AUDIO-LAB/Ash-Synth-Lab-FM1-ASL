@@ -929,6 +929,7 @@ static int pc_test(void)
         ok = f->preset == 8u && f->p[P_E7] == 7 && fm6_slot[1] == 7u;  /* GLASS FM */
         pc(1, 15); frame();
         ok &= f->preset == 15u && f->p[P_E7] == 2;                     /* SUB MOD */
+        int16_t keep_dtun = f->p[P_E6];                                /* B-bank loads the voice, not the track macros */
         pc(1, 16); frame();                                            /* no bank: ignored */
         bad += check("  FM6: PC 16 is ignored while B1 is absent", f->preset == 15u && f->p[P_E7] == 2);
         fm6_bank_used = 1u | 1u << 5;
@@ -937,7 +938,7 @@ static int pc_test(void)
         fm6_unpack(FM6_FACTORY[2], v);
         bad += check("  FM6: PC 16 loads B1 and preserves the preset's other parameters",
                      f->p[P_E7] == (int16_t)(FM6_OWN + 1u) && fm6_slot[1] == FM6_OWN + 1u && pc_bank_k == 0u &&
-                     !memcmp(v, fm6_patch[1], FP_SIZE) && f->p[P_E6] == 30 && f->preset == 15u);
+                     !memcmp(v, fm6_patch[1], FP_SIZE) && f->p[P_E6] == keep_dtun && f->preset == 15u);
         pc(1, 17); frame();                                            /* empty B2 */
         bad += check("  FM6: empty B2 is ignored", f->p[P_E7] == (int16_t)(FM6_OWN + 1u));
         pc(1, 21); frame();                                            /* B6 */
