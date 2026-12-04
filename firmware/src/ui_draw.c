@@ -930,7 +930,7 @@ static void draw_foot(void)
     if (grid_on())
         sig += 0x51EDu + (uint32_t)black_held(GK_ACC) * 977u;
     if (melodic_grid_on())
-        sig += 0xA51Du + (uint32_t)seq_last_note() * 977u;
+        sig += 0xA51Du + (uint32_t)seq_last_note(t) * 977u;
     help = ui.help_t && !ui.ml.on ? help_page() : 0;   /* 1.5, HELP ON: the page's hint for ~2 s after it was entered
                                                        * (not while MIDI LEARN shows its line) */
     if (help)
