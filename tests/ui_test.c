@@ -1457,6 +1457,22 @@ static int test_categories(void)
                  ENGINES[7]->npresets == 10u && ENGINES[8]->npresets == 8u &&
                  ENGINES[9]->npresets == 14u && ENGINES[11]->npresets == 10u &&
                  ENGINES[12]->npresets == 16u);
+    /* ASH SYNTH LAB: validate all eight engine controls for every preset in all eleven banks. */
+    ok = 1;
+    {
+        static const uint8_t ash_engines[] = {0, 2, 3, 4, 5, 6, 7, 8, 9, 11, 12};
+        uint32_t a;
+        for (a = 0; a < NELEM(ash_engines); a++) {
+            const engine_t *en = ENGINES[ash_engines[a]];
+            for (k = 0; k < en->npresets; k++) {
+                const preset_t *p = &en->presets[k];
+                uint32_t q;
+                for (q = 0; q < 8u; q++)
+                    ok &= p->e[q] >= en->edit[q].min && p->e[q] <= en->edit[q].max;
+            }
+        }
+    }
+    bad += check("ASH banks: every preset keeps all eight engine controls inside their real ranges", ok);
     /* FM6 presets must point at real factory patches, with every macro inside its control range. */
     ok = 1;
     for (k = 0; k < ENGINES[12]->npresets; k++) {
