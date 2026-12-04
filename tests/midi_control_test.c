@@ -923,25 +923,31 @@ static int pc_test(void)
         pc(1, 4); frame();
         ok = f->preset == 4 && f->p[P_E7] == 4 && fm6_slot[1] == 4u && f->p[P_E6] == 30;   /* PAD: F5, DTUN 30 */
         bad += check("  FM6: 0..7 its presets (PC 4: PAD, SLOT F5, its DTUN)", ok);
+        /* The ASH FM6 bank has 16 Program Change presets: the original eight plus
+         * eight ASH profiles. The external voice bank therefore starts at PC 16. */
         pc(1, 8); frame();
-        ok = f->p[P_E7] == 4 && fm6_slot[1] == 4u;
+        ok = f->preset == 8u && f->p[P_E7] == 7 && fm6_slot[1] == 7u;  /* GLASS FM */
+        pc(1, 15); frame();
+        ok &= f->preset == 15u && f->p[P_E7] == 2;                     /* SUB MOD */
+        pc(1, 16); frame();                                            /* no bank: ignored */
+        ok &= f->preset == 15u && f->p[P_E7] == 2;
         fm6_bank_used = 1u | 1u << 5;
         fm6_bank_read = pc_bank_read;
-        pc(1, 8); frame();
+        pc(1, 16); frame();                                            /* B1 */
         fm6_unpack(FM6_FACTORY[2], v);
         ok &= f->p[P_E7] == (int16_t)(FM6_OWN + 1u) && fm6_slot[1] == FM6_OWN + 1u && pc_bank_k == 0u &&
-              !memcmp(v, fm6_patch[1], FP_SIZE) && f->p[P_E6] == 30 && f->preset == 4;
-        pc(1, 9); frame();
+              !memcmp(v, fm6_patch[1], FP_SIZE) && f->p[P_E6] == 30 && f->preset == 15u;
+        pc(1, 17); frame();                                            /* empty B2 */
         ok &= f->p[P_E7] == (int16_t)(FM6_OWN + 1u);
-        pc(1, 13); frame();
+        pc(1, 21); frame();                                            /* B6 */
         ok &= f->p[P_E7] == (int16_t)(FM6_OWN + 6u) && pc_bank_k == 5u;
-        pc(1, 8u + FM6_NBANK); frame();
+        pc(1, 48); frame();                                            /* past B32 */
         ok &= f->p[P_E7] == (int16_t)(FM6_OWN + 6u);
         pc(1, 0); frame();
         ok &= f->p[P_E7] == 0 && fm6_slot[1] == 0u && f->p[P_E6] == 0;
         fm6_bank_used = 0;
         fm6_bank_read = 0;
-        bad += check("  FM6: 8.. the voice bank B1..B32 through SLOT (the rest stays), an empty or no bank ignored", ok);
+        bad += check("  FM6: all 16 ASH presets precede B1..B32; empty bank slots and PC past B32 are ignored", ok);
     }
 
     /* ROUT */
