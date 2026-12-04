@@ -358,13 +358,19 @@ class Builder:
             L.append(f"#define SMP_PERC_SLOT {PERC_SLOT}   /* once PERC (the GM kit): an alias, its sounds load as DRUM */")
         L.append("/* the initializers from SMP_NPRESETS on (the retired PERC's alias) are outside factory browsing */")
         L.append("static const preset_t SMP_PRESET_TABLE[] = {")
-        for i, (name, _, _) in enumerate(named):
+
+        def append_factory_preset(i, name):
             k = self.kinds.get(name, "wave")
             a, d, s_, r = ENV[k]
             loop = 0 if k == "kit" else 1
             pat = ", PAT(12)" if k == "kit" else ""     # a kit: engines.c PATTERNS[11] BEAT
             si = self.alias.get(i, i)                   # an alias: the original's preset (hidden by its name)
             L.append(f'    {{"{name}", {{{si}, 0, 0, {loop}, 127, 0, 0, 0}}, {{{a}, {d}, {s_}, {r}}}, 0, 0{pat}}},')
+
+        # Browse only the original factory presets before the retired PERC slot.
+        # The PERC alias initializer stays after SMP_NPRESETS, outside factory browsing.
+        for i, (name, _, _) in enumerate(named[:perc]):
+            append_factory_preset(i, name)
         # ASH SYNTH LAB profiles: original sample sets, with alternate tuning / tone.
         ash = [
             ("ASH PIANO", 0, 0, 0, 1, 118, 0),
@@ -381,6 +387,10 @@ class Builder:
                 L.append(f'    {{"{name}", {{{si}, {tune}, {bits}, {loop}, {cut}, 0, {drv}, 0}}, {{0, 70, 100, 45}}, 0, 0}},')
             else:
                 L.append(f'    {{"{name}", {{0, {tune}, {bits}, {loop}, {cut}, 0, {drv}, 0}}, {{0, 70, 100, 45}}, 0, 0}},')
+        # Keep retired aliases in the generated table for compatibility, but after
+        # the browsable factory + ASH entries so every ASH preset is reachable.
+        for i, (name, _, _) in enumerate(named[perc:], start=perc):
+            append_factory_preset(i, name)
         L.append("};")
         orig = [self.alias.get(i, i) for i in range(len(named))]
         L.append("/* SET i plays SMP_SET_ORIG[i]: != i for a retired set kept as an alias (its preset i too) */")
