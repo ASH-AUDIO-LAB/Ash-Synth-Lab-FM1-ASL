@@ -4954,22 +4954,23 @@ static int test_step_preview_chord_entry(void)
     bad += check("STEP PREVIEW never writes: the steps, the arming and the motion as they were", ok);
     song.playing = 1;
     turn(EN_K1, 2);
-    ok = ui.cursor == 3u && !aud_req;
+    bad += check("STEP PREVIEW: cursor moves while playing without queuing an audition", ui.cursor == 3u && !aud_req);
     aud_req = (uint16_t)(3u << 8 | 1u);                 /* (one asked for just before PLAY: dropped) */
     blocks(1);
-    ok &= !aud_req && !gated(t, 60);
+    bad += check("STEP PREVIEW: an audition queued before PLAY is discarded", !aud_req && !gated(t, 60));
     song.playing = 0;
     blocks(div_samples(2) / CTL + 2u);
     song.rec = 1u;                                      /* armed: step recording, stopped: it sounds */
     turn(EN_K1, 1);
     blocks(1);
-    ok &= ui.cursor == 4u && gated(t, 67) == 1u && !memcmp(before, t->step, sizeof before);
+    bad += check("STEP PREVIEW: armed and stopped, moving to a note previews it without editing",
+                 ui.cursor == 4u && gated(t, 67) == 1u && !memcmp(before, t->step, sizeof before));
     blocks(div_samples(2) / CTL + 2u);
     tap_k(7);                                           /* step entry's moving on (HOLD): no preview */
     blocks(1);
-    ok &= ui.cursor == 5u && t->step[4].note[0] == kb_map(t, 7) && !aud_req;
+    bad += check("STEP PREVIEW: entering a note advances the cursor without previewing the next step",
+                 ui.cursor == 5u && t->step[4].note[0] == kb_map(t, 7) && !aud_req);
     song.rec = 0;
-    bad += check("STEP PREVIEW: not while playing (live recording included); armed and stopped it sounds; step entry's move does not", ok);
     /* the DRUM grid: KNOB 1 STEP sounds the step's hits */
     ui_power_on();
     menu_put(MI_PREVIEW, 1);
@@ -5510,6 +5511,7 @@ static int test_play_leds(void)
     t->step[1] = (step_t){.note = {100}, .n = 1, .time = ST_NOTE};
     trk[1].step[0] = (step_t){.note = {67}, .n = 1, .time = ST_NOTE};
     t->seq_active = trk[1].seq_active = 1;
+    song.grid = 0u;                                  /* this test reads LEDs without running ui_input() */
     bad += check("stopped, nothing held: no key lit", key_leds(0) == 0u && play_leds() == 0u);
     seq_start();
     events_block(CTL);

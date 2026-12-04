@@ -930,24 +930,24 @@ static int pc_test(void)
         pc(1, 15); frame();
         ok &= f->preset == 15u && f->p[P_E7] == 2;                     /* SUB MOD */
         pc(1, 16); frame();                                            /* no bank: ignored */
-        ok &= f->preset == 15u && f->p[P_E7] == 2;
+        bad += check("  FM6: PC 16 is ignored while B1 is absent", f->preset == 15u && f->p[P_E7] == 2);
         fm6_bank_used = 1u | 1u << 5;
         fm6_bank_read = pc_bank_read;
         pc(1, 16); frame();                                            /* B1 */
         fm6_unpack(FM6_FACTORY[2], v);
-        ok &= f->p[P_E7] == (int16_t)(FM6_OWN + 1u) && fm6_slot[1] == FM6_OWN + 1u && pc_bank_k == 0u &&
-              !memcmp(v, fm6_patch[1], FP_SIZE) && f->p[P_E6] == 30 && f->preset == 15u;
+        bad += check("  FM6: PC 16 loads B1 and preserves the preset's other parameters",
+                     f->p[P_E7] == (int16_t)(FM6_OWN + 1u) && fm6_slot[1] == FM6_OWN + 1u && pc_bank_k == 0u &&
+                     !memcmp(v, fm6_patch[1], FP_SIZE) && f->p[P_E6] == 30 && f->preset == 15u);
         pc(1, 17); frame();                                            /* empty B2 */
-        ok &= f->p[P_E7] == (int16_t)(FM6_OWN + 1u);
+        bad += check("  FM6: empty B2 is ignored", f->p[P_E7] == (int16_t)(FM6_OWN + 1u));
         pc(1, 21); frame();                                            /* B6 */
-        ok &= f->p[P_E7] == (int16_t)(FM6_OWN + 6u) && pc_bank_k == 5u;
+        bad += check("  FM6: PC 21 loads B6", f->p[P_E7] == (int16_t)(FM6_OWN + 6u) && pc_bank_k == 5u);
         pc(1, 48); frame();                                            /* past B32 */
-        ok &= f->p[P_E7] == (int16_t)(FM6_OWN + 6u);
+        bad += check("  FM6: PC 48 past B32 is ignored", f->p[P_E7] == (int16_t)(FM6_OWN + 6u));
         pc(1, 0); frame();
-        ok &= f->p[P_E7] == 0 && fm6_slot[1] == 0u && f->p[P_E6] == 0;
+        bad += check("  FM6: PC 0 returns to factory slot 0", f->p[P_E7] == 0 && fm6_slot[1] == 0u && f->p[P_E6] == 0);
         fm6_bank_used = 0;
         fm6_bank_read = 0;
-        bad += check("  FM6: all 16 ASH presets precede B1..B32; empty bank slots and PC past B32 are ignored", ok);
     }
 
     /* ROUT */
