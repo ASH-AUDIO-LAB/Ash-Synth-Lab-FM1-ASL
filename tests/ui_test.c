@@ -10142,7 +10142,7 @@ static int test_ash_melodic_grid(void)
     tap_key(key_at(0, 0));
     bad += check("ASH melodic grid: page 4 step 1 edits absolute step 49", t->step[48].n == 1u && t->step[48].note[0] == 64u);
     tap_key(key_at(1, GK_PGUP));
-    bad += check("ASH melodic grid: page navigation stays within four pages", ui.bank == 3u);
+    bad += check("ASH melodic grid: page navigation wraps from page 4 to page 1", ui.bank == 0u);
     song.playing = 0;
     song.rec = 0;
     step_record_mask = 0;
