@@ -4634,6 +4634,7 @@ static int test_step_rec(void)
         ok = song.playing && (song.rec & 1u) && !(step_record_mask & 1u) && live_rec_sel();
         bad += check("#256 SEQ+REC again: returns to LIVE REC without stopping playback", ok);
     }
+    cursor_set(4);                                                    /* #256 advanced the cursor; restore #133's fixture */
     stop_transport();
     press(B_REC);                                                     /* disarm: the keys only play again */
     memcpy(before, t->step, sizeof before);
