@@ -833,6 +833,19 @@ static void sound_name(const track_t *t, char *b)
         str_cpy(b, e->presets[t->preset % e->npresets].name, 16);
 }
 
+/* The sequencer's three visible input states. Kept separate from button handling so drawing cannot
+ * change recording behaviour; the host UI tests exercise every state. */
+static const char *seq_mode_label(void)
+{
+    if (ui.home || cur_page()->graph != GR_ROLL || drum_track(TSEL))
+        return 0;
+    if (!((song.rec >> song.sel) & 1u))
+        return "LIVE";
+    if (((step_record_mask >> song.sel) & 1u) || (!song.playing && !seq_counting()))
+        return "STEP";
+    return "REC";
+}
+
 static void draw_foot(void)
 {
     char s[48], pn[16], ti[20], ln[24];
@@ -847,19 +860,11 @@ static void draw_foot(void)
         str_cpy(ti, "HOME", sizeof ti);
     else                                               /* page title + number in its family: "ENV DEST 2/2" */
         page_title(ti);
-    /* ASH SYNTH LAB: make the three keyboard/recording states explicit without changing Felucca's controls.
-     * LIVE: keys only play; REC: armed live recording follows the playhead; STEP: armed cursor entry.
-     * A stopped, armed piano roll is STEP entry; SEQ+REC selects STEP while playing. The DRUM grid keeps its
-     * existing page title and dedicated step-key hints. */
-    if (!ui.home && pg->graph == GR_ROLL && !drum_track(t)) {
-        uint32_t armed = (song.rec >> song.sel) & 1u;
-        str_cpy(ti, "LIVE", sizeof ti);
-        if (armed) {
-            if (((step_record_mask >> song.sel) & 1u) || (!song.playing && !seq_counting()))
-                str_cpy(ti, "STEP", sizeof ti);
-            else
-                str_cpy(ti, "REC", sizeof ti);
-        }
+    /* ASH SYNTH LAB: visible state only; the original Felucca input gestures remain untouched. */
+    {
+        const char *mode = seq_mode_label();
+        if (mode)
+            str_cpy(ti, mode, sizeof ti);
     }
     str_cpy(s, ename, sizeof s);
     s[str_len(s) + 1u] = 0;
