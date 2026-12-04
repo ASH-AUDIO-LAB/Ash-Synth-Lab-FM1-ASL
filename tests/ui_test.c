@@ -10341,7 +10341,7 @@ static int test_ash_melodic_grid(void)
     song.playing = 1;
     song.rec = 1;
     step_record_mask = 2u;
-    last_note[song.sel] = 67u;
+    seq_set_last_note(&trk[1], 67u);
     bad += check("ASH melodic grid: LIVE note memory is independent per track",
                  seq_last_note(&trk[0]) == 64u && seq_last_note(&trk[1]) == 67u);
     frame();
