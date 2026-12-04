@@ -1704,7 +1704,7 @@ static void draw_ash_eq(void)
             fmt_int(value, v);
         }
         str_cpy(value + str_len(value), " dB", sizeof value - str_len(value));
-        draw_text_box(x, 112, 54, &AF_L, value, T_THEME, 1);
+        draw_text_box(x, 112, 54, &AF_M, value, T_THEME, 1);
     }
     draw_text_box(0, 178, 240, &AF_S, "KNOBS 1-4: -12 TO +12 dB", T_MID, 1);
     draw_text_box(0, 206, 240, &AF_S, "HOLD OCT- + OCT+ TO EXIT", T_THEME, 1);
