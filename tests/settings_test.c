@@ -152,7 +152,7 @@ int main(void)
         persist_t q;
         uint32_t b;
         p = original; p.magic = 0x50455233u;            /* PER3 (no favorites): 0 */
-        assert(settings_import(&p, sizeof p - sizeof p.favorites) == 2 && favorites.factory[15][28] == 0u);
+        assert(settings_import(&p, sizeof p - sizeof p.favorites - sizeof p.eq_track - sizeof p.eq_master) == 2 && favorites.factory[15][28] == 0u);
         for (b = 0; b < 256u; b++) {
             uint32_t f, want = b;
             for (f = 0; f < 3u; f++)
@@ -168,7 +168,7 @@ int main(void)
          * older record = ON; set = OFF, kept as saved with the other flags */
         persist_t q;
         p = original; p.magic = 0x50455233u;
-        assert(settings_import(&p, sizeof p - sizeof p.favorites) == 2 && !(favorites.factory[15][30] & 128u));
+        assert(settings_import(&p, sizeof p - sizeof p.favorites - sizeof p.eq_track - sizeof p.eq_master) == 2 && !(favorites.factory[15][30] & 128u));
         p = original; p.favorites.factory[15][30] = 128u | 64u | 1u;
         assert(settings_import(&p, sizeof p) == 1 && favorites.factory[15][30] == (128u | 64u | 1u));
         q = p; settings_export(&q); assert(q.favorites.factory[15][30] == (128u | 64u | 1u));
@@ -180,7 +180,7 @@ int main(void)
         persist_t q;
         uint32_t i;
         p = original; p.magic = 0x50455233u;
-        assert(settings_import(&p, sizeof p - sizeof p.favorites) == 2);
+        assert(settings_import(&p, sizeof p - sizeof p.favorites - sizeof p.eq_track - sizeof p.eq_master) == 2);
         for (i = 14; i < 24u; i++) assert(favorites.factory[15][i] == 0u);
         p = original;
         for (i = 14; i < 24u; i++) p.favorites.factory[15][i] = (uint8_t)(i * 37u + 5u);
@@ -198,7 +198,7 @@ int main(void)
         persist_t q;
         uint32_t i;
         p = original; p.magic = 0x50455233u;
-        assert(settings_import(&p, sizeof p - sizeof p.favorites) == 2);
+        assert(settings_import(&p, sizeof p - sizeof p.favorites - sizeof p.eq_track - sizeof p.eq_master) == 2);
         for (i = 0; i < 32u; i++) assert(favorites.factory[14][i] == 0u);
         p = original;
         for (i = 0; i < 32u; i++) p.favorites.factory[14][i] = (uint8_t)(i * 29u + 3u);
