@@ -6,7 +6,7 @@
  * unity settings remain transparent and the filters run at the audio rate. */
 int8_t ash_eq_track[NTRK][4];
 int8_t ash_eq_master[4];
-static int32_t ash_eq_track_state[NTRK][4];
+static int32_t ash_eq_track_state[NTRK][2][4];
 static int32_t ash_eq_master_state[2][4];
 static uint8_t ash_eq_master_active;
 static const uint16_t ASH_EQ_ALPHA[4] = {279u, 1147u, 9819u, 24885u}; /* 60, 250, 2500, 10000 Hz @ 44.1 kHz */
@@ -52,16 +52,16 @@ static int32_t ash_eq_sample(int32_t x, int32_t *state, const int8_t *gain)
     y = (int32_t)sum;
     return y;
 }
-static void ash_eq_track_block(track_t *t, int32_t *b, uint32_t n)
+static void ash_eq_track_block(track_t *t, int32_t *b, uint32_t n, uint32_t channel)
 {
     uint32_t i, k = (uint32_t)(t - trk);
-    if (k >= NTRK) return;
+    if (k >= NTRK || channel > 1u) return;
     if (!(ash_eq_track[k][0] | ash_eq_track[k][1] | ash_eq_track[k][2] | ash_eq_track[k][3])) {
-        memset(ash_eq_track_state[k], 0, sizeof ash_eq_track_state[k]);
+        memset(ash_eq_track_state[k][channel], 0, sizeof ash_eq_track_state[k][channel]);
         return;
     }
     for (i = 0; i < n; i++)
-        b[i] = ash_eq_sample(b[i], ash_eq_track_state[k], ash_eq_track[k]);
+        b[i] = ash_eq_sample(b[i], ash_eq_track_state[k][channel], ash_eq_track[k]);
 }
 
 /* Effects: per-track DIST and INSERT (1.5), then sends into three
@@ -911,7 +911,8 @@ static __attribute__((noinline)) void mix_spread(track_t *t, int32_t *b, uint32_
     track_dist(t, b, n);
     if (t->p[P_ITYPE] | t->ins_run)
         track_insert(t, b, n);                          /* (the mono sum, as DIST) */
-    ash_eq_track_block(t, b, n);
+    ash_eq_track_block(t, b, n, 0u);
+    ash_eq_track_block(t, d, n, 1u);       /* keep the stereo side under the same per-track EQ */
     slicer_track_sd(t, b, d, n);
     if ((pf.mute >> (t - trk)) & 1u)
         perf_mute_sd((uint32_t)(t - trk), b, d, n);
