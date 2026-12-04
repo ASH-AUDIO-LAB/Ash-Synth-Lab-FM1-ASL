@@ -253,7 +253,7 @@ static uint32_t melodic_grid_glow(void)
 /* White keys toggle the last LIVE note at one of 16 steps. */
 static void melodic_grid_keys(uint32_t pressed)
 {
-    uint32_t k, len = (uint32_t)TSEL->p[P_SLEN], note = seq_last_note();
+    uint32_t k, len = (uint32_t)TSEL->p[P_SLEN], note = seq_last_note(TSEL);
     for (k = 0; k < 27u; k++) {
         uint32_t p = key_place(k);
         if (!((pressed >> k) & 1u))
@@ -1030,7 +1030,7 @@ static void step_edit(uint32_t slot, int32_t steps)
         break;
     case 1:                                               /* NOTE: transpose the step */
         if (!st->n) {
-            st->note[0] = last_note;
+            st->note[0] = seq_last_note(TSEL);
             st->n = 1;
             st->time = ST_NOTE;
             break;
@@ -1038,7 +1038,7 @@ static void step_edit(uint32_t slot, int32_t steps)
         for (i = 0; i < st->n; i++)
             st->note[i] = (uint8_t)clamp(st->note[i] + steps, 1, 127);
         st->time = ST_NOTE;
-        last_note = st->note[0];
+        seq_set_last_note(TSEL, (uint8_t)st->note[0]);
         break;
     case 2:                                               /* TIME; a note's LEN (1.5: ui.c note_set_len) */
         if (step_on(st)) {
@@ -1379,7 +1379,7 @@ static void seq_entry(uint32_t pressed)
                     st->note[st->n++] = ch[i];
             }
         }
-        last_note = (uint8_t)note;
+        seq_set_last_note(t, (uint8_t)note);
         done = 1;
     }
     f = motion_guard();
