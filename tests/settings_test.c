@@ -5,7 +5,11 @@
 #include <assert.h>
 #define __attribute__(x)
 #define NENGINES 9u
+#define NTRK 4u
 #define UP_SLOTS 32u
+/* settings_persist.c is tested without the audio engine; provide its EQ storage. */
+int8_t ash_eq_track[NTRK][4];
+int8_t ash_eq_master[4];
 #define ENGI_SAMPLE 4u                           /* (core.h: SAMPLE, DRUM, the retired PERC set) */
 #define ENGI_DRUM 10u
 #define SMP_SET_PERC 4u
