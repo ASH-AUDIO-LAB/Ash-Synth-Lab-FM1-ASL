@@ -19,9 +19,11 @@ Serum, Diva and contemporary underground techno are sonic references only. ASH p
 Current development branch: `ash-synth-lab/next-batch` (validation PR #3 is draft; do not merge until CI is clean).
 
 - ASH preset wrappers are present for all **11 target families**: ANALOG (20), PHASE (10), LOFI (10), TRIO (10), WHEEL (10), NOISE (10), VOICE (9), PHYS (14), FM6 (16), GRAIN (8) and SAMPLE (13 after preserving the retired PERC compatibility slot). These are source-code preset counts, not a claim that every sound has been auditioned on an FM-1.
-- The sequencer footer now identifies LIVE / REC / STEP on the piano roll and displays loop steps plus exact 4/4 bar length using all ten stored divisions. Existing Felucca recording gestures are preserved; the added tests cover the mode labels, step recording and loop arithmetic.
+- The sequencer footer identifies LIVE / REC / STEP and displays loop steps plus exact 4/4 bar length using all ten stored divisions. STEP note entry is preserved; ACC toggles the optional 16-step grid.
+- ENV + black key engine selection and the OCT- + OCT+ EQ shortcut are now implemented in source, with regression tests added.
+- Four fixed EQ bands (60 Hz, 250 Hz, 2.5 kHz and 10 kHz), ±12 dB, are implemented per track and on MASTER. EQ settings are stored in the PER5 settings record; older PER4 settings migrate flat.
 - The editor mock is being synchronised with the firmware preset banks.
-- Recent regression fixes preserve SAMPLE's legacy PERC index and update the PHYS / NOISE wrapper checks. The current GitHub run has completed firmware compilation and is in the regression-test stage; its final result and detailed failures are still pending. No installable artifact is approved yet.
+- The latest automated run must still confirm the new control and EQ code. No installable artifact is approved yet.
 - The firmware has not been installed or physically tested on the user's FM-1.
 
 ## Target sound families
@@ -49,7 +51,7 @@ The pitched-track step grid is implemented as an explicit extension of Felucca's
 
 - LIVE remains the normal playing state when STEP REC is not active.
 - SEQ keeps its existing navigation behaviour. In the piano-roll page, the existing SEQ + REC gesture explicitly activates STEP REC.
-- While this mode is active on a pitched track, the 16 white keys represent the 16 steps on the current page. Pressing a key toggles the last note played in LIVE at that step.
+- While STEP REC is active on a pitched track, the original cursor/chord note-entry behaviour remains the default. Press the existing ACC black key to switch to the 16-step grid; the 16 white keys then toggle the last note played in LIVE at each step. Press ACC again to return to note entry.
 - Existing black page-navigation keys move through the pattern. P_SLEN supports up to 64 steps, shown as up to four pages of 16.
 - The footer shows the selected mode and loop length; LEDs show the selected note's hits and the page's playhead.
 - The selected track owns its own step data. The FM-1 has four simultaneous parts/tracks; the eleven ASH engines are selectable sound engines, not eleven simultaneous sequencer tracks.
@@ -75,7 +77,7 @@ The FM-1 has no dedicated SHIFT button. Do not invent one or reassign a control 
 - **EDIT tap:** continues to navigate the EDIT pages; preserve this behaviour.
 - **SEQ layer:** existing sequence tools and LEN / DIV / SWING / GATE controls remain in place.
 - **REC layer:** existing recording shortcuts and click / count-in controls remain in place.
-- **OCT+ / OCT-:** already serve confirmations, layer undo, octave changes and the bootloader update gesture. The proposed long-press EQ shortcut must be designed around these conflicts, not added blindly.
+- **OCT+ + OCT- held for 1.5 s:** opens the four-band EQ for the selected track, or MASTER EQ from HOME. The four knobs set 60 Hz, 250 Hz, 2.5 kHz and 10 kHz from -12 to +12 dB. Repeat the hold to close; other controls also leave the EQ screen.
 - **ENV + black key:** selects one of the eleven ASH engines using the black-key positions in the ASH bank order. Repeating the gesture for the currently selected engine returns to MASTER. A regression test covers all eleven selections and verifies other tracks stay unchanged.
 - In pitched STEP REC, the ACC black key switches between original note entry and the ASH 16-step grid.
 - **LIVE / REC / STEP:** the footer indicators and sequencer gestures are separate from physical button labels; do not add fictional dedicated mode buttons.
@@ -87,8 +89,8 @@ This is an audit of existing mappings plus a regression test, not a claim that t
 - Audit and curate all eleven ASH banks: confirm each preset is valid, distinct and musically useful; sample-based banks must use only available samples.
 - Validate every preset value against engine parameter ranges and category-table lengths.
 - Finish engine-scoped preset browsing while preserving factory presets, user presets, project compatibility and the editor protocol.
-- Finalise the agreed control gestures only after checking conflicts with existing layers, quick actions and MIDI.
-- Design and implement the user-facing EQ with a defined signal path, bands, ranges and CPU budget; the proposed OCT+OCT− long press is not implemented yet.
+- Finish regression coverage for ENV engine selection and OCT EQ hold timing; check conflicts with existing layers, quick actions and MIDI.
+- Measure the new EQ's combined CPU cost, check its response at all four bands, and verify settings migration and persistence.
 - Add regression coverage for bank boundaries, engine switching, gesture timing, simultaneous key presses, preset recall and backwards compatibility.
 - Synchronise the web editor/mock and documentation with ASH SYNTH LAB / ASH AUDIO LAB.
 
