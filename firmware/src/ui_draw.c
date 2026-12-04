@@ -857,7 +857,7 @@ static uint32_t seq_loop_gcd(uint32_t a, uint32_t b)
     }
     return a ? a : 1u;
 }
-static void seq_loop_text(const track_t *t, char *b, uint32_t size)
+void seq_loop_text(const track_t *t, char *b, uint32_t size)
 {
     static const uint16_t DIV_TICKS[10] = {24, 12, 6, 3, 8, 4, 48, 96, 192, 384};
     uint32_t len = (uint32_t)clamp(t->p[P_SLEN], 1, NSTEP);
