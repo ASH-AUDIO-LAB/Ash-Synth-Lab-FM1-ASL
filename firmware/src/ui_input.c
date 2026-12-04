@@ -1714,6 +1714,7 @@ static void ui_input(void)
             if (!eq_hold_start) {
                 eq_hold_start = fm1_ms | 1u;
                 eq_short_pending = 1u;
+                song.octave = 0;                        /* keep the original OCT pair's reset behaviour */
             } else if ((uint32_t)(fm1_ms - eq_hold_start) >= 1500u) {
                 ui.eq_open = 1;
                 eq_short_pending = 0u;
