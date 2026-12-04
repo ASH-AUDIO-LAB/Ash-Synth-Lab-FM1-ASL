@@ -10300,6 +10300,10 @@ static int test_ash_melodic_grid(void)
     bad += check("ASH melodic grid: active step lights its white key", (key_leds(0) & (1u << key_at(0, 0))) != 0u);
     tap_key(key_at(0, 0));
     bad += check("ASH melodic grid: same step toggles that note off", t->step[0].n == 0u && t->step[0].time == ST_REST);
+    t->step[1].time = ST_NOTE; t->step[1].n = 2u; t->step[1].note[0] = 64u; t->step[1].note[1] = 67u;
+    tap_key(key_at(0, 1));
+    bad += check("ASH melodic grid: toggling one chord tone preserves the other note",
+                 t->step[1].n == 1u && t->step[1].note[0] == 67u);
     tap_key(key_at(1, GK_PGUP));
     bad += check("ASH melodic grid: existing black page key selects page 2", ui.bank == 1u);
     tap_key(key_at(0, 0));
