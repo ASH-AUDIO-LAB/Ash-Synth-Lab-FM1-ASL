@@ -1456,6 +1456,23 @@ static int test_categories(void)
                  ENGINES[7]->npresets == 10u && ENGINES[8]->npresets == 8u &&
                  ENGINES[9]->npresets == 14u && ENGINES[11]->npresets == 10u &&
                  ENGINES[12]->npresets == 16u);
+    /* FM6 presets must point at real factory patches, with every macro inside its control range. */
+    ok = 1;
+    for (k = 0; k < ENGINES[12]->npresets; k++) {
+        const preset_t *p = &ENGINES[12]->presets[k];
+        uint32_t q;
+        ok &= p->e[7] >= 0 && p->e[7] < FM6_NFACTORY;
+        for (q = 0; q < 7u; q++)
+            ok &= p->e[q] >= ENGINES[12]->edit[q].min && p->e[q] <= ENGINES[12]->edit[q].max;
+    }
+    bad += check("ASH FM6: every profile loads a real factory patch and uses valid macro values", ok);
+    /* GRAIN's factory and ASH profiles must reference sample sets actually included in this build. */
+    ok = 1;
+    for (k = 0; k < ENGINES[8]->npresets; k++) {
+        uint32_t src = (uint32_t)ENGINES[8]->presets[k].e[0];
+        ok &= src < SMP_NSETS && !smp_set_missing(src);
+    }
+    bad += check("ASH GRAIN: every preset has a real built-in sample source", ok);
 #if FELUCCA_ADPCM
     {   /* 1.8: ADPCM (engine 14, no row of its own) keeps its favourites in settings byte [15][13], through a round trip */
         persist_t p;
