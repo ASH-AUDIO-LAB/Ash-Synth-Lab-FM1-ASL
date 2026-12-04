@@ -48,9 +48,61 @@ static uint8_t eng_mem_owner[NPART];       /* engine index + 1 whose state is in
 #include "eng_adpcm.c"           /* ADPCM: BRR waves and an FIR echo, its DSP ported from snes_spc (adpcm_dsp.c, LGPL-2.1+) */
 #endif
 
+
+/* ASH Volca-Killer: keep Felucca's original analogue presets and add a first bank
+ * of dark/hypnotic/acid profiles. This is a preset-only wrapper around the existing
+ * ANALOG DSP: no new oscillator code, memory layout or flash format is introduced. */
+static const preset_t ASH_ANALOG_PRESETS[] = {
+    /* Original Felucca factory presets (kept in their original order). */
+    {"SAW LEAD", {0, 12, 64, 0, 90, 30, 10, 64}, {4, 70, 100, 50}, 20, 1, FX(0, 10, 45, 30), PAT(4)},
+    {"SOFT PAD", {0, 20, 64, 4, 60, 10, 0, 32}, {80, 90, 110, 95}, 10, 0, FX(0, 60, 20, 70), PAT(5)},
+    {"SQR BASS", {1, 0, 0, 0, 50, 70, 40, 64}, {0, 60, 40, 30}, 30, 1, FX(5, 0, 10, 10), PAT(2)},
+    {"PWM STR", {4, 8, 40, 0, 75, 20, 0, 48}, {60, 80, 110, 85}, 8, 0, FX(0, 50, 20, 60), PAT(5)},
+    {"ACID", {0, 0, 0, 0, 50, 100, 25, 64}, {0, 55, 20, 30}, 48, 1, FX(20, 0, 45, 15), PAT(1)},
+    {"SINE KEY", {3, 6, 50, 0, 127, 0, 0, 0}, {2, 80, 30, 70}, 0, 0, FX(0, 30, 25, 40), PAT(6)},
+    {"RAVE", {4, 30, 64, 0, 85, 20, 30, 64}, {20, 80, 110, 60}, 10, 1, FX(30, 40, 30, 30), PAT(13)},
+    {"SUB BASS", {3, 0, 0, 0, 40, 0, 20, 0}, {0, 60, 100, 20}, 0, 1, FX(0, 0, 0, 10), PAT(8)},
+    {"PLUCK", {0, 8, 50, 0, 30, 40, 0, 64}, {0, 88, 0, 60}, 55, 0, FX(0, 20, 50, 30), PAT(3)},
+    {"BRASS", {0, 10, 64, 0, 45, 20, 10, 64}, {35, 70, 90, 45}, 40, 0, FX(0, 20, 20, 40), PAT(6)},
+    {"WIND", {0, 0, 0, 90, 30, 90, 0, 0}, {60, 90, 60, 80}, 50, 0, FX(0, 30, 30, 70), PAT(5)},
+    {"STRINGS", {0, 25, 64, 0, 70, 10, 0, 32}, {70, 90, 115, 90}, 5, 0, FX(0, 60, 20, 70), PAT(5)},
+    /* ASH profiles: oscillator / filter / envelope / sends / suggested phrase. */
+    {"ASH 303", {0, 0, 0, 0, 50, 105, 35, 64}, {0, 48, 20, 24}, 58, 1, FX(28, 0, 42, 12), PAT(1)},
+    {"TRIBE SUB", {3, 0, 0, 0, 36, 20, 12, 32}, {0, 60, 90, 25}, 0, 1, FX(0, 0, 8, 8), PAT(8)},
+    {"HYPNO PLS", {1, 3, 12, 0, 70, 60, 22, 64}, {4, 60, 45, 45}, 30, 1, FX(8, 12, 24, 14), PAT(2)},
+    {"DARK STAB", {0, 14, 60, 0, 62, 48, 18, 64}, {0, 35, 0, 25}, 50, 0, FX(5, 28, 55, 35), PAT(6)},
+    {"RITUAL SY", {5, 32, 80, 0, 84, 38, 25, 64}, {8, 55, 60, 45}, 32, 1, FX(15, 20, 48, 18), PAT(4)},
+    {"SHAMAN PAD", {2, 20, 64, 0, 55, 24, 0, 48}, {70, 90, 105, 85}, 15, 0, FX(0, 58, 26, 70), PAT(5)},
+    {"GRIT SUB", {6, 5, 90, 0, 45, 85, 55, 48}, {0, 42, 28, 20}, 52, 1, FX(30, 0, 18, 8), PAT(2)},
+    {"GLASS PLK", {3, 10, 48, 0, 80, 20, 8, 64}, {0, 80, 0, 45}, 0, 0, FX(0, 22, 38, 28), PAT(3)},
+};
+
+/* Same ANALOG synthesis engine and controls, with the combined Felucca + ASH preset list. */
+static const engine_t ASH_ANALOG = {
+    .name = "ASH ANALOG",
+    .page_title = {"OSC", "FLT"},
+    .edit = {
+        {"WAVE", F_ENUM, 0, 6, 0, N_ANALOG_WAVE, 0},
+        {"DTN", F_INT, 0, 127, 10, 0, "ct"},
+        {"MIX", F_PCT, 0, 127, 64, 0, 0},
+        {"NOIS", F_PCT, 0, 127, 0, 0, 0},
+        {"CUT", F_CUTOFF, 0, 127, 90, 0, 0},
+        {"RES", F_PCT, 0, 127, 30, 0, 0},
+        {"DRV", F_PCT, 0, 127, 0, 0, 0},
+        {"KTR", F_PCT, 0, 127, 64, 0, 0},
+    },
+    .presets = ASH_ANALOG_PRESETS,
+    .npresets = NELEM(ASH_ANALOG_PRESETS),
+    .knob = {P_E4, P_E5, P_ATK, P_REL},
+    .keep = 0x03,
+    .note_on = analog_note_on,
+    .render = analog_render,
+    .desc = analog_desc,
+};
+
 /* the editor protocol, user presets and projects store these indices: append, never reorder */
 static const engine_t *const ENGINES[NENGINES] = {
-    &ENG_ANALOG,                 /* 0 */
+    &ASH_ANALOG,                 /* 0: Felucca + ASH preset bank */
 #if FELUCCA_FM4
     &ENG_DIGITAL,                /* 1 (ENGI_DIGITAL) */
 #else
