@@ -76,7 +76,8 @@ The FM-1 has no dedicated SHIFT button. Do not invent one or reassign a control 
 - **SEQ layer:** existing sequence tools and LEN / DIV / SWING / GATE controls remain in place.
 - **REC layer:** existing recording shortcuts and click / count-in controls remain in place.
 - **OCT+ / OCT-:** already serve confirmations, layer undo, octave changes and the bootloader update gesture. The proposed long-press EQ shortcut must be designed around these conflicts, not added blindly.
-- **ENV + black key:** not implemented. First map the exact input path and test it against note playing, page navigation and existing EDIT quick actions.
+- **ENV + black key:** not implemented yet. First map the exact input path and test it against note playing, page navigation and existing EDIT quick actions.
+- In pitched STEP REC, the ACC black key switches between original note entry and the ASH 16-step grid.
 - **LIVE / REC / STEP:** the footer indicators and sequencer gestures are separate from physical button labels; do not add fictional dedicated mode buttons.
 
 This is an audit of existing mappings plus a regression test, not a claim that the final ASH control layout is complete.
