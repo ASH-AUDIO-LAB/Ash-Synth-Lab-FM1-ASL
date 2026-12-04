@@ -252,6 +252,71 @@ static const engine_t ASH_NOISE = {
     .knob = {P_E2, P_E3, P_E1, P_REL}, .keep = 0xF3, .desc = noise_desc,
 };
 
+
+/* ASH VOICE: synthetic vowel / formant tones. The original factory patches remain first. */
+static const preset_t ASH_VOICE_PRESETS[] = {
+    {"CHOIR AAH", {0, 0, 0, 0, 40, 22, 60, 0}, {85, 90, 115, 95}, 0, 0, FX(0, 70, 15, 90), PAT(5)},
+    {"VOX LEAD", {32, 0, 0, 2, 90, 8, 72, 0}, {6, 70, 105, 55}, 0, 1, FX(0, 20, 45, 40), PAT(4)},
+    {"WOW BASS", {95, 0, 68, 0, 100, 0, 80, 0}, {0, 70, 70, 30}, 0, 1, FX(10, 0, 10, 10), PAT(8)},
+    {"WHISPER", {0, 95, 88, 3, 50, 120, 50, 0}, {50, 90, 110, 90}, 0, 0, FX(0, 40, 30, 70), PAT(5)},
+    {"ASH HYPNO", {18, 54, 18, -3, 84, 18, 76, 8}, {8, 72, 96, 48}, 0, 1, FX(8, 24, 42, 36), PAT(4)},
+    {"DARK CHOIR", {12, 72, 42, 0, 66, 54, 92, 12}, {64, 88, 112, 82}, 0, 0, FX(0, 48, 30, 82), PAT(5)},
+    {"TRIBE FORM", {48, 18, 24, 5, 96, 34, 68, 4}, {0, 76, 88, 38}, 0, 1, FX(12, 8, 28, 42), PAT(2)},
+    {"METAL VOX", {72, 12, 0, 7, 112, 0, 108, 24}, {0, 54, 48, 30}, 0, 1, FX(24, 0, 32, 24), PAT(4)},
+    {"SHAMAN", {8, 112, 64, -5, 58, 96, 84, 36}, {42, 92, 106, 90}, 0, 0, FX(0, 38, 48, 94), PAT(7)},
+};
+static const engine_t ASH_VOICE = {
+    .name = "VOICE", .page_title = {"VOWL", "TONE"},
+    .edit = {
+        {"VOWL", F_INT, 0, 127, 0, 0, 0},
+        {"VOWL2", F_INT, 0, 127, 64, 0, 0},
+        {"TALK", F_TIME, 0, 127, 0, 0, 0},
+        {"SHIFT", F_SEMI, -12, 12, 0, 0, 0},
+        {"BUZZ", F_PCT, 0, 127, 64, 0, 0},
+        {"BRTH", F_PCT, 0, 127, 10, 0, 0},
+        {"Q", F_PCT, 0, 127, 64, 0, 0},
+        {"RAND", F_PCT, 0, 127, 0, 0, 0},
+    },
+    .presets = ASH_VOICE_PRESETS, .npresets = NELEM(ASH_VOICE_PRESETS),
+    .note_on = formant_note_on, .render = formant_render,
+    .knob = {P_E0, P_E4, P_E5, P_E2}, .poly = 4,
+};
+
+/* ASH PHYS: resonant metal, plucked strings and ritual percussion. */
+static const preset_t ASH_PHYS_PRESETS[] = {
+    {"BELL TREE", {PM_MODAL, 70, 100, 106, 12, 100, 0, 6}, {0, 100, 127, 96}, 0, 0, FX(0, 20, 30, 60), PAT(7)},
+    {"MARIMBA", {PM_MODAL, 116, 38, 40, 24, 90, 0, 30}, {0, 90, 127, 52}, 0, 0, FX(0, 0, 15, 30), PAT(6)},
+    {"PLUCK", {PM_STRING, 56, 72, 84, 40, 96, 0, 0}, {0, 100, 127, 58}, 0, 0, FX(0, 10, 30, 30), PAT(3)},
+    {"BOWED METAL", {PM_MODAL, 98, 70, 112, 10, 80, 90, 0}, {60, 90, 127, 90}, 0, 0, FX(0, 40, 20, 70), PAT(5)},
+    {"KALIMBA", {PM_MODAL, 34, 16, 56, 100, 90, 0, 48}, {0, 100, 127, 60}, 0, 0, FX(0, 10, 20, 40), PAT(7)},
+    {"HAND DRUM", {PM_MEMB, 112, 76, 56, 44, 100, 14, 24}, {0, 100, 127, 64}, 0, 0, FX(0, 0, 10, 30), PAT(6)},
+    {"TOMS", {PM_MEMB, 0, 52, 40, 30, 100, 40, 30}, {0, 100, 127, 70}, 0, 0, FX(0, 0, 0, 40), PAT(2)},
+    {"DRONE STRING", {PM_SYMP, 127, 80, 88, 64, 100, 92, 0}, {0, 100, 127, 90}, 0, 0, FX(0, 10, 20, 50), PAT(3)},
+    {"HARP", {PM_SYMP, 8, 62, 74, 60, 90, 0, 0}, {0, 100, 127, 80}, 0, 0, FX(0, 20, 20, 60), PAT(3)},
+    {"ASH IRON", {PM_MODAL, 88, 116, 94, 8, 116, 32, 18}, {0, 72, 48, 64}, 0, 0, FX(28, 4, 36, 44), PAT(7)},
+    {"RITUAL BELL", {PM_MODAL, 72, 94, 112, 18, 112, 0, 42}, {0, 88, 104, 78}, 0, 0, FX(6, 22, 42, 82), PAT(7)},
+    {"DARK PLUCK", {PM_STRING, 42, 44, 106, 26, 108, 0, 14}, {0, 92, 72, 46}, 0, 0, FX(14, 12, 38, 48), PAT(3)},
+    {"TRIBE SKIN", {PM_MEMB, 96, 64, 42, 52, 118, 22, 38}, {0, 86, 116, 54}, 0, 0, FX(22, 0, 18, 38), PAT(6)},
+    {"SHAMAN DRN", {PM_SYMP, 92, 72, 102, 72, 92, 64, 12}, {28, 88, 116, 88}, 0, 0, FX(0, 32, 46, 86), PAT(5)},
+};
+static const engine_t ASH_PHYS = {
+    .name = "PHYS", .page_title = {"BODY", "EXCT"},
+    .edit = {
+        {"MODEL", F_ENUM, 0, PM_COUNT - 1, 0, N_PHYS_MODEL, 0},
+        {"STRC", F_PCT, 0, 127, 64, 0, 0},
+        {"BRIT", F_PCT, 0, 127, 80, 0, 0},
+        {"DAMP", F_PCT, 0, 127, 80, 0, 0},
+        {"POS", F_PCT, 0, 127, 20, 0, 0},
+        {"ACC", F_PCT, 0, 127, 90, 0, 0},
+        {"BOW", F_PCT, 0, 127, 0, 0, 0},
+        {"EXC", F_PCT, 0, 127, 0, 0, 0},
+    },
+    .presets = ASH_PHYS_PRESETS, .npresets = NELEM(ASH_PHYS_PRESETS),
+    .note_on = phys_note_on, .render = phys_render,
+    .knob = {P_E1, P_E2, P_E3, P_E4}, .poly = PHYS_POLY,
+    .desc = phys_desc, .mem = sizeof(phys_slot_t) * PHYS_POLY,
+};
+
 /* the editor protocol, user presets and projects store these indices: append, never reorder */
 static const engine_t *const ENGINES[NENGINES] = {
     &ASH_ANALOG,                 /* 0: Felucca + ASH preset bank */
@@ -263,11 +328,11 @@ static const engine_t *const ENGINES[NENGINES] = {
     &ASH_PHASE,                  /* 2 */
     &ASH_LOFI,                   /* 3 */
     &ENG_SAMPLE,                 /* 4 */
-    &ENG_FORMANT,                /* 5 VOICE (eng_formant.c: "voice" is a sounding note in voice.c) */
+    &ASH_VOICE,                  /* 5 VOICE: Felucca + ASH preset bank */
     &ASH_TRIO,                   /* 6 */
     &ASH_WHEEL,                  /* 7: Felucca + ASH preset bank */
     &ENG_GRAIN,                  /* 8 */
-    &ENG_PHYS,                   /* 9 (ENGI_PHYS) */
+    &ASH_PHYS,                   /* 9: Felucca + ASH preset bank */
     &ENG_DRUM,                   /* 10 (ENGI_DRUM) */
     &ASH_NOISE,                  /* 11: Felucca + ASH preset bank */
     &ENG_FM6,                    /* 12 (ENGI_FM6) */
