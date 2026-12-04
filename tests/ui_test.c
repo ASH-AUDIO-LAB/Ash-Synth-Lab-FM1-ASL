@@ -1460,7 +1460,7 @@ static int test_categories(void)
     /* ASH SYNTH LAB: validate all eight engine controls for every preset in all eleven banks. */
     ok = 1;
     {
-        static const uint8_t ash_engines[] = {0, 2, 3, 4, 5, 6, 7, 8, 9, 11, 12};
+        static const uint8_t ash_engines[] = {0, 12, 2, 3, 4, 5, 6, 7, 8, 9, 11};
         uint32_t a;
         for (a = 0; a < NELEM(ash_engines); a++) {
             const engine_t *en = ENGINES[ash_engines[a]];
