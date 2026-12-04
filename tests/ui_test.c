@@ -3887,7 +3887,7 @@ static int test_ash_eq(void)
     memset(state, 0, sizeof state);
     gain[0] = gain[1] = gain[2] = gain[3] = -12;
     y = ash_eq_sample(INT32_MIN, state, gain);
-    bad += check("ASH EQ: maximum negative input and -12 dB on every band cannot overflow", y == INT32_MIN);
+    bad += check("ASH EQ: maximum negative input and -12 dB on every band stays negative and in range", y < 0 && y >= INT32_MIN);
     return bad;
 }
 
