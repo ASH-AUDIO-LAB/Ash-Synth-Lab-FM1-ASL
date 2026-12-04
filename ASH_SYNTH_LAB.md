@@ -67,6 +67,20 @@ The pitched-track step grid is implemented as an explicit extension of Felucca's
 
 The tests are committed but have not yet been accepted as passing on the release candidate. Do not describe the grid as hardware-validated until an FM-1 is available.
 
+## Physical control mapping audit
+
+The FM-1 has no dedicated SHIFT button. Do not invent one or reassign a control without checking the existing firmware gestures.
+
+- **EDIT held / locked:** existing engine-selection layer. The white keys select engines in the displayed PRESETS order; KNOB 1 changes engine, KNOB 2 changes preset, and KNOB 3 changes favourite. The ASH regression test now checks that all eleven ASH engines are reachable this way and that changing one track does not alter another.
+- **EDIT tap:** continues to navigate the EDIT pages; preserve this behaviour.
+- **SEQ layer:** existing sequence tools and LEN / DIV / SWING / GATE controls remain in place.
+- **REC layer:** existing recording shortcuts and click / count-in controls remain in place.
+- **OCT+ / OCT-:** already serve confirmations, layer undo, octave changes and the bootloader update gesture. The proposed long-press EQ shortcut must be designed around these conflicts, not added blindly.
+- **ENV + black key:** not implemented. First map the exact input path and test it against note playing, page navigation and existing EDIT quick actions.
+- **LIVE / REC / STEP:** the footer indicators and sequencer gestures are separate from physical button labels; do not add fictional dedicated mode buttons.
+
+This is an audit of existing mappings plus a regression test, not a claim that the final ASH control layout is complete.
+
 ## Work remaining
 
 - Audit and curate all eleven ASH banks: confirm each preset is valid, distinct and musically useful; sample-based banks must use only available samples.
