@@ -1496,6 +1496,11 @@ static int test_categories(void)
         ok &= src < SMP_NSETS && !smp_set_missing(src);
     }
     bad += check("ASH SAMPLE: every factory and ASH preset points to available sample data", ok);
+    bad += check("ASH SAMPLE: each added profile has its intended browser category",
+                 preset_cat(4u, 5u) == CAT_KEYS && preset_cat(4u, 6u) == CAT_KEYS &&
+                 preset_cat(4u, 7u) == CAT_FX && preset_cat(4u, 8u) == CAT_PAD &&
+                 preset_cat(4u, 9u) == CAT_PAD && preset_cat(4u, 10u) == CAT_LEAD &&
+                 preset_cat(4u, 11u) == CAT_FX && preset_cat(4u, 12u) == CAT_DRUM);
 #if FELUCCA_ADPCM
     {   /* 1.8: ADPCM (engine 14, no row of its own) keeps its favourites in settings byte [15][13], through a round trip */
         persist_t p;

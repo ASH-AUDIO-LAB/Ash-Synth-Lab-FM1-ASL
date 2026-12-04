@@ -27,7 +27,7 @@ static const char *const PRESET_CAT[16] = {
     "KKLLBBPPLBFFK",              /* 4 SAMPLE: PIANO, (PIANO: the retired TRANH's alias), FLUTE, SAX */
     "PLBFLBLFF",                /* 5 VOICE: original formants + ASH bank */
     "BLLUPBBPFF",                /* 6 TRIO: FAT BASS, ARP LEAD, SYNC LEAD, RING BELL, CHIP CHOIR */
-    "KKKKKBBPFF",                /* 7 WHEEL: original organs + ASH banks */
+    "KKKKKKKFPPLFD",                /* 7 WHEEL: original organs + ASH banks */
     "PFPPBFFB",                  /* 8 GRAIN: factory presets + ASH bank */
     "UUUPUDDPUBFFDD",            /* 9 PHYS: original models + ASH bank */
     "DDDD",                      /* 10 DRUM: DRUM KIT; 1.5.6: DEEP KIT, TIGHT KIT, PERC KIT */
