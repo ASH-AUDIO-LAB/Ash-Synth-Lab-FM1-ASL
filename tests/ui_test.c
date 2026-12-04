@@ -3894,6 +3894,8 @@ static int test_ash_eq(void)
     y = ash_eq_sample(INT32_MIN, state, gain);
     bad += check("ASH EQ: full-scale polarity reversal keeps filter states and output in range",
                  y >= INT32_MIN && y <= 0);
+    bad += check("ASH master limiter: absolute value of INT32_MIN saturates without signed overflow",
+                 fx_abs_sat(INT32_MIN) == INT32_MAX && fx_abs_sat(-123) == 123 && fx_abs_sat(123) == 123);
     return bad;
 }
 
