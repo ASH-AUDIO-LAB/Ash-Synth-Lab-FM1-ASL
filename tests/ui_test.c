@@ -4639,6 +4639,18 @@ static int test_step_rec(void)
     key_down(7); frame(); key_up(7); frame();
     bad += check("#133 REC again disarms: the keys only play, nothing written",
                  !song.rec && !memcmp(before, t->step, sizeof before) && ui.cursor == 4u);
+    /* ASH SYNTH LAB's footer label reflects the actual input mode, not merely the transport state. */
+    go_page(GR_ROLL);
+    song.playing = 0; song.rec = 0; step_record_mask = 0;
+    ok = str_eq(seq_mode_label(), "LIVE");
+    song.rec = 1;
+    ok &= str_eq(seq_mode_label(), "STEP");                  /* armed while stopped: cursor entry */
+    song.playing = 1;
+    ok &= str_eq(seq_mode_label(), "REC");                   /* armed + playing: playhead recording */
+    step_record_mask = 1;
+    ok &= str_eq(seq_mode_label(), "STEP");                  /* explicit SEQ+REC: cursor entry during play */
+    bad += check("ASH sequencer label: LIVE / REC / STEP follow the real recording mode", ok);
+    song.playing = 0; song.rec = 0; step_record_mask = 0;
     /* the DRUM grid as before: white keys are the steps (armed or not), REC from stop starts PLAY */
     ui_power_on();
     t = TSEL;
