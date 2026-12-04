@@ -846,6 +846,43 @@ static const char *seq_mode_label(void)
     return "REC";
 }
 
+/* ASH SYNTH LAB: exact loop length in steps and 4/4 bars.
+ * N_DIV's stored indices are stable; these are ticks per step (96 ticks = one bar). */
+static uint32_t seq_loop_gcd(uint32_t a, uint32_t b)
+{
+    while (b) {
+        uint32_t r = a % b;
+        a = b;
+        b = r;
+    }
+    return a ? a : 1u;
+}
+static void seq_loop_text(const track_t *t, char *b, uint32_t size)
+{
+    static const uint16_t DIV_TICKS[10] = {24, 12, 6, 3, 8, 4, 48, 96, 192, 384};
+    uint32_t len = (uint32_t)clamp(t->p[P_SLEN], 1, NSTEP);
+    uint32_t div = (uint32_t)clamp(t->p[P_SDIV], 0, 9);
+    uint32_t ticks = len * DIV_TICKS[div], g = seq_loop_gcd(ticks, 96u);
+    uint32_t num = ticks / g, den = 96u / g, n;
+    b[0] = 0;
+    fmt_int(b, (int32_t)len);
+    n = str_len(b);
+    str_cpy(b + n, "ST ", size - n);
+    n = str_len(b);
+    if (den == 1u) {
+        fmt_int(b + n, (int32_t)num);
+        n = str_len(b);
+    } else {
+        fmt_int(b + n, (int32_t)num);
+        n = str_len(b);
+        str_cpy(b + n, "/", size - n);
+        n = str_len(b);
+        fmt_int(b + n, (int32_t)den);
+        n = str_len(b);
+    }
+    str_cpy(b + n, "BAR", size - n);
+}
+
 static void draw_foot(void)
 {
     char s[48], pn[16], ti[20], ln[24];
@@ -863,8 +900,13 @@ static void draw_foot(void)
     /* ASH SYNTH LAB: visible state only; the original Felucca input gestures remain untouched. */
     {
         const char *mode = seq_mode_label();
-        if (mode)
+        if (mode) {
+            char loop[20];
+            seq_loop_text(t, loop, sizeof loop);
             str_cpy(ti, mode, sizeof ti);
+            str_cpy(ti + str_len(ti), " ", sizeof ti - str_len(ti));
+            str_cpy(ti + str_len(ti), loop, sizeof ti - str_len(ti));
+        }
     }
     str_cpy(s, ename, sizeof s);
     s[str_len(s) + 1u] = 0;
@@ -875,7 +917,7 @@ static void draw_foot(void)
         uint32_t ph = song.playing && t->seq_idx / 16u == ui.bank ? t->seq_idx : 0xFFu;
         sig = str_hash(0x9E3779B9u, s) + ph * 97u + (song.seq_mode ? ui.cursor : 0xFFu) * 3001u + steps_hash(t) +
               (ui.home ? 0u : page_icon(pg)) * 7121u +
-              ui.bank * 7u + (uint32_t)t->p[P_SLEN] * 13u;
+              ui.bank * 7u + (uint32_t)t->p[P_SLEN] * 13u + (uint32_t)t->p[P_SDIV] * 19u;
     }
     if (act_cols()) {                                  /* the hint, and whether OCT+ would act */
         char ha[16], hb[16];
