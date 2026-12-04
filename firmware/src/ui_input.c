@@ -1647,6 +1647,75 @@ static void ui_input(void)
     follow_poll();                                      /* (1.6, #242: SEQ's roll follows the play position) */
     if (scr_input(pressed, notes))                      /* MENU > SCREEN OFF: dark, or the wake gesture: swallowed */
         return;                                         /* (before the buttons' timers: no tap or hold after it) */
+    {
+        static uint32_t eq_hold_start;
+        static uint8_t eq_swallow_combo;
+        uint32_t octmask = (1u << panel.btn[B_OCTDN]) | (1u << panel.btn[B_OCTUP]);
+        uint8_t both = (fm1_in.buttons & octmask) == octmask;
+        if (eq_swallow_combo) {
+            if (!both) {
+                eq_swallow_combo = 0;
+                eq_hold_start = 0;
+                return;                                 /* swallow the release of the 1.5 s EQ gesture */
+            }
+            if (ui.eq_open) {                           /* still holding the gesture that opened EQ */
+                for (k = 0; k < 4u; k++) {
+                    int32_t d = panel_enc(EN_K1 + k);
+                    if (d) {
+                        int8_t *v = ui.eq_master ? &ash_eq_master[k] :
+                                    &ash_eq_track[ui.eq_track % NTRK][k];
+                        *v = (int8_t)clamp((int32_t)*v + d, -12, 12);
+                        ui.force = 1;
+                        settings_later();
+                    }
+                }
+            }
+            return;
+        }
+        if (ui.eq_open) {
+            if (both) {
+                if (!eq_hold_start) eq_hold_start = fm1_ms | 1u;
+                else if ((uint32_t)(fm1_ms - eq_hold_start) >= 1500u) {
+                    ui.eq_open = 0;
+                    ui.force = 1;
+                    eq_swallow_combo = 1;
+                    eq_hold_start = 0;
+                }
+                return;
+            }
+            eq_hold_start = 0;
+            if (notes || (pressed & ~octmask)) {        /* a note or another control leaves EQ */
+                ui.eq_open = 0;
+                ui.force = 1;
+            } else {
+                for (k = 0; k < 4u; k++) {
+                    int32_t d = panel_enc(EN_K1 + k);
+                    if (d) {
+                        int8_t *v = ui.eq_master ? &ash_eq_master[k] :
+                                    &ash_eq_track[ui.eq_track % NTRK][k];
+                        *v = (int8_t)clamp((int32_t)*v + d, -12, 12);
+                        ui.force = 1;
+                        settings_later();
+                    }
+                }
+                return;
+            }
+        }
+        if (both && !ui.menu && !ui.confirm && !name_on() && !ui.layer && !ui.ly &&
+            !ui.ml.on && !act_cols() && !ui.uboot && !layer_set_open()) {
+            if (!eq_hold_start) eq_hold_start = fm1_ms | 1u;
+            else if ((uint32_t)(fm1_ms - eq_hold_start) >= 1500u) {
+                ui.eq_open = 1;
+                ui.eq_master = ui.home;
+                ui.eq_track = song.sel;
+                ui.force = 1;
+                eq_swallow_combo = 1;
+                eq_hold_start = 0;
+            }
+            return;                                     /* OCT± combo is reserved while its hold is being measured */
+        }
+        eq_hold_start = 0;
+    }
     if (mom.n && !mom_down()) {                         /* MOMENTARY: LFO let go (or the menu, a layer ..): back */
         mom_restore();
         ui_message("BACK");
