@@ -1683,6 +1683,33 @@ static void style_apply(void)
     }
 }
 
+static void draw_ash_eq(void)
+{
+    static const char *const band_name[4] = {"60 Hz", "250 Hz", "2.5 kHz", "10 kHz"};
+    const int8_t *g = ui.eq_master ? ash_eq_master : ash_eq_track[ui.eq_track % NTRK];
+    uint32_t i;
+    char value[12];
+    lcd_fill(0, H_HEAD, 240, 240 - H_HEAD, T_BG);
+    draw_head();
+    draw_text_box(0, 34, 240, &AF_M, ui.eq_master ? "MASTER EQ" : "TRACK EQ", T_THEME, 1);
+    for (i = 0; i < 4u; i++) {
+        int32_t x = 3 + (int32_t)i * 59;
+        int32_t v = clamp(g[i], -12, 12);
+        lcd_fill(x, 76, 54, 88, T_SURF);
+        draw_text_box(x, 84, 54, &AF_S, band_name[i], T_MID, 1);
+        if (v > 0) {
+            value[0] = '+';
+            fmt_int(value + 1, v);
+        } else {
+            fmt_int(value, v);
+        }
+        str_cpy(value + str_len(value), " dB", sizeof value - str_len(value));
+        draw_text_box(x, 112, 54, &AF_L, value, T_THEME, 1);
+    }
+    draw_text_box(0, 178, 240, &AF_S, "KNOBS 1-4: -12 TO +12 dB", T_MID, 1);
+    draw_text_box(0, 206, 240, &AF_S, "HOLD OCT- + OCT+ TO EXIT", T_THEME, 1);
+}
+
 static void ui_draw_page(uint32_t counting);
 static void ui_draw(void)
 {
@@ -1725,6 +1752,11 @@ static void ui_draw_page(uint32_t counting)
     }
     if (name_on()) {                                    /* NAME: a user preset's or a project's (ui_name.c) */
         name_draw();
+        return;
+    }
+    if (ui.eq_open) {
+        draw_ash_eq();
+        ui.force = 0;
         return;
     }
     if (ui.layer) {                                     /* a layer's map over the page (ui_layer.c) */
