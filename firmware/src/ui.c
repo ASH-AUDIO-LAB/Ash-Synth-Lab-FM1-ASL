@@ -159,6 +159,7 @@ static uint8_t sync_reload;                  /* engine / preset / project / user
 
 static struct {
     uint8_t home;
+    uint8_t eq_open, eq_master, eq_track; /* ASH EQ overlay: master or the selected part at entry */
     uint8_t page;                /* index into PAGES */
     uint8_t fam_last[FAM_COUNT]; /* last page used per family */
     uint8_t bank;                /* SEQ: 16-step bank (follows the cursor) */
