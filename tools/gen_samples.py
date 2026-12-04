@@ -353,7 +353,7 @@ class Builder:
         L.append(f"#define SMP_NSETS {max(1, len(sets))}")
         named = sets or [("NONE", 0, 0)]
         perc = PERC_SLOT if len(named) > PERC_SLOT else len(named)
-        L.append(f"#define SMP_NPRESETS {perc}")
+        L.append(f"#define SMP_NPRESETS {perc + 8}")
         if len(named) > PERC_SLOT:
             L.append(f"#define SMP_PERC_SLOT {PERC_SLOT}   /* once PERC (the GM kit): an alias, its sounds load as DRUM */")
         L.append("/* the initializers from SMP_NPRESETS on (the retired PERC's alias) are outside factory browsing */")
@@ -365,6 +365,22 @@ class Builder:
             pat = ", PAT(12)" if k == "kit" else ""     # a kit: engines.c PATTERNS[11] BEAT
             si = self.alias.get(i, i)                   # an alias: the original's preset (hidden by its name)
             L.append(f'    {{"{name}", {{{si}, 0, 0, {loop}, 127, 0, 0, 0}}, {{{a}, {d}, {s_}, {r}}}, 0, 0{pat}}},')
+        # ASH SYNTH LAB profiles: original sample sets, with alternate tuning / tone.
+        ash = [
+            ("ASH PIANO", 0, 0, 0, 1, 118, 0),
+            ("DARK PIANO", 0, -12, 2, 1, 92, 24),
+            ("PIANO DUST", 0, 7, 5, 1, 72, 38),
+            ("FLUTE AIR", 2, 0, 0, 1, 120, 0),
+            ("DARK FLUTE", 2, -7, 1, 1, 88, 18),
+            ("SAX STAB", 3, -12, 0, 0, 112, 22),
+            ("SAX GRAIN", 3, 5, 4, 1, 78, 42),
+            ("TRIBE HIT", 0, -5, 7, 0, 96, 56),
+        ]
+        for name, si, tune, bits, loop, cut, drv in ash:
+            if si < len(named):
+                L.append(f'    {{"{name}", {{{si}, {tune}, {bits}, {loop}, {cut}, 0, {drv}, 0}}, {{0, 70, 100, 45}}, 0, 0}},')
+            else:
+                L.append(f'    {{"{name}", {{0, {tune}, {bits}, {loop}, {cut}, 0, {drv}, 0}}, {{0, 70, 100, 45}}, 0, 0}},')
         L.append("};")
         orig = [self.alias.get(i, i) for i in range(len(named))]
         L.append("/* SET i plays SMP_SET_ORIG[i]: != i for a retired set kept as an alias (its preset i too) */")
