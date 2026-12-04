@@ -3901,6 +3901,10 @@ static int test_ash_eq_controls(void)
     ui_power_on();
     memset(ash_eq_track, 0, sizeof ash_eq_track);
     memset(ash_eq_master, 0, sizeof ash_eq_master);
+    song.octave = 2;
+    btn_down(B_OCTDN); frame(); btn_down(B_OCTUP); frames(100);
+    btn_up(B_OCTDN); frame(); btn_up(B_OCTUP); frame();
+    ok &= song.octave == 0 && !ui.eq_open; /* short pair still performs the original octave reset */
     go_title("ENV"); frame();
     btn_down(B_OCTDN); btn_down(B_OCTUP); frames(1600);
     ok &= ui.eq_open && !ui.eq_master && ui.eq_track == song.sel;
