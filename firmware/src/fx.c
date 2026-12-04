@@ -15,25 +15,35 @@ static const int32_t ASH_EQ_GAIN[25] = {
     26029, 29205, 32768, 36766, 41252, 46286, 51934, 58271, 65381, 73358,
     82309, 92353, 103622, 116265, 130452
 };
-static inline int32_t ash_eq_mulq15(int64_t x, int32_t g)
+static inline int64_t ash_eq_mulq15(int64_t x, int32_t g)
 {
-    return (int32_t)((x * g) >> 15);
+    return (x * g) >> 15;
+}
+/* Filter state and band differences are kept in 64-bit intermediates. A
+ * transition from a full-scale positive sample to a full-scale negative one
+ * must not wrap before the final output limiter. */
+static int32_t ash_eq_filter(int32_t x, int32_t *state, uint16_t alpha)
+{
+    int64_t next = (int64_t)*state + ash_eq_mulq15((int64_t)x - *state, alpha);
+    if (next > 2147483647LL) next = 2147483647LL;
+    if (next < -2147483648LL) next = -2147483648LL;
+    *state = (int32_t)next;
+    return *state;
 }
 static int32_t ash_eq_sample(int32_t x, int32_t *state, const int8_t *gain)
 {
-    int32_t band[4], y;
-    int64_t sum;
+    int64_t band[4], sum;
     uint32_t i, active = 0;
     if (!(gain[0] | gain[1] | gain[2] | gain[3]))
         return x;
-    state[0] += ash_eq_mulq15((int64_t)x - state[0], ASH_EQ_ALPHA[0]);
-    state[1] += ash_eq_mulq15((int64_t)x - state[1], ASH_EQ_ALPHA[1]);
-    state[2] += ash_eq_mulq15((int64_t)x - state[2], ASH_EQ_ALPHA[2]);
-    state[3] += ash_eq_mulq15((int64_t)x - state[3], ASH_EQ_ALPHA[3]);
+    ash_eq_filter(x, &state[0], ASH_EQ_ALPHA[0]);
+    ash_eq_filter(x, &state[1], ASH_EQ_ALPHA[1]);
+    ash_eq_filter(x, &state[2], ASH_EQ_ALPHA[2]);
+    ash_eq_filter(x, &state[3], ASH_EQ_ALPHA[3]);
     band[0] = state[0];
-    band[1] = state[1] - state[0];
-    band[2] = state[2] - state[1];
-    band[3] = x - state[3];
+    band[1] = (int64_t)state[1] - state[0];
+    band[2] = (int64_t)state[2] - state[1];
+    band[3] = (int64_t)x - state[3];
     sum = x;
     for (i = 0; i < 4u; i++) {
         int32_t delta;
@@ -49,8 +59,7 @@ static int32_t ash_eq_sample(int32_t x, int32_t *state, const int8_t *gain)
         return x;
     if (sum > 2147483647LL) sum = 2147483647LL;
     if (sum < -2147483648LL) sum = -2147483648LL;
-    y = (int32_t)sum;
-    return y;
+    return (int32_t)sum;
 }
 static void ash_eq_track_block(track_t *t, int32_t *b, uint32_t n, uint32_t channel)
 {
