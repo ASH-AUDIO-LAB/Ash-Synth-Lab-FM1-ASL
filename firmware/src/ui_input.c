@@ -1706,7 +1706,7 @@ static void ui_input(void)
             if (!eq_hold_start) eq_hold_start = fm1_ms | 1u;
             else if ((uint32_t)(fm1_ms - eq_hold_start) >= 1500u) {
                 ui.eq_open = 1;
-                ui.eq_master = ui.home;
+                ui.eq_master = ui.home || (!ui.home && cur_page()->fam == FAM_TRK);
                 ui.eq_track = song.sel;
                 ui.force = 1;
                 eq_swallow_combo = 1;
