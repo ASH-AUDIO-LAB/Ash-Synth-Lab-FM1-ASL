@@ -100,6 +100,97 @@ static const engine_t ASH_ANALOG = {
     .desc = analog_desc,
 };
 
+
+/* ASH banks for TRIO, PHASE and LOFI. Preset-only wrappers: the original DSP,
+ * parameter pages and voice state remain unchanged. */
+static const preset_t ASH_TRIO_PRESETS[] = {
+    {"FAT BASS", {0, 0, -12, 9, 0, 62, 45, 64}, {0, 62, 60, 25}, 40, 1, FX(10, 0, 10, 10), PAT(2)},
+    {"ARP LEAD", {2, 12, 0, 4, 0, 88, 25, 32}, {0, 60, 90, 30}, 8, 0, FX(0, 0, 35, 20), PAT(13)},
+    {"SYNC LEAD", {9, 9, 0, 0, 0, 82, 30, 64}, {2, 70, 100, 40}, 18, 1, FX(0, 10, 40, 25), PAT(4)},
+    {"RING BELL", {13, 0, 18, 6, 1, 96, 30, 64}, {0, 92, 0, 80}, 0, 0, FX(0, 20, 35, 55), PAT(7)},
+    {"CHIP CHOIR", {1, 0, 12, 7, 1, 62, 95, 40}, {70, 90, 110, 85}, 30, 0, FX(0, 50, 20, 65), PAT(5)},
+    {"ASH SUB", {0, 0, -12, 0, 0, 48, 30, 64}, {0, 48, 80, 18}, 24, 1, FX(18, 0, 8, 5), PAT(8)},
+    {"TRIBE", {9, 7, -12, 5, 0, 76, 38, 64}, {0, 54, 35, 22}, 28, 1, FX(22, 8, 20, 8), PAT(2)},
+    {"DARK STB", {13, 0, 12, 4, 1, 88, 44, 64}, {0, 32, 0, 28}, 18, 0, FX(8, 18, 42, 24), PAT(6)},
+    {"IRON", {9, 12, 0, 8, 0, 70, 66, 64}, {0, 58, 25, 18}, 35, 1, FX(30, 0, 12, 5), PAT(4)},
+    {"RITUAL", {13, 0, -12, 10, 1, 92, 34, 64}, {2, 78, 20, 60}, 12, 0, FX(12, 28, 34, 50), PAT(7)},
+};
+static const engine_t ASH_TRIO = {
+    .name = "TRIO", .page_title = {"OSC", "TONE"},
+    .edit = {
+        {"WAVE", F_ENUM, 0, 15, 0, N_TRIO_WAVE, 0},
+        {"INT2", F_SEMI, -24, 24, 0, 0, 0},
+        {"INT3", F_SEMI, -24, 24, -12, 0, 0},
+        {"DTN", F_INT, 0, 50, 6, 0, "ct"},
+        {"MODE", F_ENUM, 0, 3, 0, N_TRIO_MODE, 0},
+        {"CUT", F_CUTOFF, 0, 127, 80, 0, 0},
+        {"RES", F_PCT, 0, 127, 40, 0, 0},
+        {"PW", F_PCT, 0, 127, 64, 0, 0},
+    },
+    .presets = ASH_TRIO_PRESETS, .npresets = NELEM(ASH_TRIO_PRESETS),
+    .keep = 0x03, .note_on = trio_note_on, .render = trio_render,
+    .knob = {P_E5, P_E6, P_E7, P_E1},
+};
+
+static const preset_t ASH_PHASE_PRESETS[] = {
+    {"BRASS", {0, 0, 30, 90, 0, 0, 0, 0}, {8, 70, 90, 40}, 0, 0, FX(0, 20, 20, 40), PAT(6)},
+    {"ORGAN", {3, 0, 40, 0, 0, 0, 0, 0}, {0, 127, 127, 30}, 0, 0, FX(0, 40, 0, 30), PAT(6)},
+    {"STRING", {0, 4, 50, 40, 12, 0, 0, 0}, {40, 90, 100, 70}, 0, 0, FX(0, 50, 20, 60), PAT(5)},
+    {"RESO", {5, 0, 60, 60, 0, 0, 0, 0}, {0, 70, 30, 60}, 0, 0, FX(0, 0, 40, 40), PAT(1)},
+    {"BELL", {6, 0, 80, 50, 0, 0, 0, 0}, {0, 95, 0, 90}, 0, 0, FX(0, 0, 30, 70), PAT(7)},
+    {"WIRE", {4, 7, 70, 40, 7, 0, 0, 0}, {10, 80, 80, 60}, 0, 0, FX(15, 30, 30, 40), PAT(4)},
+    {"ASH STB", {5, 0, 72, 18, 0, 0, 12, 20}, {0, 38, 0, 28}, 0, 1, FX(8, 12, 28, 20), PAT(6)},
+    {"METAL", {6, 4, 96, 32, 8, 1, 18, 44}, {0, 52, 0, 35}, 0, 1, FX(22, 8, 20, 12), PAT(4)},
+    {"HYPNO", {5, 7, 62, 24, 4, 0, 24, 18}, {4, 66, 30, 42}, 0, 1, FX(12, 18, 38, 24), PAT(1)},
+    {"RITUAL", {7, 4, 88, 56, 16, 1, 36, 54}, {12, 72, 45, 65}, 0, 0, FX(18, 32, 42, 60), PAT(7)},
+};
+static const engine_t ASH_PHASE = {
+    .name = "PHASE", .page_title = {"PHS", "LINE"},
+    .edit = {
+        {"WAVE", F_ENUM, 0, 7, 0, N_PD_WAVE, 0},
+        {"WAVE2", F_ENUM, 0, 8, 0, N_PD_WAVE2, 0},
+        {"DCW", F_PCT, 0, 127, 60, 0, 0},
+        {"ENV", F_PCT, 0, 127, 64, 0, 0},
+        {"DTN", F_INT, 0, 127, 0, 0, "ct"},
+        {"LINE", F_ENUM, 0, 1, 0, N_PD_LINE, 0},
+        {"SUB", F_PCT, 0, 127, 0, 0, 0},
+        {"FOLD", F_PCT, 0, 127, 0, 0, 0},
+    },
+    .presets = ASH_PHASE_PRESETS, .npresets = NELEM(ASH_PHASE_PRESETS),
+    .note_on = phase_note_on, .render = phase_render, .keep = 0x30,
+    .knob = {P_E2, P_E3, P_E4, P_REL},
+};
+
+static const preset_t ASH_LOFI_PRESETS[] = {
+    {"PULSE LD", {0, 0, 32, 0, 0, 20, 0, 127}, {0, 60, 90, 30}, 0, 1, FX(0, 0, 40, 20), PAT(4)},
+    {"WAVE BS", {1, 1, 0, 0, 0, 0, 0, 90}, {0, 50, 70, 20}, 0, 1, FX(0, 0, 10, 0), PAT(2)},
+    {"ARP 8BIT", {2, 0, 96, 0, 0, 0, 2, 110}, {0, 60, 80, 40}, 0, 0, FX(0, 0, 30, 20), PAT(13)},
+    {"WAVE LD", {0, 4, 92, 0, 0, 18, 0, 110}, {0, 70, 90, 30}, 0, 1, FX(0, 0, 40, 25), PAT(3)},
+    {"STEP LD", {4, 0, 40, 34, 0, 16, 0, 127}, {0, 64, 127, 55}, 0, 1, FX(0, 0, 40, 20), PAT(4)},
+    {"ASH CHIP", {2, 3, 78, 18, 12, 22, 1, 112}, {0, 52, 72, 24}, 0, 1, FX(12, 0, 22, 8), PAT(2)},
+    {"DUST", {4, 1, 48, 42, 26, 34, 0, 96}, {0, 70, 35, 48}, 0, 1, FX(18, 12, 28, 18), PAT(4)},
+    {"BROKEN", {3, 4, 112, 0, 30, 46, 3, 100}, {0, 38, 0, 22}, 0, 0, FX(8, 24, 44, 30), PAT(13)},
+    {"TUNNEL", {1, 2, 64, 56, 18, 58, 2, 88}, {8, 62, 42, 54}, 0, 0, FX(10, 18, 36, 48), PAT(5)},
+    {"GRIT", {4, 0, 28, 26, 42, 60, 1, 104}, {0, 46, 18, 18}, 0, 1, FX(26, 0, 14, 8), PAT(1)},
+};
+static const engine_t ASH_LOFI = {
+    .name = "LOFI", .page_title = {"CHIP", "MOTN"},
+    .edit = {
+        {"CHIP", F_ENUM, 0, 4, 0, N_CHIP, 0},
+        {"WAVE", F_ENUM, 0, 4, 0, N_RWAVE, 0},
+        {"DUTY", F_INT, 0, 127, 64, 0, 0},
+        {"CRSH", F_PCT, 0, 127, 0, 0, 0},
+        {"SWP", F_PCT, 0, 127, 0, 0, 0},
+        {"VIB", F_PCT, 0, 127, 0, 0, 0},
+        {"ARP", F_ENUM, 0, 3, 0, N_RARP, 0},
+        {"TONE", F_PCT, 0, 127, 127, 0, 0},
+    },
+    .presets = ASH_LOFI_PRESETS, .npresets = NELEM(ASH_LOFI_PRESETS),
+    .note_on = lofi_note_on, .render = lofi_render,
+    .knob = {P_E1, P_E2, P_E3, P_REL}, .keep = 0x11,
+    .amp = lofi_amp, .desc = lofi_desc,
+};
+
 /* the editor protocol, user presets and projects store these indices: append, never reorder */
 static const engine_t *const ENGINES[NENGINES] = {
     &ASH_ANALOG,                 /* 0: Felucca + ASH preset bank */
@@ -108,11 +199,11 @@ static const engine_t *const ENGINES[NENGINES] = {
 #else
     &ENG_FM4_GONE,               /* 1: reserved (DIGITAL, retired: its sounds convert to FM6, fm4_convert.c) */
 #endif
-    &ENG_PHASE,                  /* 2 */
-    &ENG_LOFI,                   /* 3 */
+    &ASH_PHASE,                  /* 2 */
+    &ASH_LOFI,                   /* 3 */
     &ENG_SAMPLE,                 /* 4 */
     &ENG_FORMANT,                /* 5 VOICE (eng_formant.c: "voice" is a sounding note in voice.c) */
-    &ENG_TRIO,                   /* 6 */
+    &ASH_TRIO,                   /* 6 */
     &ENG_WHEEL,                  /* 7 */
     &ENG_GRAIN,                  /* 8 */
     &ENG_PHYS,                   /* 9 (ENGI_PHYS) */
