@@ -1649,13 +1649,14 @@ static void ui_input(void)
         return;                                         /* (before the buttons' timers: no tap or hold after it) */
     {
         static uint32_t eq_hold_start;
-        static uint8_t eq_swallow_combo;
+        static uint8_t eq_swallow_combo, eq_short_pending;
         uint32_t octmask = (1u << panel.btn[B_OCTDN]) | (1u << panel.btn[B_OCTUP]);
         uint8_t both = (fm1_in.buttons & octmask) == octmask;
         if (eq_swallow_combo) {
             if (!both) {
                 eq_swallow_combo = 0;
                 eq_hold_start = 0;
+                eq_short_pending = 0;
                 return;                                 /* swallow the release of the 1.5 s EQ gesture */
             }
             if (ui.eq_open) {                           /* still holding the gesture that opened EQ */
@@ -1670,6 +1671,13 @@ static void ui_input(void)
                     }
                 }
             }
+            return;
+        }
+        if (!both && eq_short_pending) {
+            eq_short_pending = 0;
+            eq_hold_start = 0;
+            song.octave = 0;                            /* preserve the original short OCT- + OCT+ reset */
+            ui.force = 1;
             return;
         }
         if (ui.eq_open) {
@@ -1703,9 +1711,12 @@ static void ui_input(void)
         }
         if (both && !ui.menu && !ui.confirm && !name_on() && !ui.layer && !ui.ly &&
             !ui.ml.on && !act_cols() && !ui.uboot && !layer_set_open()) {
-            if (!eq_hold_start) eq_hold_start = fm1_ms | 1u;
-            else if ((uint32_t)(fm1_ms - eq_hold_start) >= 1500u) {
+            if (!eq_hold_start) {
+                eq_hold_start = fm1_ms | 1u;
+                eq_short_pending = 1u;
+            } else if ((uint32_t)(fm1_ms - eq_hold_start) >= 1500u) {
                 ui.eq_open = 1;
+                eq_short_pending = 0u;
                 ui.eq_master = ui.home || (!ui.home && cur_page()->fam == FAM_TRK);
                 ui.eq_track = song.sel;
                 ui.force = 1;
