@@ -1447,6 +1447,15 @@ static int test_categories(void)
     bad += check("categories: every factory preset of every engine has one (the table's strings == the preset counts)",
                  ok && preset_cat(0, 2) == CAT_BASS && preset_cat(ENGI_DRUM, 0) == CAT_DRUM && preset_cat(ENGI_FM6, 0) == CAT_KEYS &&
                  preset_cat(ENGI_DRUM, 9) == CAT_DRUM && preset_cat(0, 99) == CAT_OTHER);
+    /* ASH SYNTH LAB: pin the intended bank sizes so a generated/header change cannot silently
+     * truncate a family or expose a mismatched preset table. Original presets stay first. */
+    bad += check("ASH banks: all eleven families retain their planned preset counts",
+                 ENGINES[0]->npresets == 20u && ENGINES[2]->npresets == 10u &&
+                 ENGINES[3]->npresets == 10u && ENGINES[4]->npresets == 12u &&
+                 ENGINES[5]->npresets == 9u && ENGINES[6]->npresets == 10u &&
+                 ENGINES[7]->npresets == 10u && ENGINES[8]->npresets == 8u &&
+                 ENGINES[9]->npresets == 14u && ENGINES[11]->npresets == 10u &&
+                 ENGINES[12]->npresets == 16u);
 #if FELUCCA_ADPCM
     {   /* 1.8: ADPCM (engine 14, no row of its own) keeps its favourites in settings byte [15][13], through a round trip */
         persist_t p;
