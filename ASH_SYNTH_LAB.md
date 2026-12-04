@@ -42,6 +42,24 @@ The intended 11 main sound families reuse existing Felucca engines:
 
 DRUM, SLICE and ADPCM remain utility engines/features where enabled; do not delete them merely to make the main list contain eleven entries.
 
+
+## ASH step-sequencer target (design agreed; not implemented yet)
+
+The intended workflow is a step grid usable with the FM-1's existing keys and controls only. Do not add imaginary STEP/LIVE buttons or change the physical panel.
+
+- LIVE remains the normal playing state when the step grid is not active.
+- SEQ opens the sequencer using its existing navigation behaviour; it must not be repurposed as a new physical mode button.
+- In the ASH step-grid view, the playable keys represent 16 steps at a time. A step toggles the selected sound on/off at that position.
+- Pattern length is selectable as 16, 32, 48 or 64 steps (one to four 16-step pages). The visible page is selected with an existing key/control mapping; no new page button is introduced.
+- Each selected track/sound has its own step positions. Selecting another track/engine/sound must not overwrite the previous sequence.
+- The current page and total pattern length must be visible, and the playhead must follow playback across page boundaries.
+- Preserve the original piano-roll note-entry workflow, DRUM lane grid, REC tap/hold behaviour, SEQ tools, parameter locks, detail editing, undo and project compatibility. The new grid must be an explicit, reversible view, not a replacement that silently removes these features.
+- The FM-1 has four simultaneous parts/tracks. The eleven ASH engines are selectable sound engines, not eleven simultaneous sequencer tracks. Each of the four tracks can select an engine and retain its own sequence.
+
+### Implementation constraint confirmed in source audit
+
+Felucca already has a 16-step paged grid for DRUM tracks (grid_on currently returns true only for drum_track(TSEL)). Its key mapping includes page navigation and lane selection. Pitched tracks currently use the piano roll instead. Therefore the ASH feature is an extension of the existing grid/input/rendering path to pitched tracks, with a safe way to select the step-grid view; it is not a new sequencer engine and must not be implemented by changing drum_track globally. Add regression tests for all four lengths, page navigation, hit toggling, per-track isolation, playback LEDs and returning to piano-roll/live playing.
+
 ## Work remaining
 
 - Create and curate ASH sound banks for FM6, SAMPLE, VOICE, WHEEL, GRAIN, PHYS and NOISE.
