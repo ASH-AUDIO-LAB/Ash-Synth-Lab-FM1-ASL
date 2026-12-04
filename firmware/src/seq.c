@@ -47,9 +47,9 @@ static uint8_t held_key[NTRK][16];
 static int8_t held_dt[NTRK][16];
 static volatile uint8_t kb_asleep;       /* MENU > SCREEN OFF (ui.c): the screen dark or waking, a key pressed now only
                                           * wakes it (silent, no layer, its release nothing) */
-static uint8_t last_note = 60;
-/* ASH SYNTH LAB: the melodic step grid repeats the last note played in LIVE mode. */
-uint8_t seq_last_note(void) { return last_note; }
+static uint8_t last_note[NTRK] = {60u, 60u, 60u, 60u};
+/* ASH SYNTH LAB: each track remembers its own most recently played LIVE note. */
+uint8_t seq_last_note(const track_t *t) { return last_note[(uint32_t)(t - trk) % NTRK]; }
 static volatile uint8_t transport_req;   /* 1 start, 2 stop, 3 restart (from the UI) */
 static volatile uint8_t step_record_mask; /* transient per-track STEP REC; never live-write at the playhead */
 static volatile uint8_t panic_req;       /* bit per track: release every sounding note (preset / engine change) */
@@ -673,7 +673,7 @@ static __attribute__((noinline)) void cin_keep(track_t *t, uint32_t note, uint32
 
 static void input_on(track_t *t, uint32_t note, uint32_t vel)
 {
-    last_note = (uint8_t)note;
+    last_note[trk_index(t)] = (uint8_t)note;
     if (cin_left)
         cin_keep(t, note, vel);
     if (rec_on(t) && !t->p[P_AMODE])               /* (ARP on: arp_tick records its notes) */
@@ -775,7 +775,7 @@ static void key_on(uint32_t k, track_t *t)
     }
     in_key = 0;
     kb_chn[k] = (uint8_t)n;
-    last_note = kb_note[k];                         /* (step entry, the SAMPLE zone: the key's note) */
+    last_note[trk_index(t)] = kb_note[k];                         /* (step entry, the SAMPLE zone: the key's note) */
 }
 
 /* key k is up: the notes it started end, but those another key still holds */
