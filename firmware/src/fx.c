@@ -262,8 +262,12 @@ static inline void master_out(int32_t *l, int32_t *r)
         *r = lowcut1(*r, &lc_r1, &lce[2], sh);
         *r = lowcut1(*r, &lc_r2, &lce[3], sh) + b;
     }
-    *l = ash_eq_sample(*l, ash_eq_master_state[0], ash_eq_master);
-    *r = ash_eq_sample(*r, ash_eq_master_state[1], ash_eq_master);
+    if (!(ash_eq_master[0] | ash_eq_master[1] | ash_eq_master[2] | ash_eq_master[3])) {
+        memset(ash_eq_master_state, 0, sizeof ash_eq_master_state);
+    } else {
+        *l = ash_eq_sample(*l, ash_eq_master_state[0], ash_eq_master);
+        *r = ash_eq_sample(*r, ash_eq_master_state[1], ash_eq_master);
+    }
     al = *l < 0 ? -*l : *l;
     ar = *r < 0 ? -*r : *r;
     a = al > ar ? al : ar;
