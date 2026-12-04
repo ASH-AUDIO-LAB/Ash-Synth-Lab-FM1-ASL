@@ -10129,6 +10129,20 @@ static int test_ash_melodic_grid(void)
     bad += check("ASH melodic grid: existing black page key selects page 2", ui.bank == 1u);
     tap_key(key_at(0, 0));
     bad += check("ASH melodic grid: page 2 step 1 edits absolute step 17", t->step[16].n == 1u && t->step[16].note[0] == 64u);
+
+    t->p[P_SLEN] = 48;
+    tap_key(key_at(1, GK_PGUP));
+    bad += check("ASH melodic grid: 48-step loop exposes page 3", ui.bank == 2u);
+    tap_key(key_at(0, 0));
+    bad += check("ASH melodic grid: page 3 step 1 edits absolute step 33", t->step[32].n == 1u && t->step[32].note[0] == 64u);
+
+    t->p[P_SLEN] = 64;
+    tap_key(key_at(1, GK_PGUP));
+    bad += check("ASH melodic grid: 64-step loop exposes page 4", ui.bank == 3u);
+    tap_key(key_at(0, 0));
+    bad += check("ASH melodic grid: page 4 step 1 edits absolute step 49", t->step[48].n == 1u && t->step[48].note[0] == 64u);
+    tap_key(key_at(1, GK_PGUP));
+    bad += check("ASH melodic grid: page navigation stays within four pages", ui.bank == 3u);
     song.playing = 0;
     song.rec = 0;
     step_record_mask = 0;
