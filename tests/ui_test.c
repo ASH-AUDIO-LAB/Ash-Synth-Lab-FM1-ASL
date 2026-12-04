@@ -10168,7 +10168,6 @@ int main(void)
     bad += test_patterns();
     bad += test_rec();
     bad += test_step_rec();
-    bad += test_step_rec();
     bad += test_step_preview_chord_entry();
     bad += test_presets_knob();
     bad += test_midi();
