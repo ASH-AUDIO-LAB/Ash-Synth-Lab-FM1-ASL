@@ -23,7 +23,7 @@ typedef struct {
 } panel_t;
 panel_t panel __attribute__((section(".noinit")));
 /* Shared with seq.c: physical ENV button mask used by the keyboard ISR. */
-volatile uint32_t kb_env_mask;
+extern volatile uint32_t kb_env_mask;
 
 static const panel_t PANEL_DEFAULT = {
     PANEL_MAGIC,

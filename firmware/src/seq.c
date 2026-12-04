@@ -36,7 +36,7 @@ static const uint16_t SCALE_MASK[] = {
 static uint32_t kb_prev;
 /* ASH SYNTH LAB: ENV + black key selects an instrument. The audio ISR silences the
  * key immediately and hands the selection to the UI thread; no UI work runs in the ISR. */
-extern volatile uint32_t kb_env_mask;
+volatile uint32_t kb_env_mask;
 static volatile uint32_t kb_ash_profile_pending;
 static uint32_t kb_ash_profile_take(void)
 {
