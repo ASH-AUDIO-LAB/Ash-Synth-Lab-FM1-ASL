@@ -85,7 +85,7 @@ jobs:
         run: |
           export JIELI_TOOLCHAIN="$HOME/.jieli/toolchain"
           export AC79_SDK="$HOME/fw-AC79_AIoT_SDK"
-          tests/run_tests.sh
+          sh tests/run_tests.sh
 
       - name: Publish installable firmware
         uses: actions/upload-artifact@v4
