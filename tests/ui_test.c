@@ -3770,6 +3770,39 @@ static int test_edit_cycle(void)
     return bad;
 }
 
+/* ASH SYNTH LAB: the existing EDIT quick layer is the physical engine selector.
+ * Every ASH family must be reachable from its white-key map, and selection is per track. */
+static int test_ash_engine_controls(void)
+{
+    static const uint8_t ash_engines[] = {0, 2, 3, 4, 5, 6, 7, 8, 9, 11, 12};
+    int bad = 0, ok = 1, found;
+    uint32_t i, p, before, other;
+    ui_power_on();
+    go_title("ENV"); frame();
+    press(B_EDIT); press(B_EDIT); frames(100);       /* lock EDIT over ENV: the layer's map */
+    ok &= ui.lock == LAYER_EDIT && str_eq(cur_page()->title, "ENV");
+    other = trk[1].eng_req;
+    for (i = 0; i < NELEM(ash_engines); i++) {
+        found = 0;
+        for (p = 0; p < NENG_SHOWN && p < LY_INIT; p++)
+            if (eng_vis(p) == ash_engines[i]) {
+                key_down(white(p)); frame();
+                key_up(white(p)); frame();
+                found = TSEL->eng_req == ash_engines[i] && trk[1].eng_req == other &&
+                        ui.lock == LAYER_EDIT && str_eq(cur_page()->title, "ENV");
+                break;
+            }
+        ok &= found;
+    }
+    before = TSEL->eng_req;
+    turn(EN_K1, 1);
+    ok &= TSEL->eng_req == eng_step(before, 1) && trk[1].eng_req == other &&
+          ui.lock == LAYER_EDIT && str_eq(cur_page()->title, "ENV");
+    bad += check("ASH physical controls: EDIT white keys select all 11 engines; KNOB 1 changes engine per track without leaving the page", ok);
+    press(B_OCTDN);                                  /* close EDIT and restore its snapshot */
+    return bad;
+}
+
 /* a missing sample (an empty user slot; a set this build lacks): it plays a sine (eng_sample.c smp_sine) and the UI
  * says NO SAMPLE, led by the no-file icon (ui.c MSG_NO_SAMPLE), once per track and source (ui_input.c
  * sample_notice): when it is chosen, not on its notes; again for another source; after a project load (behind
@@ -10316,6 +10349,7 @@ int main(void)
     bad += test_browse_no_pattern();
     bad += test_name();
     bad += test_edit_cycle();
+    bad += test_ash_engine_controls();
 #if FELUCCA_SLICE
     bad += test_slices();
 #endif
