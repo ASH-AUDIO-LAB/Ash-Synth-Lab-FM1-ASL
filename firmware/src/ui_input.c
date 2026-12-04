@@ -1889,6 +1889,29 @@ static void ui_input(void)
     } else if (ui.ml.on && oct) {                          /* MIDI LEARN: OCT- clears the picked CC, OCT+ done */
         ml_oct(oct);
     }
+    /* ENV + one of the eleven black keys selects an ASH engine. Repeating the
+     * same gesture on the selected engine returns to MASTER. */
+    if (notes && ((fm1_in.buttons >> panel.btn[B_ENV]) & 1u) && !ui.menu && !ui.confirm &&
+        !ui.layer && !name_on()) {
+        static const uint8_t ash_engine_key[11] = {0, 12, 2, 3, 4, 5, 6, 7, 8, 9, 11};
+        for (k = 0; k < 27u; k++)
+            if (key_black(k) && notes == (1u << k)) {
+                uint32_t p = key_place(k);
+                if (p < NELEM(ash_engine_key)) {
+                    uint32_t engine = ash_engine_key[p];
+                    notes &= ~(1u << k);
+                    ui.pg_down &= (uint16_t)~(1u << panel.btn[B_ENV]);
+                    if (!ui.home && TSEL->eng_req == engine) {
+                        go_home();
+                    } else {
+                        select_engine(engine);
+                        if (ui.home)
+                            open_family(FAM_ENV);
+                    }
+                }
+                break;
+            }
+    }
     /* ACC is free on pitched STEP REC: use it to switch between the original
      * cursor note-entry and ASH's 16-step grid. Only a solo press changes mode. */
     if (notes && melodic_grid_allowed()) {
