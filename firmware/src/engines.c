@@ -317,6 +317,37 @@ static const engine_t ASH_PHYS = {
     .desc = phys_desc, .mem = sizeof(phys_slot_t) * PHYS_POLY,
 };
 
+
+/* ASH FM6 bank: original DX-style patches remain untouched; new profiles are macro variations over factory slots. */
+static const preset_t ASH_FM6_PRESETS[] = {
+    {"GLASS FM", {0, 1, 4, 0, 12, 0, 18, 7}, {0, 0, 127, 0}, 0, 0, FX(0, 35, 38, 72), PAT(7)},
+    {"DARK FM", {0, 3, -12, 2, -8, 1, 0, 2}, {0, 0, 127, 0}, 0, 1, FX(8, 0, 14, 24), PAT(2)},
+    {"IRON BELL", {0, 5, 8, 3, 10, 2, 8, 1}, {0, 0, 127, 0}, 0, 0, FX(18, 10, 28, 56), PAT(7)},
+    {"HYPNO EP", {0, -2, 6, -2, 18, -1, 42, 0}, {0, 0, 127, 0}, 0, 0, FX(0, 54, 42, 66), PAT(6)},
+    {"TRIBE FM", {0, 4, -4, 1, -12, 3, 12, 2}, {0, 0, 127, 0}, 0, 1, FX(14, 4, 18, 34), PAT(3)},
+    {"METAL PLK", {0, 6, 12, 4, 4, 2, 6, 7}, {0, 0, 127, 0}, 0, 0, FX(22, 0, 24, 42), PAT(13)},
+    {"SHAMAN FM", {0, 2, 10, -3, 22, -2, 36, 4}, {0, 0, 127, 0}, 0, 0, FX(0, 48, 52, 88), PAT(5)},
+    {"SUB MOD", {0, 7, -16, -2, -20, 1, 0, 2}, {0, 0, 127, 0}, 0, 1, FX(4, 0, 8, 16), PAT(2)},
+};
+static const engine_t ASH_FM6 = {
+    .name = "FM6", .page_title = {"OPS", "PATCH"},
+    .edit = {
+        {"ALG", F_INT, 0, 32, 0, N_FM6_ALG, 0},
+        {"FB", F_INT, -7, 7, 0, 0, 0},
+        {"MLVL", F_BIPCT, -64, 63, 0, 0, 0},
+        {"MRAT", F_INT, -16, 16, 0, 0, 0},
+        {"MEG", F_BIPCT, -64, 63, 0, 0, 0},
+        {"VMOD", F_INT, -7, 7, 0, 0, 0},
+        {"DTUN", F_PCT, 0, 127, 0, 0, 0},
+        {"SLOT", F_INT, 0, FM6_OWN + FM6_NBANK, 0, N_FM6_PATCH, 0},
+    },
+    .presets = ASH_FM6_PRESETS, .npresets = NELEM(ASH_FM6_PRESETS),
+    .note_on = fm6_note_on, .render = fm6_render,
+    .knob = {P_E2, P_E3, P_E4, P_E7}, .poly = FM6_POLY,
+    .block = fm6_block, .ownenv = 1, .done = fm6_done,
+    .mem = sizeof(fm6_note_t) * FM6_POLY,
+};
+
 /* the editor protocol, user presets and projects store these indices: append, never reorder */
 static const engine_t *const ENGINES[NENGINES] = {
     &ASH_ANALOG,                 /* 0: Felucca + ASH preset bank */
@@ -335,7 +366,7 @@ static const engine_t *const ENGINES[NENGINES] = {
     &ASH_PHYS,                   /* 9: Felucca + ASH preset bank */
     &ENG_DRUM,                   /* 10 (ENGI_DRUM) */
     &ASH_NOISE,                  /* 11: Felucca + ASH preset bank */
-    &ENG_FM6,                    /* 12 (ENGI_FM6) */
+    &ASH_FM6,                    /* 12: Felucca + ASH preset bank */
 #if FELUCCA_SLICE
     &ENG_SLICE,                  /* 13 (FELUCCA_SLICE=0 builds without it) */
 #endif
