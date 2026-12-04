@@ -49,8 +49,8 @@ static volatile uint8_t kb_asleep;       /* MENU > SCREEN OFF (ui.c): the screen
                                           * wakes it (silent, no layer, its release nothing) */
 static uint8_t last_note[NTRK] = {60u, 60u, 60u, 60u};
 /* ASH SYNTH LAB: each track remembers its own most recently played LIVE note. */
-uint8_t seq_last_note(const track_t *t) { return last_note[trk_index(t) % NTRK]; }
-void seq_set_last_note(const track_t *t, uint8_t note) { last_note[trk_index(t) % NTRK] = note; }
+uint8_t seq_last_note(const track_t *t) { return last_note[(uint32_t)(t - trk) % NTRK]; }
+void seq_set_last_note(const track_t *t, uint8_t note) { last_note[(uint32_t)(t - trk) % NTRK] = note; }
 static volatile uint8_t transport_req;   /* 1 start, 2 stop, 3 restart (from the UI) */
 static volatile uint8_t step_record_mask; /* transient per-track STEP REC; never live-write at the playhead */
 static volatile uint8_t panic_req;       /* bit per track: release every sounding note (preset / engine change) */
