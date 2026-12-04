@@ -847,9 +847,19 @@ static void draw_foot(void)
         str_cpy(ti, "HOME", sizeof ti);
     else                                               /* page title + number in its family: "ENV DEST 2/2" */
         page_title(ti);
-    if (!ui.home && pg->graph == GR_ROLL && !drum_track(t) && ((song.rec >> song.sel) & 1u)) {
-        if ((step_record_mask >> song.sel) & 1u) str_cpy(ti, "STEP REC", sizeof ti);
-        else if (song.playing) str_cpy(ti, "LIVE REC", sizeof ti);
+    /* ASH SYNTH LAB: make the three keyboard/recording states explicit without changing Felucca's controls.
+     * LIVE: keys only play; REC: armed live recording follows the playhead; STEP: armed cursor entry.
+     * A stopped, armed piano roll is STEP entry; SEQ+REC selects STEP while playing. The DRUM grid keeps its
+     * existing page title and dedicated step-key hints. */
+    if (!ui.home && pg->graph == GR_ROLL && !drum_track(t)) {
+        uint32_t armed = (song.rec >> song.sel) & 1u;
+        str_cpy(ti, "LIVE", sizeof ti);
+        if (armed) {
+            if (((step_record_mask >> song.sel) & 1u) || (!song.playing && !seq_counting()))
+                str_cpy(ti, "STEP", sizeof ti);
+            else
+                str_cpy(ti, "REC", sizeof ti);
+        }
     }
     str_cpy(s, ename, sizeof s);
     s[str_len(s) + 1u] = 0;
