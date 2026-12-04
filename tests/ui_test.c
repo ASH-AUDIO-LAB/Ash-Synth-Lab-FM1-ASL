@@ -7852,7 +7852,7 @@ static int test_fx_map(void)
             ok &= p == 10u || perf_map[p] == PF_DEF[p];
         memset(&pp.favorites, 0, sizeof pp.favorites);
         pp.magic = 0x50455233u;                         /* PER3: no favorites */
-        ok &= settings_import(&pp, (int)(sizeof pp - sizeof pp.favorites)) == 2;
+        ok &= settings_import(&pp, (int)(sizeof pp - sizeof pp.favorites - sizeof pp.eq_track - sizeof pp.eq_master)) == 2;
         frame();
         for (p = 0; p < PF_KEYS; p++)
             ok &= perf_map[p] == PF_DEF[p];
