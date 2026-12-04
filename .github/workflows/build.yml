@@ -67,7 +67,7 @@ jobs:
 
           test -f "$SDK_DIR/cpu/wl82/tools/uboot.boot"
           test -f "$SDK_DIR/cpu/wl82/tools/cfg_tool.bin"
-          test -f "$SDK_DIR/cpu/wl82/cfg/eq_cfg_hw.bin"
+          test -f "$SDK_DIR/cpu/wl82/tools/cfg/eq_cfg_hw.bin"
 
       - name: Build installable FM-1 firmware
         env:
