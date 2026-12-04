@@ -43,32 +43,39 @@ The intended 11 main sound families reuse existing Felucca engines:
 DRUM, SLICE and ADPCM remain utility engines/features where enabled; do not delete them merely to make the main list contain eleven entries.
 
 
-## ASH step-sequencer target (design agreed; not implemented yet)
+## ASH step-sequencer (implemented in the development branch; automated validation pending)
 
-The intended workflow is a step grid usable with the FM-1's existing keys and controls only. Do not add imaginary STEP/LIVE buttons or change the physical panel.
+The pitched-track step grid is implemented as an explicit extension of Felucca's existing sequencer. It uses only the FM-1's existing controls and does not add imaginary STEP/LIVE buttons.
 
-- LIVE remains the normal playing state when the step grid is not active.
-- SEQ opens the sequencer using its existing navigation behaviour; it must not be repurposed as a new physical mode button.
-- In the ASH step-grid view, the playable keys represent 16 steps at a time. A step toggles the selected sound on/off at that position.
-- Pattern length is selectable as 16, 32, 48 or 64 steps (one to four 16-step pages). The visible page is selected with an existing key/control mapping; no new page button is introduced.
-- Each selected track/sound has its own step positions. Selecting another track/engine/sound must not overwrite the previous sequence.
-- The current page and total pattern length must be visible, and the playhead must follow playback across page boundaries.
-- Preserve the original piano-roll note-entry workflow, DRUM lane grid, REC tap/hold behaviour, SEQ tools, parameter locks, detail editing, undo and project compatibility. The new grid must be an explicit, reversible view, not a replacement that silently removes these features.
-- The FM-1 has four simultaneous parts/tracks. The eleven ASH engines are selectable sound engines, not eleven simultaneous sequencer tracks. Each of the four tracks can select an engine and retain its own sequence.
+- LIVE remains the normal playing state when STEP REC is not active.
+- SEQ keeps its existing navigation behaviour. In the piano-roll page, the existing SEQ + REC gesture explicitly activates STEP REC.
+- While this mode is active on a pitched track, the 16 white keys represent the 16 steps on the current page. Pressing a key toggles the last note played in LIVE at that step.
+- Existing black page-navigation keys move through the pattern. P_SLEN supports up to 64 steps, shown as up to four pages of 16.
+- The footer shows the selected mode and loop length; LEDs show the selected note's hits and the page's playhead.
+- The selected track owns its own step data. The FM-1 has four simultaneous parts/tracks; the eleven ASH engines are selectable sound engines, not eleven simultaneous sequencer tracks.
+- This first grid pass uses one selected LIVE note at a time. Chords and detailed pitch editing remain available in the original piano roll.
+- The original DRUM lane grid, piano-roll workflow, REC tap/hold behaviour, SEQ tools, parameter locks, detail editing, undo and project format must remain intact.
 
-### Implementation constraint confirmed in source audit
+### Regression coverage being added
 
-Felucca already has a 16-step paged grid for DRUM tracks (grid_on currently returns true only for drum_track(TSEL)). Its key mapping includes page navigation and lane selection. Pitched tracks currently use the piano roll instead. Therefore the ASH feature is an extension of the existing grid/input/rendering path to pitched tracks, with a safe way to select the step-grid view; it is not a new sequencer engine and must not be implemented by changing drum_track globally. Add regression tests for all four lengths, page navigation, hit toggling, per-track isolation, playback LEDs and returning to piano-roll/live playing.
+- Explicit STEP REC entry and return to normal keyboard mode.
+- Toggling a note on/off at a step.
+- Navigation through pages 2, 3 and 4 for 32-, 48- and 64-step patterns, including page wrap.
+- Per-track isolation.
+- Exact loop length for all ten stored divisions.
+- Full regression coverage of the original Felucca recording and DRUM-grid behaviours.
+
+The tests are committed but have not yet been accepted as passing on the release candidate. Do not describe the grid as hardware-validated until an FM-1 is available.
 
 ## Work remaining
 
-- Create and curate ASH sound banks for FM6, SAMPLE, VOICE, WHEEL, GRAIN, PHYS and NOISE.
-- Validate preset values against each engine's parameter ranges and category table.
-- Make preset browsing stay within the selected engine's bank while preserving factory presets, user presets, project compatibility and editor protocol.
-- Finalise control gestures. Preserve existing EDIT-held engine selection unless a tested replacement is ready. ENV + black-key entry/exit is a proposal and must be checked against existing layers and quick actions.
-- Implement a genuine user-facing EQ only after defining its signal path, bands, ranges and CPU cost. OCT+OCT− long press (~1.5 s) is a proposed gesture, not an existing EQ feature.
-- Add automated tests for bank boundaries, engine switching, gesture timing, simultaneous key presses, preset recall and backwards compatibility.
-- Update the editor/mock and documentation consistently to ASH SYNTH LAB / ASH AUDIO LAB.
+- Audit and curate all eleven ASH banks: confirm each preset is valid, distinct and musically useful; sample-based banks must use only available samples.
+- Validate every preset value against engine parameter ranges and category-table lengths.
+- Finish engine-scoped preset browsing while preserving factory presets, user presets, project compatibility and the editor protocol.
+- Finalise the agreed control gestures only after checking conflicts with existing layers, quick actions and MIDI.
+- Design and implement the user-facing EQ with a defined signal path, bands, ranges and CPU budget; the proposed OCT+OCT− long press is not implemented yet.
+- Add regression coverage for bank boundaries, engine switching, gesture timing, simultaneous key presses, preset recall and backwards compatibility.
+- Synchronise the web editor/mock and documentation with ASH SYNTH LAB / ASH AUDIO LAB.
 
 ## Hardware constraints
 
