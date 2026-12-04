@@ -265,7 +265,11 @@ static void melodic_grid_keys(uint32_t pressed)
             memcpy(&next, &TSEL->step[i], sizeof next);
             step_undo_take(TSEL, 0x2000u | (note & 0x7Fu));
             step_toggle(TSEL, &next, ch, 1u);
-            memcpy(&TSEL->step[i], &next, sizeof next);
+            {
+                uint32_t guard = motion_guard();
+                memcpy(&TSEL->step[i], &next, sizeof next);
+                motion_unguard(guard);
+            }
             motion_undo_done(TSEL);
             cursor_set((int32_t)i);
         } else if (p == GK_PGUP || p == GK_PGDN) {
