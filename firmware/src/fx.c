@@ -23,6 +23,10 @@ static int32_t ash_eq_sample(int32_t x, int32_t *state, const int8_t *gain)
     int32_t band[4], y;
     int64_t sum;
     uint32_t i, active = 0;
+    if (!(gain[0] | gain[1] | gain[2] | gain[3])) {
+        state[0] = state[1] = state[2] = state[3] = 0;
+        return x;
+    }
     state[0] += ash_eq_mulq15(x - state[0], ASH_EQ_ALPHA[0]);
     state[1] += ash_eq_mulq15(x - state[1], ASH_EQ_ALPHA[1]);
     state[2] += ash_eq_mulq15(x - state[2], ASH_EQ_ALPHA[2]);
@@ -53,6 +57,10 @@ static void ash_eq_track_block(track_t *t, int32_t *b, uint32_t n)
 {
     uint32_t i, k = (uint32_t)(t - trk);
     if (k >= NTRK) return;
+    if (!(ash_eq_track[k][0] | ash_eq_track[k][1] | ash_eq_track[k][2] | ash_eq_track[k][3])) {
+        memset(ash_eq_track_state[k], 0, sizeof ash_eq_track_state[k]);
+        return;
+    }
     for (i = 0; i < n; i++)
         b[i] = ash_eq_sample(b[i], ash_eq_track_state[k], ash_eq_track[k]);
 }
