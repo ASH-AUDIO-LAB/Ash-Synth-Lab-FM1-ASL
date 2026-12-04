@@ -10376,6 +10376,7 @@ static int test_ash_melodic_grid(void)
     bad += check("ASH melodic grid: LIVE note memory is independent per track",
                  seq_last_note(&trk[0]) == 64u && seq_last_note(&trk[1]) == 67u);
     frame();
+    tap_key(key_at(1, GK_ACC));             /* re-enter the optional grid for track 2 */
     tap_key(key_at(0, 0));
     bad += check("ASH melodic grid: selected track stores its own step without changing track 1",
                 trk[1].step[0].n == 1u && trk[1].step[0].note[0] == 67u &&
