@@ -30,6 +30,13 @@ typedef struct {
 } persist_t;
 #define PERSIST_MAGIC 0x50455235u
 
+/* Keep persistence migration self-contained: the standalone settings regression
+ * harness does not link the UI's generic clamp helper. */
+static int32_t settings_clamp_eq(int32_t value)
+{
+    return value < -12 ? -12 : value > 12 ? 12 : value;
+}
+
 /* Normalize in place; 1 = current, 2 = migrated, 0 = invalid. */
 static int settings_import(persist_t *p, int n)
 {
@@ -106,9 +113,9 @@ static int settings_import(persist_t *p, int n)
         uint32_t t, k;
         for (t = 0; t < NTRK; t++)
             for (k = 0; k < 4u; k++)
-                ash_eq_track[t][k] = (int8_t)clamp(p->eq_track[t][k], -12, 12);
+                ash_eq_track[t][k] = (int8_t)settings_clamp_eq(p->eq_track[t][k]);
         for (k = 0; k < 4u; k++)
-            ash_eq_master[k] = (int8_t)clamp(p->eq_master[k], -12, 12);
+            ash_eq_master[k] = (int8_t)settings_clamp_eq(p->eq_master[k]);
     }
     return current ? 1 : 2;
 }
