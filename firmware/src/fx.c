@@ -257,6 +257,12 @@ static inline int32_t spk_bass(int32_t m)
     return sb_hl + (sb_hl >> 1);      /* x1.5 (#180: x3 peaked at 1.5 .. 3.5 x a full-scale kick, the limiter */
 }                                     /* pulled the mix down up to 16 dB on each hit and the buzz took over) */
 
+static inline int32_t fx_abs_sat(int32_t x)
+{
+    /* INT32_MIN has no positive int32_t representation. The limiter only
+     * needs to know that its magnitude is above threshold, so saturate it. */
+    return x == INT32_MIN ? INT32_MAX : x < 0 ? -x : x;
+}
 static inline void master_out(int32_t *l, int32_t *r)
 {
     int32_t al, ar, a;
@@ -278,8 +284,8 @@ static inline void master_out(int32_t *l, int32_t *r)
         memset(ash_eq_master_state, 0, sizeof ash_eq_master_state);
         ash_eq_master_active = 0u;
     }
-    al = *l < 0 ? -*l : *l;
-    ar = *r < 0 ? -*r : *r;
+    al = fx_abs_sat(*l);
+    ar = fx_abs_sat(*r);
     a = al > ar ? al : ar;
     if (a > lim_env)
         lim_env += (a - lim_env) >> 2;
