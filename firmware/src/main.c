@@ -156,19 +156,9 @@ static void fm1_main(void)
         settings_save();
     }
     autosave_boot(boot_clean);                /* (1.2) the last session's music, under the splash */
-    for (ms = 0; ms < 400u; ms += 10u) {      /* ASH splash: 400 ms max; any panel input skips it */
-        uint32_t enc, touched = 0;
+    for (ms = 0; ms < 400u; ms += 10u) {      /* the splash; the pot followed (MIDI IN plays under it) */
         fm1_delay_ms(10);
         master_poll();
-        if (fm1_in.buttons || fm1_in.notes)
-            break;
-        for (enc = 0; enc < FM1_NENC; enc++)
-            if (fm1_enc_take(enc)) {
-                touched = 1;                       /* consume the click so it cannot change the first UI value */
-                break;
-            }
-        if (touched)
-            break;
     }
     kb_boot_hold = 0;
     lcd_fill(0, 0, 240, 240, T_BG);
