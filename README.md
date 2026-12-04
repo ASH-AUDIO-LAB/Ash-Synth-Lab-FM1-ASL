@@ -13,11 +13,11 @@ The FM-1 is the only supported hardware target. This project does not provide, m
 This repository is the independent **ASH Volca-Killer** customisation of Felucca for the M-VAVE FM-1.
 
 - Project author / alias: **Andoni Sanmamed Hurtado — ASH** ([`@ash_techno`](https://instagram.com/ash_techno)).
-- Direction: hypnotic, dark and acid techno sound design, with MIDI-clock synchronisation to an external Roland TR-8.
+- Direction: hypnotic, dark and acid techno sound design, with intended MIDI-clock synchronisation to an external Roland TR-8.
 - Firmware base: [Hügelton Instruments / Felucca](https://github.com/hugelton/Felucca). Original copyright notices, third-party notices and licences remain in force.
-- Current implementation status and hardware constraints: [ASH_VOLCA_KILLER.md](ASH_VOLCA_KILLER.md).
+- Current implementation status, verified build and hardware constraints: [ASH_VOLCA_KILLER.md](ASH_VOLCA_KILLER.md).
 
-The ASH splash screen is a brief boot identity screen; it is not a claim that the full custom DSP and editor feature set is already implemented.
+The ASH identity describes this independent fork. The boot screen currently remains the original Felucca screen while the firmware is being stabilised; the custom ASH sound banks and editor are still in development.
 
 ## Install
 
