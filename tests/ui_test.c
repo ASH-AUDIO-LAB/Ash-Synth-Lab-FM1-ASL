@@ -3852,6 +3852,41 @@ static int test_ash_eq(void)
     return bad;
 }
 
+static int test_ash_eq_settings(void)
+{
+    int bad = 0, ok;
+    persist_t p = {0};
+    uint32_t t, k;
+    memset(ash_eq_track, 0, sizeof ash_eq_track);
+    memset(ash_eq_master, 0, sizeof ash_eq_master);
+    ash_eq_track[2][1] = 7;
+    ash_eq_master[3] = -5;
+    settings_export(&p);
+    memset(ash_eq_track, 0, sizeof ash_eq_track);
+    memset(ash_eq_master, 0, sizeof ash_eq_master);
+    ok = settings_import(&p, sizeof p) == 1 &&
+         ash_eq_track[2][1] == 7 && ash_eq_master[3] == -5;
+    bad += check("ASH EQ settings: per-track and MASTER values survive PER5 export/import", ok);
+
+    memset(&p, 0, sizeof p);
+    p.magic = 0x50455234u;                   /* PER4: same favourites, no EQ payload */
+    p.favorites.factory[15][11] = 5u;
+    for (t = 0; t < NTRK; t++)
+        for (k = 0; k < 4u; k++)
+            ash_eq_track[t][k] = 9;
+    for (k = 0; k < 4u; k++)
+        ash_eq_master[k] = -9;
+    ok = settings_import(&p, (int)(sizeof p - sizeof p.eq_track - sizeof p.eq_master)) == 2 &&
+         p.favorites.factory[15][11] == 5u;
+    for (t = 0; t < NTRK; t++)
+        for (k = 0; k < 4u; k++)
+            ok &= ash_eq_track[t][k] == 0;
+    for (k = 0; k < 4u; k++)
+        ok &= ash_eq_master[k] == 0;
+    bad += check("ASH EQ settings: PER4 migration preserves favourites and starts the new EQ flat", ok);
+    return bad;
+}
+
 static int test_ash_eq_controls(void)
 {
     int bad = 0, ok = 1;
@@ -10429,6 +10464,7 @@ int main(void)
     bad += test_ash_engine_controls();
     bad += test_ash_eq();
     bad += test_ash_eq_controls();
+    bad += test_ash_eq_settings();
 #if FELUCCA_SLICE
     bad += test_slices();
 #endif
