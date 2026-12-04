@@ -1686,9 +1686,15 @@ static void style_apply(void)
 static void draw_ash_eq(void)
 {
     static const char *const band_name[4] = {"60 Hz", "250 Hz", "2.5 kHz", "10 kHz"};
+    static uint32_t shown_sig;
     const int8_t *g = ui.eq_master ? ash_eq_master : ash_eq_track[ui.eq_track % NTRK];
-    uint32_t i;
+    uint32_t i, sig = (ui.eq_master ? 0xE011u : 0xE022u) + ui.eq_track * 31u;
     char value[12];
+    for (i = 0; i < 4u; i++)
+        sig = sig * 33u + (uint8_t)g[i];
+    if (!ui.force && sig == shown_sig)
+        return;
+    shown_sig = sig;
     lcd_fill(0, H_HEAD, 240, 240 - H_HEAD, T_BG);
     draw_head();
     draw_text_box(0, 34, 240, &AF_M, ui.eq_master ? "MASTER EQ" : "TRACK EQ", T_THEME, 1);
