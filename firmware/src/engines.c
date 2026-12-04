@@ -49,9 +49,9 @@ static uint8_t eng_mem_owner[NPART];       /* engine index + 1 whose state is in
 #endif
 
 
-/* ASH Volca-Killer: keep Felucca's original analogue presets and add a first bank
- * of dark/hypnotic/acid profiles. This is a preset-only wrapper around the existing
- * ANALOG DSP: no new oscillator code, memory layout or flash format is introduced. */
+/* ASH SYNTH LAB (ASH AUDIO LAB): retain Felucca's original ANALOG presets and add
+ * original dark / hypnotic / acid sound profiles. This is a preset-only wrapper
+ * around the existing ANALOG DSP; no oscillator code, memory layout or flash format changes. */
 static const preset_t ASH_ANALOG_PRESETS[] = {
     /* Original Felucca factory presets (kept in their original order). */
     {"SAW LEAD", {0, 12, 64, 0, 90, 30, 10, 64}, {4, 70, 100, 50}, 20, 1, FX(0, 10, 45, 30), PAT(4)},
