@@ -10184,7 +10184,7 @@ static int test_ash_melodic_grid(void)
     track_t *t;
     ui_power_on();
     t = TSEL;
-    set_engine_of(t, ENG_ANALOG);
+    set_engine_of(t, 0u);
     t->engine = t->eng_req;
     t->p[P_SLEN] = 32;
     open_family(FAM_SEQ);
@@ -10235,7 +10235,7 @@ static int test_ash_melodic_grid(void)
     bad += check("ASH melodic grid exits cleanly and restores normal keyboard mode", !melodic_grid_on() && song.grid == 0u);
 
     song.sel = 1u;
-    set_engine_of(&trk[1], ENGI_ANALOG);
+    set_engine_of(&trk[1], 0u);
     trk[1].engine = trk[1].eng_req;
     trk[1].p[P_SLEN] = 16;
     song.playing = 1;
