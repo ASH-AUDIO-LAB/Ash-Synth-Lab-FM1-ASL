@@ -1889,6 +1889,16 @@ static void ui_input(void)
     } else if (ui.ml.on && oct) {                          /* MIDI LEARN: OCT- clears the picked CC, OCT+ done */
         ml_oct(oct);
     }
+    /* ACC is free on pitched STEP REC: use it to switch between the original
+     * cursor note-entry and ASH's 16-step grid. Only a solo press changes mode. */
+    if (notes && melodic_grid_allowed()) {
+        for (k = 0; k < 27u; k++)
+            if (key_black(k) && key_place(k) == GK_ACC && notes == (1u << k)) {
+                notes &= ~(1u << k);
+                melodic_grid_toggle();
+                break;
+            }
+    }
     song.grid = (uint8_t)keys_mode();                 /* (seq.c: the keys are the grid's) */
 #if FELUCCA_SLICE
     if (notes && slice_page_on())                       /* SLICES: a key picks the slice it plays */
