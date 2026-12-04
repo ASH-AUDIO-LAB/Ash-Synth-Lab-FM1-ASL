@@ -10160,7 +10160,7 @@ static int test_ash_melodic_grid(void)
     track_t *t;
     ui_power_on();
     t = TSEL;
-    set_engine_of(t, ENGI_ANALOG);
+    set_engine_of(t, ENG_ANALOG);
     t->engine = t->eng_req;
     t->p[P_SLEN] = 32;
     open_family(FAM_SEQ);
@@ -10169,7 +10169,11 @@ static int test_ash_melodic_grid(void)
     step_record_mask = 1;
     last_note = 64;
     frame();
-    bad += check("ASH melodic grid only enters on explicit STEP REC", melodic_grid_on() && song.grid == 4u);
+    bad += check("ASH STEP REC preserves original note-entry mode until grid is requested",
+                 !melodic_grid_on() && song.grid == 0u);
+    tap_key(key_at(1, GK_ACC));
+    bad += check("ASH melodic grid is explicitly selected with the existing ACC black key",
+                 melodic_grid_on() && song.grid == 4u);
     tap_key(key_at(0, 0));
     bad += check("ASH melodic grid: white step 1 adds the last LIVE note", t->step[0].n == 1u && t->step[0].note[0] == 64u);
     t->seq_idx = 1u; /* move the playhead away so the active hit is steadily visible */
