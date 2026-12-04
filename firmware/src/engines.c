@@ -452,9 +452,9 @@ static const char *snd_missing(const track_t *t, uint32_t *code)
         return slc_get(si) ? 0 : N_SLC_SRC[si];
     }
 #endif
-    if (e != &ENG_SAMPLE && e != &ASH_GRAIN)
+    if (e != &ENG_SAMPLE && e != &ENG_GRAIN && e != &ASH_GRAIN)
         return 0;
-    *code = (e == &ASH_GRAIN ? 32u : 1u) + si % 32u;
+    *code = (e == &ENG_GRAIN || e == &ASH_GRAIN ? 32u : 1u) + si % 32u;
     return smp_set_missing(si) ? SMP_ALL_NAMES[si] : 0;
 }
 
