@@ -40,11 +40,8 @@ static volatile uint32_t kb_env_mask;
 static volatile uint32_t kb_ash_profile_pending;
 static uint32_t kb_ash_profile_take(void)
 {
-    uint32_t keys;
-    fm1_irq_off();
-    keys = kb_ash_profile_pending;
+    uint32_t keys = kb_ash_profile_pending;
     kb_ash_profile_pending = 0;
-    fm1_irq_on();
     return keys;
 }
 static volatile uint8_t kb_boot_hold;    /* #137: set from power-on to the end of the splash (main.c): the keys sound nothing,
