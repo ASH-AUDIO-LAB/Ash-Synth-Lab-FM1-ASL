@@ -191,6 +191,67 @@ static const engine_t ASH_LOFI = {
     .amp = lofi_amp, .desc = lofi_desc,
 };
 
+
+/* ASH WHEEL: dark harmonic layers, original presets retained first. */
+static const preset_t ASH_WHEEL_PRESETS[] = {
+    {"FULL ORGAN", {15, 0, 0, 0, 0, 30, 20, 1}, {0, 64, 127, 45}, 0, 0, FX(0, 0, 10, 35), PAT(5)},
+    {"JAZZ PERC", {4, 0, 0, 0, 2, 50, 8, 1}, {0, 64, 127, 40}, 0, 0, FX(0, 0, 0, 25), PAT(3)},
+    {"GOSPEL", {6, 0, 0, 0, 1, 60, 40, 2}, {0, 64, 127, 45}, 0, 0, FX(0, 0, 0, 40), PAT(6)},
+    {"SOFT FLUTE", {1, 0, -2, 0, 0, 10, 0, 1}, {0, 64, 127, 55}, 0, 0, FX(0, 20, 15, 55), PAT(5)},
+    {"ROCK DRIVE", {7, 0, 0, 0, 0, 70, 100, 2}, {0, 64, 127, 40}, 0, 0, FX(35, 0, 10, 25), PAT(4)},
+    {"ASH RITUAL", {8, -2, 1, 2, 0, 18, 12, 1}, {0, 72, 118, 58}, 0, 0, FX(4, 24, 28, 72), PAT(5)},
+    {"DARK ROTR", {6, 1, 2, 1, 1, 34, 26, 2}, {0, 68, 120, 48}, 0, 0, FX(12, 12, 34, 42), PAT(6)},
+    {"SUB CHOIR", {4, -3, 0, 1, 0, 12, 8, 0}, {0, 82, 124, 62}, 0, 0, FX(0, 34, 12, 55), PAT(5)},
+    {"IRON BARS", {9, 0, 3, 2, 2, 62, 48, 1}, {0, 60, 112, 38}, 0, 0, FX(28, 4, 18, 26), PAT(4)},
+    {"HYPNO KEYS", {5, 1, 0, 2, 0, 26, 18, 2}, {0, 76, 116, 52}, 0, 0, FX(5, 28, 40, 48), PAT(3)},
+};
+static const engine_t ASH_WHEEL = {
+    .name = "WHEEL", .page_title = {"BARS", "TONE"},
+    .edit = {
+        {"REG", F_ENUM, 0, 15, 4, N_DRW_REG, 0},
+        {"SUB", F_INT, -8, 8, 0, 0, 0},
+        {"BODY", F_INT, -8, 8, 0, 0, 0},
+        {"TOP", F_INT, -8, 8, 0, 0, 0},
+        {"PERC", F_ENUM, 0, 6, 0, N_DRW_PERC, 0},
+        {"CLICK", F_PCT, 0, 127, 40, 0, 0},
+        {"DRV", F_PCT, 0, 127, 0, 0, 0},
+        {"ROTR", F_ENUM, 0, 2, 1, N_DRW_ROTR, 0},
+    },
+    .presets = ASH_WHEEL_PRESETS, .npresets = NELEM(ASH_WHEEL_PRESETS),
+    .note_on = wheel_note_on, .render = wheel_render,
+    .knob = {P_E0, P_E4, P_E6, P_E7}, .block = wheel_block,
+};
+
+/* ASH NOISE: original source textures plus tuned industrial / hypnotic variants. */
+static const preset_t ASH_NOISE_PRESETS[] = {
+    {"WIND", {NZ_ANLG, 64, 70, 100, 127, 0, 70, 0}, {90, 90, 110, 90}, 0, 0, FX(0, 30, 20, 80), PAT(5)},
+    {"RAIN", {NZ_DUST, 30, 88, 80, 64, 105, 40, 0}, {10, 90, 127, 70}, 0, 0, FX(0, 0, 20, 70), PAT(5)},
+    {"ARCADE", {NZ_LFSR, 0, 127, 0, 127, 112, 0, 84}, {0, 80, 0, 50}, 0, 0, FX(0, 0, 10, 20), PAT(3)},
+    {"METAL", {NZ_META, 0, 100, 40, 100, 32, 0, 0}, {0, 75, 40, 60}, 10, 0, FX(0, 20, 30, 45), PAT(7)},
+    {"ASH DUST", {NZ_DUST, 18, 92, 72, 90, 118, 64, 8}, {4, 72, 24, 54}, 0, 0, FX(18, 8, 26, 48), PAT(7)},
+    {"DARK AIR", {NZ_ANLG, 92, 42, 84, 112, 12, 88, 4}, {36, 82, 74, 82}, 0, 0, FX(0, 18, 32, 76), PAT(5)},
+    {"IRON RAIN", {NZ_DUST, 12, 112, 96, 72, 120, 18, 14}, {0, 68, 34, 42}, 0, 0, FX(24, 6, 18, 38), PAT(7)},
+    {"RITUAL", {NZ_META, 22, 76, 58, 88, 44, 12, 0}, {18, 74, 56, 68}, 8, 0, FX(10, 26, 44, 68), PAT(5)},
+    {"STATIC", {NZ_LFSR, 0, 116, 18, 127, 96, 0, 72}, {0, 58, 18, 30}, 0, 0, FX(20, 0, 20, 28), PAT(3)},
+    {"TUNNEL", {NZ_ANLG, 76, 58, 110, 100, 8, 96, 0}, {12, 88, 48, 74}, 0, 0, FX(4, 20, 52, 72), PAT(5)},
+};
+static const engine_t ASH_NOISE = {
+    .name = "NOISE", .page_title = {"SRC", "MOVE"},
+    .edit = {
+        {"MODE", F_ENUM, 0, 3, 0, N_NOISE_MODE, 0},
+        {"COLR", F_PCT, 0, 127, 64, 0, 0},
+        {"FREQ", F_CUTOFF, 0, 127, 80, 0, 0},
+        {"RES", F_PCT, 0, 127, 30, 0, 0},
+        {"TRK", F_PCT, 0, 127, 64, 0, 0},
+        {"DENS", F_PCT, 0, 127, 0, 0, 0},
+        {"DRFT", F_PCT, 0, 127, 0, 0, 0},
+        {"CRSH", F_PCT, 0, 127, 0, 0, 0},
+    },
+    .presets = ASH_NOISE_PRESETS, .npresets = NELEM(ASH_NOISE_PRESETS),
+    .note_on = noise_note_on, .render = noise_render,
+    .knob = {P_E2, P_E3, P_E1, P_REL}, .keep = 0xF3, .desc = noise_desc,
+};
+
 /* the editor protocol, user presets and projects store these indices: append, never reorder */
 static const engine_t *const ENGINES[NENGINES] = {
     &ASH_ANALOG,                 /* 0: Felucca + ASH preset bank */
@@ -204,11 +265,11 @@ static const engine_t *const ENGINES[NENGINES] = {
     &ENG_SAMPLE,                 /* 4 */
     &ENG_FORMANT,                /* 5 VOICE (eng_formant.c: "voice" is a sounding note in voice.c) */
     &ASH_TRIO,                   /* 6 */
-    &ENG_WHEEL,                  /* 7 */
+    &ASH_WHEEL,                  /* 7: Felucca + ASH preset bank */
     &ENG_GRAIN,                  /* 8 */
     &ENG_PHYS,                   /* 9 (ENGI_PHYS) */
     &ENG_DRUM,                   /* 10 (ENGI_DRUM) */
-    &ENG_NOISE,                  /* 11 */
+    &ASH_NOISE,                  /* 11: Felucca + ASH preset bank */
     &ENG_FM6,                    /* 12 (ENGI_FM6) */
 #if FELUCCA_SLICE
     &ENG_SLICE,                  /* 13 (FELUCCA_SLICE=0 builds without it) */
