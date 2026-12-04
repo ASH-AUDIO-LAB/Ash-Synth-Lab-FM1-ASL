@@ -320,6 +320,16 @@ static const engine_t ASH_PHYS = {
 
 /* ASH FM6 bank: original DX-style patches remain untouched; new profiles are macro variations over factory slots. */
 static const preset_t ASH_FM6_PRESETS[] = {
+    /* Original factory FM6 presets, preserved in their original order. */
+    {"TINE EP", {0, 0, 0, 0, 0, 0, 0, 0}, {0, 0, 127, 0}, 0, 0, FX(0, 45, 25, 35), PAT(6)},
+    {"BELL", {0, 0, 0, 0, 0, 0, 0, 1}, {0, 0, 127, 0}, 0, 0, FX(0, 10, 30, 70), PAT(7)},
+    {"FM BASS", {0, 0, 0, 0, 0, 0, 0, 2}, {0, 0, 127, 0}, 0, 1, FX(0, 0, 10, 10), PAT(2)},
+    {"BRASS", {0, 0, 0, 0, 0, 0, 0, 3}, {0, 0, 127, 0}, 0, 0, FX(0, 25, 20, 40), PAT(4)},
+    {"PAD", {0, 0, 0, 0, 0, 0, 30, 4}, {0, 0, 127, 0}, 0, 0, FX(0, 60, 30, 70), PAT(5)},
+    {"MARIMBA", {0, 0, 0, 0, 0, 0, 0, 5}, {0, 0, 127, 0}, 0, 0, FX(0, 0, 25, 40), PAT(3)},
+    {"ORGAN", {0, 0, 0, 0, 0, 0, 0, 6}, {0, 0, 127, 0}, 0, 0, FX(10, 40, 0, 30), PAT(6)},
+    {"PLUCK", {0, 0, 0, 0, 0, 0, 0, 7}, {0, 0, 127, 0}, 0, 0, FX(0, 20, 35, 30), PAT(13)},
+    /* ASH sound profiles built over the original FM6 patch slots. */
     {"GLASS FM", {0, 1, 4, 0, 12, 0, 18, 7}, {0, 0, 127, 0}, 0, 0, FX(0, 35, 38, 72), PAT(7)},
     {"DARK FM", {0, 3, -12, 2, -8, 1, 0, 2}, {0, 0, 127, 0}, 0, 1, FX(8, 0, 14, 24), PAT(2)},
     {"IRON BELL", {0, 5, 8, 3, 10, 2, 8, 1}, {0, 0, 127, 0}, 0, 0, FX(18, 10, 28, 56), PAT(7)},
