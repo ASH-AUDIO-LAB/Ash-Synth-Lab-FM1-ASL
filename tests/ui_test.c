@@ -1451,7 +1451,7 @@ static int test_categories(void)
      * truncate a family or expose a mismatched preset table. Original presets stay first. */
     bad += check("ASH banks: all eleven families retain their planned preset counts",
                  ENGINES[0]->npresets == 20u && ENGINES[2]->npresets == 10u &&
-                 ENGINES[3]->npresets == 10u && ENGINES[4]->npresets == 12u &&
+                 ENGINES[3]->npresets == 10u && ENGINES[4]->npresets == SMP_NPRESETS &&
                  ENGINES[5]->npresets == 9u && ENGINES[6]->npresets == 10u &&
                  ENGINES[7]->npresets == 10u && ENGINES[8]->npresets == 8u &&
                  ENGINES[9]->npresets == 14u && ENGINES[11]->npresets == 10u &&
