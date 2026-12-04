@@ -897,15 +897,18 @@ static void draw_foot(void)
         str_cpy(ti, "HOME", sizeof ti);
     else                                               /* page title + number in its family: "ENV DEST 2/2" */
         page_title(ti);
-    /* ASH SYNTH LAB: visible state only; the original Felucca input gestures remain untouched. */
-    {
+    /* ASH SYNTH LAB: visible state only; the original Felucca input gestures remain untouched.
+     * Show the loop length on both the melodic roll and the DRUM grid. */
+    if (!ui.home && pg->graph == GR_ROLL) {
+        char loop[20];
         const char *mode = seq_mode_label();
+        seq_loop_text(t, loop, sizeof loop);
         if (mode) {
-            char loop[20];
-            seq_loop_text(t, loop, sizeof loop);
             str_cpy(ti, mode, sizeof ti);
             str_cpy(ti + str_len(ti), " ", sizeof ti - str_len(ti));
             str_cpy(ti + str_len(ti), loop, sizeof ti - str_len(ti));
+        } else if (drum_track(t)) {
+            str_cpy(ti, loop, sizeof ti);
         }
     }
     str_cpy(s, ename, sizeof s);
