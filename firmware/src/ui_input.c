@@ -1985,7 +1985,8 @@ static void ui_input(void)
                         go_home();
                     } else {
                         select_engine(engine);
-                        open_family(FAM_ENV);           /* the gesture always lands on the selected engine's page */
+                        if (ui.home || cur_page()->fam != FAM_ENV)
+                            open_family(FAM_ENV);       /* enter ENV from HOME / another family; don't cycle ENV pages */
                     }
                 }
                 break;
