@@ -348,6 +348,36 @@ static const engine_t ASH_FM6 = {
     .mem = sizeof(fm6_note_t) * FM6_POLY,
 };
 
+
+/* ASH GRAIN: original granular engine and memory layout; profiles deliberately use moderate density. */
+static const preset_t ASH_GRAIN_PRESETS[] = {
+    {"CLOUD PAD", {2, 50, 92, 88, 0, 40, 14, 100}, {70, 90, 120, 90}, 0, 0, FX(0, 40, 25, 85), PAT(5)},
+    {"GLITCH", {3, 64, 24, 112, 0, 100, 90, 127}, {0, 70, 100, 30}, 0, 0, FX(10, 0, 50, 25), PAT(4)},
+    {"FROZEN", {0, 40, 108, 72, 0, 0, 10, 92}, {50, 100, 127, 100}, 0, 0, FX(0, 30, 20, 95), PAT(5)},
+    {"SHIMMER", {0, 30, 70, 100, 12, 30, 24, 110}, {30, 90, 110, 90}, 0, 0, FX(0, 50, 40, 90), PAT(7)},
+    {"ASH MIST", {2, 28, 76, 52, -7, 18, 32, 88}, {64, 88, 118, 92}, 0, 0, FX(0, 46, 34, 88), PAT(5)},
+    {"DARK DUST", {3, 74, 34, 72, -12, 84, 76, 72}, {4, 76, 92, 38}, 0, 0, FX(12, 4, 30, 46), PAT(4)},
+    {"TRIBE AIR", {0, 22, 68, 64, 7, 52, 48, 96}, {42, 84, 112, 84}, 0, 0, FX(0, 32, 44, 78), PAT(7)},
+    {"IRON CLOUD", {3, 58, 42, 48, -5, 28, 18, 58}, {0, 72, 108, 52}, 0, 0, FX(22, 8, 24, 42), PAT(6)},
+};
+static const engine_t ASH_GRAIN = {
+    .name = "GRAIN", .page_title = {"GRAN", "SPRY"},
+    .edit = {
+        {"SRC", F_ENUM, 0, SMP_NALL - 1, 0, SMP_ALL_NAMES, 0},
+        {"POS", F_PCT, 0, 127, 32, 0, 0},
+        {"SIZE", F_PCT, 0, 127, 80, 0, 0},
+        {"DENS", F_PCT, 0, 127, 80, 0, 0},
+        {"PTCH", F_SEMI, -24, 24, 0, 0, 0},
+        {"SPRD", F_PCT, 0, 127, 30, 0, 0},
+        {"RAND", F_PCT, 0, 127, 10, 0, 0},
+        {"TONE", F_PCT, 0, 127, 127, 0, 0},
+    },
+    .presets = ASH_GRAIN_PRESETS, .npresets = NELEM(ASH_GRAIN_PRESETS),
+    .note_on = grain_note_on, .render = grain_render,
+    .knob = {P_E1, P_E2, P_E3, P_E5}, .poly = GR_POLY,
+    .block = grain_block, .mem = sizeof(gr_part_t),
+};
+
 /* the editor protocol, user presets and projects store these indices: append, never reorder */
 static const engine_t *const ENGINES[NENGINES] = {
     &ASH_ANALOG,                 /* 0: Felucca + ASH preset bank */
@@ -362,7 +392,7 @@ static const engine_t *const ENGINES[NENGINES] = {
     &ASH_VOICE,                  /* 5 VOICE: Felucca + ASH preset bank */
     &ASH_TRIO,                   /* 6 */
     &ASH_WHEEL,                  /* 7: Felucca + ASH preset bank */
-    &ENG_GRAIN,                  /* 8 */
+    &ASH_GRAIN,                  /* 8: Felucca + ASH preset bank */
     &ASH_PHYS,                   /* 9: Felucca + ASH preset bank */
     &ENG_DRUM,                   /* 10 (ENGI_DRUM) */
     &ASH_NOISE,                  /* 11: Felucca + ASH preset bank */
