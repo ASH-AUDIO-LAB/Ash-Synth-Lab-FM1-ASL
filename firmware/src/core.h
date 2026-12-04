@@ -402,3 +402,4 @@ struct { uint32_t magic, failed, pending; } bootguard __attribute__((section(".n
 /* ASH SYNTH LAB: sequencer UI helpers, shared with host regression tests. */
 void seq_loop_text(const track_t *t, char *b, uint32_t size);
 uint8_t seq_last_note(const track_t *t);
+void seq_set_last_note(const track_t *t, uint8_t note);
