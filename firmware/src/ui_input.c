@@ -1974,8 +1974,7 @@ static void ui_input(void)
                         go_home();
                     } else {
                         select_engine(engine);
-                        if (ui.home)
-                            open_family(FAM_ENV);
+                        open_family(FAM_ENV);           /* the gesture always lands on the selected engine's page */
                     }
                 }
                 break;
