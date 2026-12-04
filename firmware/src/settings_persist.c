@@ -25,17 +25,20 @@ typedef struct {
     panel_t panel;
     uint32_t bold;
     struct { uint8_t factory[16][32]; uint32_t user, filter; } favorites;
+    int8_t eq_track[NTRK][4];
+    int8_t eq_master[4];
 } persist_t;
-#define PERSIST_MAGIC 0x50455234u
+#define PERSIST_MAGIC 0x50455235u
 
 /* Normalize in place; 1 = current, 2 = migrated, 0 = invalid. */
 static int settings_import(persist_t *p, int n)
 {
     int current = n == (int)sizeof *p && p->magic == PERSIST_MAGIC;
-    int old3 = n == (int)(sizeof *p - sizeof p->favorites) && p->magic == 0x50455233u;
-    int old2 = n == (int)(sizeof *p - sizeof p->favorites - sizeof p->bold) && p->magic == 0x50455232u;
+    int old4 = n == (int)(sizeof *p - sizeof p->eq_track - sizeof p->eq_master) && p->magic == 0x50455234u;
+    int old3 = n == (int)(sizeof *p - sizeof p->favorites - sizeof p->eq_track - sizeof p->eq_master) && p->magic == 0x50455233u;
+    int old2 = n == (int)(sizeof *p - sizeof p->favorites - sizeof p->eq_track - sizeof p->eq_master - sizeof p->bold) && p->magic == 0x50455232u;
     int old1 = n == (int)(8u + sizeof(panel_t)) && p->magic == 0x50455231u;
-    if (!(current || old3 || old2 || old1)) return 0;
+    if (!(current || old4 || old3 || old2 || old1)) return 0;
     if (old1) {
         panel_t old;
         memcpy(&old, (uint8_t *)p + 8, sizeof old);
@@ -43,7 +46,11 @@ static int settings_import(persist_t *p, int n)
         p->lowcut = p->zoom = 0;
     }
     if (old1 || old2) p->bold = 0;
-    if (!current) memset(&p->favorites, 0, sizeof p->favorites);
+    if (!current && !old4) memset(&p->favorites, 0, sizeof p->favorites);
+    if (!current) {
+        memset(p->eq_track, 0, sizeof p->eq_track);
+        memset(p->eq_master, 0, sizeof p->eq_master);
+    }
     if (p->favorites.factory[15][29] > 1u)        /* STYLE (ui.c ui_style): 2, the retired PIXEL = LINE; unknown = FLAT */
         p->favorites.factory[15][29] = p->favorites.factory[15][29] == 2u ? 1u : 0u;
     {   /* CLICK, CLICK LEVEL, COUNT-IN (ui.c ui_rec_prefs): two bits each, 3 is no value: the default (0) */
@@ -95,6 +102,14 @@ static int settings_import(persist_t *p, int n)
 #endif
 #endif
     if (p->panel.magic == PANEL_MAGIC) panel = p->panel;
+    {   /* PER5: independent EQ per part and on MASTER; PER4 and earlier default to flat. */
+        uint32_t t, k;
+        for (t = 0; t < NTRK; t++)
+            for (k = 0; k < 4u; k++)
+                ash_eq_track[t][k] = (int8_t)clamp(p->eq_track[t][k], -12, 12);
+        for (k = 0; k < 4u; k++)
+            ash_eq_master[k] = (int8_t)clamp(p->eq_master[k], -12, 12);
+    }
     return current ? 1 : 2;
 }
 
@@ -108,6 +123,8 @@ static void settings_export(persist_t *p)
     p->zoom = settings.zoom = leds_to_stored(settings.zoom, settings_leds);
     p->panel = panel;
     p->bold = hold_to_stored(p->bold, settings_hold);
+    memcpy(p->eq_track, ash_eq_track, sizeof p->eq_track);
+    memcpy(p->eq_master, ash_eq_master, sizeof p->eq_master);
 #ifdef FELUCCA_FAVORITES
     memcpy(&p->favorites, &favorites, sizeof favorites);
 #endif
