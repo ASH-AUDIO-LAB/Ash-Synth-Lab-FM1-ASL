@@ -3151,7 +3151,7 @@ static int test_product_ux(void)
     }
     bad += check("all palettes: active column is subtle, stable-size, no zoom over graph", ok);
     ui_power_on(); set_engine_of(TSEL, 4); open_family(FAM_EDIT);
-    memset(&sample_wave, 0, sizeof sample_wave); last_note[song.sel] = 60u;
+    memset(&sample_wave, 0, sizeof sample_wave); seq_set_last_note(TSEL, 60u);
     voice_t voices[NVOICE]; memcpy(voices, TSEL->v, sizeof voices);
     ok = 1;
     for (i = 0; i < 2000u && !sample_wave.ready; i++) {
