@@ -44,6 +44,7 @@ static void panel_init(void)                     /* also after a flash load: ids
     }
     if (!ok)
         panel = PANEL_DEFAULT;
+    kb_env_mask = 1u << panel.btn[B_ENV];          /* ASH SYNTH LAB: route ENV chords to the keyboard ISR */
 }
 
 static uint32_t panel_btn_of(uint32_t matrix_id)        /* label of a matrix button, NB if none */
