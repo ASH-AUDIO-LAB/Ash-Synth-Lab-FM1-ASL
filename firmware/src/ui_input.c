@@ -746,9 +746,13 @@ static void cursor_move(int32_t c)
 static void page_go(int32_t d)
 {
     uint32_t len = (uint32_t)TSEL->p[P_SLEN], pages = (len + 15u) / 16u, b;
+    int32_t next;
     if (pages < 2u)
         return;
-    b = (ui.bank + pages + (uint32_t)d) % pages;
+    /* Do not cast a negative direction to uint32_t before modulo: for a
+     * three-page pattern, 2^32 is not divisible by the page count. */
+    next = ((int32_t)ui.bank + (d < 0 ? -1 : 1) + (int32_t)pages) % (int32_t)pages;
+    b = (uint32_t)next;
     cursor_move((int32_t)(b * 16u + ui.cursor % 16u < len ? b * 16u + ui.cursor % 16u : len - 1u));
 }
 
