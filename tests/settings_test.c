@@ -212,6 +212,33 @@ int main(void)
         p = original; assert(settings_import(&p, sizeof p) == 1);
     }
 #endif
+    {   /* ASH SYNTH LAB: PER5 EQ round-trip, gain bounds, and PER4 migration without losing favorites. */
+        uint32_t t, k;
+        p = original;
+        for (t = 0; t < NTRK; t++)
+            for (k = 0; k < 4u; k++)
+                p.eq_track[t][k] = (int8_t)((int)t * 8 - (int)k * 9);
+        p.eq_master[0] = -20; p.eq_master[1] = -12; p.eq_master[2] = 12; p.eq_master[3] = 20;
+        assert(settings_import(&p, sizeof p) == 1);
+        assert(ash_eq_track[0][0] == 0 && ash_eq_track[0][3] == -12);
+        assert(ash_eq_track[1][0] == 8 && ash_eq_track[2][0] == 12 && ash_eq_track[3][0] == 12);
+        assert(ash_eq_master[0] == -12 && ash_eq_master[1] == -12 &&
+               ash_eq_master[2] == 12 && ash_eq_master[3] == 12);
+        ash_eq_track[2][1] = -7; ash_eq_master[2] = 5;
+        settings_export(&p);
+        assert(p.eq_track[2][1] == -7 && p.eq_master[2] == 5);
+        assert(settings_import(&p, sizeof p) == 1 && ash_eq_track[2][1] == -7 && ash_eq_master[2] == 5);
+
+        p = original; p.magic = 0x50455234u;
+        assert(settings_import(&p, (int)(sizeof p - sizeof p.eq_track - sizeof p.eq_master)) == 2);
+        for (t = 0; t < NTRK; t++)
+            for (k = 0; k < 4u; k++) assert(ash_eq_track[t][k] == 0);
+        for (k = 0; k < 4u; k++) assert(ash_eq_master[k] == 0);
+#ifdef FELUCCA_FAVORITES
+        assert(favorites.factory[8][0] == 1 && favorites.user == original.favorites.user &&
+               favorites.filter == original.favorites.filter);
+#endif
+    }
     assert(settings_import(&p, 3) == 0 && settings_import(&p, -1) == 0);
     assert(settings_import(&p, sizeof p - 1) == 0);
     puts("Settings: PER1/PER2/PER3 migration, palette ids, calibration, HOLD, LEDS, CLICK / COUNT-IN, the FX key map, MIDI LEARN's map and independent feature preservation passed.");
