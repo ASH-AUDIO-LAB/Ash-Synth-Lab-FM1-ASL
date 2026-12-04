@@ -16,12 +16,12 @@ Serum, Diva and contemporary underground techno are sonic references only. ASH p
 
 ## Verified implementation snapshot
 
-Known repository state at commit `264c058e700c225e890cfa777832aa2343beb120`:
+Current development branch: `ash-synth-lab/next-batch` (validation PR #3 is draft; do not merge until CI is clean).
 
-- ASH preset wrappers exist for **ANALOG, PHASE, LOFI and TRIO**.
-- These banks contain **22 ASH-labelled preset entries**: ANALOG 8, PHASE 4, LOFI 5 and TRIO 5. This is a source-code count, not a claim that every sound has been auditioned on an FM-1.
-- The web editor mock was updated to reflect these banks.
-- The firmware compilation step passed, but the full regression job **failed**: the golden-render baseline reports 25 new renders and 3 old LOFI renders no longer present. Voice, routing and health checks reported no failures. No installable artifact was published because the regression gate failed. The expected audio baselines must be reviewed and updated only after confirming the preset changes are intentional.
+- ASH preset wrappers are present for all **11 target families**: ANALOG (20), PHASE (10), LOFI (10), TRIO (10), WHEEL (10), NOISE (10), VOICE (9), PHYS (14), FM6 (16), GRAIN (8) and SAMPLE (13 after preserving the retired PERC compatibility slot). These are source-code preset counts, not a claim that every sound has been auditioned on an FM-1.
+- The sequencer footer now identifies LIVE / REC / STEP on the piano roll and displays loop steps plus exact 4/4 bar length using all ten stored divisions. Existing Felucca recording gestures are preserved; the added tests cover the mode labels, step recording and loop arithmetic.
+- The editor mock is being synchronised with the firmware preset banks.
+- Recent regression fixes preserve SAMPLE's legacy PERC index and update the PHYS / NOISE wrapper checks. The current GitHub run has completed firmware compilation and is in the regression-test stage; its final result and detailed failures are still pending. No installable artifact is approved yet.
 - The firmware has not been installed or physically tested on the user's FM-1.
 
 ## Target sound families
