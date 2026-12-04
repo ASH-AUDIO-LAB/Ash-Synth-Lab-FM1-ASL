@@ -206,7 +206,17 @@ mkdir -p "$OUT"
 HALI="-Ifirmware/hal -Ifirmware/bsp/chip -Ifirmware/bsp/boards/fm1 -Ifirmware/src"   # (src: uac_fir.h, which bsp/chip/usb.c includes)
 CC="${CC:-cc} -O1 -Wall -Wno-unused-function $HALI"
 fail=0
-run() { echo "== $1"; shift; "$@" || fail=1; }
+run() {
+    echo "== $1"
+    shift
+    if "$@"; then
+        :
+    else
+        rc=$?
+        echo "!! HOST TEST COMMAND FAILED (exit $rc): $*"
+        fail=1
+    fi
+}
 
 run "package flash boundaries (synthetic SDK)" python3 tests/fm1pkg_test.py
 run "package flash boundaries (Python -O, synthetic SDK)" python3 -O tests/fm1pkg_test.py
@@ -448,14 +458,18 @@ if [ -f build/gen/felucca_tables.h ]; then
     # tables against its golden renders (the same hashes: build/gen/felucca_tables.h has the engines' tables)
     run "Felucca-Engines: its own tables, host and golden renders" sh firmware/engines/tests/run.sh
     $CC -O2 -w '-DFE_TABLES_H="felucca_tables.h"' -Ibuild/gen -o "$OUT/fe_host" firmware/engines/tests/fe_host.c
-    "$OUT/fe_host" > "$OUT/fe_renders.txt" || fail=1
+    if "$OUT/fe_host" > "$OUT/fe_renders.txt"; then :; else
+        rc=$?; echo "!! HOST TEST COMMAND FAILED (exit $rc): fe_host"; fail=1
+    fi
     run "Felucca-Engines with Felucca's tables: the engines' golden renders" diff -u firmware/engines/tests/golden.txt "$OUT/fe_renders.txt"
     $CC -O2 -w -Ibuild/gen -Ifirmware/src -o "$OUT/union_test" tests/union_test.c -lm
     run "engine memory (1.5): every switch between the engines with per-part state sounds as in 1.4 (720 sequences)" \
         "$OUT/union_test" tests/union_golden.txt
     $CC -w -Ibuild/gen -Ifirmware/src -o "$OUT/descdump" tests/descdump.c -lm
     echo "== parameter and engine tables as JSON (for the editor mock test)"
-    "$OUT/descdump" > "$OUT/desc.json" || fail=1
+    if "$OUT/descdump" > "$OUT/desc.json"; then :; else
+        rc=$?; echo "!! HOST TEST COMMAND FAILED (exit $rc): descdump"; fail=1
+    fi
     $CC -O2 -w -Ibuild/gen -Ifirmware/src -o "$OUT/phys_test" tests/phys_test.c -lm
     mkdir -p build/phys_demo
     run "PHYS: stability C-1..G9 over the parameter corners, worst-case cost against PHASE WIRE, demos" "$OUT/phys_test" build/phys_demo
