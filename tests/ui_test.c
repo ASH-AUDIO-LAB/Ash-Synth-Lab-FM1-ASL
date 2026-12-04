@@ -10148,6 +10148,25 @@ static int test_ash_melodic_grid(void)
     step_record_mask = 0;
     frame();
     bad += check("ASH melodic grid exits cleanly and restores normal keyboard mode", !melodic_grid_on() && song.grid == 0u);
+
+    song.sel = 1u;
+    set_engine_of(&trk[1], ENGI_ANALOG);
+    trk[1].engine = trk[1].eng_req;
+    trk[1].p[P_SLEN] = 16;
+    song.playing = 1;
+    song.rec = 1;
+    step_record_mask = 2u;
+    last_note = 67u;
+    frame();
+    tap_key(key_at(0, 0));
+    bad += check("ASH melodic grid: selected track stores its own step without changing track 1",
+                trk[1].step[0].n == 1u && trk[1].step[0].note[0] == 67u &&
+                trk[0].step[0].n == 0u);
+    song.playing = 0;
+    song.rec = 0;
+    step_record_mask = 0;
+    song.sel = 0u;
+    frame();
     return bad;
 }
 
