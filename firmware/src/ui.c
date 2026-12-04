@@ -596,12 +596,28 @@ static uint32_t note_set_len(track_t *t, uint32_t i, uint32_t want)
  * steps: the grid shows a step's notes on their lanes (eng_drum.c step_lanes) and an edit makes the lane its
  * own (grid_own). Live recording on a DRUM track writes hits (seq.c rec_note) */
 static int grid_on(void) { return !ui.home && !ui.menu && !ui.confirm && cur_page()->graph == GR_ROLL && drum_track(TSEL); }
-/* ASH SYNTH LAB: the melodic step grid is opt-in through the existing SEQ + REC gesture.
- * Ordinary stopped STEP entry and LIVE keyboard playing remain unchanged. */
-static int melodic_grid_on(void)
+/* ASH SYNTH LAB: STEP REC remains the original note-entry mode. The spare ACC black key
+ * explicitly switches its keyboard to the 16-step grid; this keeps the original cursor/chord
+ * recording gesture intact while making the grid available without adding a physical button. */
+static uint8_t ash_melodic_grid;
+static int melodic_grid_allowed(void)
 {
     return !ui.home && !ui.menu && !ui.confirm && cur_page()->graph == GR_ROLL &&
            !drum_track(TSEL) && ((step_record_mask >> song.sel) & 1u);
+}
+static int melodic_grid_on(void)
+{
+    if (!melodic_grid_allowed())
+        ash_melodic_grid = 0;
+    return ash_melodic_grid != 0u;
+}
+static void melodic_grid_toggle(void)
+{
+    if (!melodic_grid_allowed())
+        return;
+    ash_melodic_grid ^= 1u;
+    ui.force = 1;
+    ui_message(ash_melodic_grid ? "STEP GRID" : "STEP NOTES");
 }
 static int step_grid_on(void) { return grid_on() || melodic_grid_on(); }
 /* SEQ > DETAIL (1.5.1, Discussion #199; params.c, between STEP and AUTOMATION): a step page as STEP (the cursor, the
