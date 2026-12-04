@@ -223,7 +223,7 @@ static uint32_t grid_glow(void)
 static uint32_t melodic_grid_leds(void)
 {
     const track_t *t = TSEL;
-    uint32_t k, m = 0, len = (uint32_t)t->p[P_SLEN], note = seq_last_note();
+    uint32_t k, m = 0, len = (uint32_t)t->p[P_SLEN], note = seq_last_note(TSEL);
     uint32_t ph = song.playing && t->seq_idx < len && t->seq_idx / 16u == ui.bank ? t->seq_idx % 16u : 0xFFu;
     for (k = 0; k < 27u; k++) {
         uint32_t p = key_place(k), on = 0;
