@@ -4612,6 +4612,27 @@ static int test_step_rec(void)
     key_down(7); frame(); key_up(7); frame();
     ok &= ui.cursor == 4u && !t->step[4].n && !t->step[4].hit && (t->step[0].n || t->step[1].n);
     bad += check("#133 PLAY with the track armed: live recording at the play head (the cursor and its step stay)", ok);
+    /* SEQ + REC switches the armed track from playhead recording to cursor entry without stopping PLAY. */
+    {
+        uint32_t cursor = ui.cursor;
+        step_clear(&t->step[cursor]);
+        btn_down(B_SEQ);
+        press(B_REC);
+        btn_up(B_SEQ);
+        frame();
+        ok = song.playing && (song.rec & 1u) && (step_record_mask & 1u) && !live_rec_sel();
+        key_down(9); frame();
+        ok &= t->step[cursor].n == 1u && t->step[cursor].note[0] == kb_map(t, 9) && ui.cursor == cursor;
+        key_up(9); frame();
+        ok &= ui.cursor == (cursor + 1u) % (uint32_t)t->p[P_SLEN];
+        bad += check("#256 SEQ+REC while playing: STEP REC writes at cursor and keeps transport running", ok);
+        btn_down(B_SEQ);
+        press(B_REC);
+        btn_up(B_SEQ);
+        frame();
+        ok = song.playing && (song.rec & 1u) && !(step_record_mask & 1u) && live_rec_sel();
+        bad += check("#256 SEQ+REC again: returns to LIVE REC without stopping playback", ok);
+    }
     stop_transport();
     press(B_REC);                                                     /* disarm: the keys only play again */
     memcpy(before, t->step, sizeof before);
