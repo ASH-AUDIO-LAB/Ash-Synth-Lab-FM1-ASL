@@ -1473,6 +1473,12 @@ static int test_categories(void)
         ok &= src < SMP_NSETS && !smp_set_missing(src);
     }
     bad += check("ASH GRAIN: every preset has a real built-in sample source", ok);
+    ok = 1;
+    for (k = 0; k < ENGINES[4]->npresets; k++) {
+        uint32_t src = (uint32_t)ENGINES[4]->presets[k].e[0];
+        ok &= src < SMP_NSETS && !smp_set_missing(src);
+    }
+    bad += check("ASH SAMPLE: every factory and ASH preset points to available sample data", ok);
 #if FELUCCA_ADPCM
     {   /* 1.8: ADPCM (engine 14, no row of its own) keeps its favourites in settings byte [15][13], through a round trip */
         persist_t p;
