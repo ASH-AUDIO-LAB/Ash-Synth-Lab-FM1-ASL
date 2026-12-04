@@ -669,6 +669,8 @@ static void cursor_move(int32_t c)
     if ((ui_prefs2 & (PREF_PREVIEW >> 16)) && !song.playing && !seq_counting() && transport_req != 1u && !chain_busy() &&
         !ui.home && song.seq_mode && cur_page()->graph == GR_ROLL)
         aud_req = (uint16_t)((uint32_t)ui.cursor << 8 | (song.sel + 1u));
+    else
+        aud_req = 0;                                  /* cancel a queued preview when transport starts / the view changes */
 }
 
 /* the grid's page down (-1) / up (+1): the cursor to the same place on it (at most the last step) */
