@@ -15,9 +15,9 @@ static const int32_t ASH_EQ_GAIN[25] = {
     26029, 29205, 32768, 36766, 41252, 46286, 51934, 58271, 65381, 73358,
     82309, 92353, 103622, 116265, 130452
 };
-static inline int32_t ash_eq_mulq15(int32_t x, int32_t g)
+static inline int32_t ash_eq_mulq15(int64_t x, int32_t g)
 {
-    return (int32_t)(((int64_t)x * g) >> 15);
+    return (int32_t)((x * g) >> 15);
 }
 static int32_t ash_eq_sample(int32_t x, int32_t *state, const int8_t *gain)
 {
@@ -26,10 +26,10 @@ static int32_t ash_eq_sample(int32_t x, int32_t *state, const int8_t *gain)
     uint32_t i, active = 0;
     if (!(gain[0] | gain[1] | gain[2] | gain[3]))
         return x;
-    state[0] += ash_eq_mulq15(x - state[0], ASH_EQ_ALPHA[0]);
-    state[1] += ash_eq_mulq15(x - state[1], ASH_EQ_ALPHA[1]);
-    state[2] += ash_eq_mulq15(x - state[2], ASH_EQ_ALPHA[2]);
-    state[3] += ash_eq_mulq15(x - state[3], ASH_EQ_ALPHA[3]);
+    state[0] += ash_eq_mulq15((int64_t)x - state[0], ASH_EQ_ALPHA[0]);
+    state[1] += ash_eq_mulq15((int64_t)x - state[1], ASH_EQ_ALPHA[1]);
+    state[2] += ash_eq_mulq15((int64_t)x - state[2], ASH_EQ_ALPHA[2]);
+    state[3] += ash_eq_mulq15((int64_t)x - state[3], ASH_EQ_ALPHA[3]);
     band[0] = state[0];
     band[1] = state[1] - state[0];
     band[2] = state[2] - state[1];
