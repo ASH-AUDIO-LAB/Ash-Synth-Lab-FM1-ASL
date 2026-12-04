@@ -10287,7 +10287,7 @@ static int test_ash_melodic_grid(void)
     song.playing = 1;
     song.rec = 1;
     step_record_mask = 1;
-    last_note[song.sel] = 64u;
+    seq_set_last_note(&trk[0], 64u);
     frame();
     bad += check("ASH STEP REC preserves original note-entry mode until grid is requested",
                  !melodic_grid_on() && song.grid == 0u);
