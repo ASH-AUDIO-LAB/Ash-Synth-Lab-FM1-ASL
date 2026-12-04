@@ -10182,6 +10182,14 @@ static int test_seq_loop_text(void)
     seq_loop_text(t, b, sizeof b);
     bad += check("ASH loop: 16 steps at 1/16 = 1 bar", str_eq(b, "16ST 1BAR"));
 
+    t->p[P_SLEN] = 32; t->p[P_SDIV] = 2;
+    seq_loop_text(t, b, sizeof b);
+    bad += check("ASH loop: 32 steps at 1/16 = 2 bars", str_eq(b, "32ST 2BAR"));
+
+    t->p[P_SLEN] = 48; t->p[P_SDIV] = 2;
+    seq_loop_text(t, b, sizeof b);
+    bad += check("ASH loop: 48 steps at 1/16 = 3 bars", str_eq(b, "48ST 3BAR"));
+
     t->p[P_SLEN] = 64; t->p[P_SDIV] = 2;
     seq_loop_text(t, b, sizeof b);
     bad += check("ASH loop: 64 steps at 1/16 = 4 bars", str_eq(b, "64ST 4BAR"));
