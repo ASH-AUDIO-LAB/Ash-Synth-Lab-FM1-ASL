@@ -8,6 +8,7 @@ int8_t ash_eq_track[NTRK][4];
 int8_t ash_eq_master[4];
 static int32_t ash_eq_track_state[NTRK][4];
 static int32_t ash_eq_master_state[2][4];
+static uint8_t ash_eq_master_active;
 static const uint16_t ASH_EQ_ALPHA[4] = {279u, 1147u, 9819u, 24885u}; /* 60, 250, 2500, 10000 Hz @ 44.1 kHz */
 static const int32_t ASH_EQ_GAIN[25] = {
     8231, 9235, 10362, 11627, 13045, 14637, 16423, 18427, 20675, 23198,
@@ -23,10 +24,8 @@ static int32_t ash_eq_sample(int32_t x, int32_t *state, const int8_t *gain)
     int32_t band[4], y;
     int64_t sum;
     uint32_t i, active = 0;
-    if (!(gain[0] | gain[1] | gain[2] | gain[3])) {
-        state[0] = state[1] = state[2] = state[3] = 0;
+    if (!(gain[0] | gain[1] | gain[2] | gain[3]))
         return x;
-    }
     state[0] += ash_eq_mulq15(x - state[0], ASH_EQ_ALPHA[0]);
     state[1] += ash_eq_mulq15(x - state[1], ASH_EQ_ALPHA[1]);
     state[2] += ash_eq_mulq15(x - state[2], ASH_EQ_ALPHA[2]);
@@ -262,11 +261,13 @@ static inline void master_out(int32_t *l, int32_t *r)
         *r = lowcut1(*r, &lc_r1, &lce[2], sh);
         *r = lowcut1(*r, &lc_r2, &lce[3], sh) + b;
     }
-    if (!(ash_eq_master[0] | ash_eq_master[1] | ash_eq_master[2] | ash_eq_master[3])) {
-        memset(ash_eq_master_state, 0, sizeof ash_eq_master_state);
-    } else {
+    if (ash_eq_master[0] | ash_eq_master[1] | ash_eq_master[2] | ash_eq_master[3]) {
+        ash_eq_master_active = 1u;
         *l = ash_eq_sample(*l, ash_eq_master_state[0], ash_eq_master);
         *r = ash_eq_sample(*r, ash_eq_master_state[1], ash_eq_master);
+    } else if (ash_eq_master_active) {
+        memset(ash_eq_master_state, 0, sizeof ash_eq_master_state);
+        ash_eq_master_active = 0u;
     }
     al = *l < 0 ? -*l : *l;
     ar = *r < 0 ? -*r : *r;
