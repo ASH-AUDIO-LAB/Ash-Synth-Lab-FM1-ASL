@@ -1,5 +1,58 @@
 /* SPDX-License-Identifier: GPL-3.0-only
  * Copyright (C) 2026 Leo Kuroshita (@kurogedelic), Hügelton Instruments */
+
+/* ASH SYNTH LAB: four fixed-band tone controls per part and on the master.
+ * Values are integer dB (-12..+12). The crossover uses four one-pole bands;
+ * unity settings remain transparent and the filters run at the audio rate. */
+int8_t ash_eq_track[NTRK][4];
+int8_t ash_eq_master[4];
+static int32_t ash_eq_track_state[NTRK][4];
+static int32_t ash_eq_master_state[2][4];
+static const uint16_t ASH_EQ_ALPHA[4] = {279u, 1147u, 9819u, 24885u}; /* 60, 250, 2500, 10000 Hz @ 44.1 kHz */
+static const int32_t ASH_EQ_GAIN[25] = {
+    8231, 9235, 10362, 11627, 13045, 14637, 16423, 18427, 20675, 23198,
+    26029, 29205, 32768, 36766, 41252, 46286, 51934, 58271, 65381, 73358,
+    82309, 92353, 103622, 116265, 130452
+};
+static int32_t ash_eq_sample(int32_t x, int32_t *state, const int8_t *gain)
+{
+    int32_t band[4], y;
+    int64_t sum;
+    uint32_t i, active = 0;
+    state[0] += mulq15(x - state[0], ASH_EQ_ALPHA[0]);
+    state[1] += mulq15(x - state[1], ASH_EQ_ALPHA[1]);
+    state[2] += mulq15(x - state[2], ASH_EQ_ALPHA[2]);
+    state[3] += mulq15(x - state[3], ASH_EQ_ALPHA[3]);
+    band[0] = state[0];
+    band[1] = state[1] - state[0];
+    band[2] = state[2] - state[1];
+    band[3] = x - state[3];
+    sum = x;
+    for (i = 0; i < 4u; i++) {
+        int32_t delta;
+        int32_t db = clamp(gain[i], -12, 12);
+        active |= (uint32_t)(db != 0);
+        delta = ASH_EQ_GAIN[db + 12] - 32768;
+        if (delta > 0)
+            sum += mulq15(band[i], (uint32_t)delta);
+        else if (delta < 0)
+            sum -= mulq15(band[i], (uint32_t)-delta);
+    }
+    if (!active)
+        return x;
+    if (sum > 2147483647LL) sum = 2147483647LL;
+    if (sum < -2147483648LL) sum = -2147483648LL;
+    y = (int32_t)sum;
+    return y;
+}
+static void ash_eq_track_block(track_t *t, int32_t *b, uint32_t n)
+{
+    uint32_t i, k = (uint32_t)(t - trk);
+    if (k >= NTRK) return;
+    for (i = 0; i < n; i++)
+        b[i] = ash_eq_sample(b[i], ash_eq_track_state[k], ash_eq_track[k]);
+}
+
 /* Effects: per-track DIST and INSERT (1.5), then sends into three
  * shared buses (chorus, tempo delay, reverb). Mono buses, stereo dry mix. */
 #define DLY_LEN 65536u           /* 1.49 s: 1/4 fits from 41 BPM, 1/4D from 61, 1/2 from 81 */
@@ -197,6 +250,8 @@ static inline void master_out(int32_t *l, int32_t *r)
         *r = lowcut1(*r, &lc_r1, &lce[2], sh);
         *r = lowcut1(*r, &lc_r2, &lce[3], sh) + b;
     }
+    *l = ash_eq_sample(*l, ash_eq_master_state[0], ash_eq_master);
+    *r = ash_eq_sample(*r, ash_eq_master_state[1], ash_eq_master);
     al = *l < 0 ? -*l : *l;
     ar = *r < 0 ? -*r : *r;
     a = al > ar ? al : ar;
@@ -839,6 +894,7 @@ static __attribute__((noinline)) void mix_spread(track_t *t, int32_t *b, uint32_
     track_dist(t, b, n);
     if (t->p[P_ITYPE] | t->ins_run)
         track_insert(t, b, n);                          /* (the mono sum, as DIST) */
+    ash_eq_track_block(t, b, n);
     slicer_track_sd(t, b, d, n);
     if ((pf.mute >> (t - trk)) & 1u)
         perf_mute_sd((uint32_t)(t - trk), b, d, n);
@@ -910,6 +966,7 @@ static void mix_part(track_t *t, uint32_t n SM_DECL)
         track_dist(t, b, n);
         if (t->p[P_ITYPE] | t->ins_run)
             track_insert(t, b, n);                      /* the INSERT (1.5): off, nothing */
+        ash_eq_track_block(t, b, n);
         slicer_track(t, b, n);                          /* slicer.c: before the level, pan and sends */
         if ((pf.mute >> (t - trk)) & 1u)
             perf_mute((uint32_t)(t - trk), b, n);       /* perform.c: a black key in the FX layer */
