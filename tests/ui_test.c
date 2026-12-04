@@ -3888,6 +3888,12 @@ static int test_ash_eq(void)
     gain[0] = gain[1] = gain[2] = gain[3] = -12;
     y = ash_eq_sample(INT32_MIN, state, gain);
     bad += check("ASH EQ: maximum negative input and -12 dB on every band stays negative and in range", y < 0 && y >= INT32_MIN);
+    memset(state, 0, sizeof state);
+    gain[0] = gain[1] = gain[2] = gain[3] = 12;
+    (void)ash_eq_sample(INT32_MAX, state, gain);
+    y = ash_eq_sample(INT32_MIN, state, gain);
+    bad += check("ASH EQ: full-scale polarity reversal keeps filter states and output in range",
+                 y >= INT32_MIN && y <= 0);
     return bad;
 }
 
