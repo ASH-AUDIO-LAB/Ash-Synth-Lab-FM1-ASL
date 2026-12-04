@@ -3774,7 +3774,7 @@ static int test_edit_cycle(void)
  * Every ASH family must be reachable from its white-key map, and selection is per track. */
 static int test_ash_engine_controls(void)
 {
-    static const uint8_t ash_engines[] = {0, 2, 3, 4, 5, 6, 7, 8, 9, 11, 12};
+    static const uint8_t ash_engines[] = {0, 12, 2, 3, 4, 5, 6, 7, 8, 9, 11};
     int bad = 0, ok = 1, found;
     uint32_t i, p, before, other;
     ui_power_on();
