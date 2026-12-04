@@ -966,7 +966,7 @@ static void draw_foot(void)
         cv_key_row(232 - kw, 232, 2, &kh, 1, 1u, T_BG);
     } else if (melodic_grid_on()) {
         char b[16], note[8];
-        uint32_t len = (uint32_t)t->p[P_SLEN], n = seq_last_note();
+        uint32_t len = (uint32_t)t->p[P_SLEN], n = seq_last_note(t);
         str_cpy(b, "PAGE ", sizeof b);
         fmt_int(b + 5, (int32_t)ui.bank + 1);
         str_cpy(b + str_len(b), "/", 4);
