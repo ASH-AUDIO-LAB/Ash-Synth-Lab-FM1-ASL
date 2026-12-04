@@ -3800,6 +3800,30 @@ static int test_ash_engine_controls(void)
           ui.lock == LAYER_EDIT && str_eq(cur_page()->title, "ENV");
     bad += check("ASH physical controls: EDIT white keys select all 11 engines; KNOB 1 changes engine per track without leaving the page", ok);
     press(B_OCTDN);                                  /* close EDIT and restore its snapshot */
+
+    ui_power_on();
+    other = trk[1].eng_req;
+    ok = 1;
+    for (i = 0; i < NELEM(ash_engines); i++) {
+        uint32_t key = key_at(1, i);
+        btn_down(B_ENV); frame();
+        key_down(key); frame();
+        key_up(key); frame();
+        btn_up(B_ENV); frame();
+        ok &= TSEL->eng_req == ash_engines[i] && trk[1].eng_req == other &&
+              !ui.home && cur_page()->fam == FAM_ENV;
+    }
+    /* The same engine gesture a second time returns to MASTER without changing its sound. */
+    {
+        uint32_t key = key_at(1, NELEM(ash_engines) - 1u);
+        btn_down(B_ENV); frame();
+        key_down(key); frame();
+        key_up(key); frame();
+        btn_up(B_ENV); frame();
+    }
+    ok &= ui.home && TSEL->eng_req == ash_engines[NELEM(ash_engines) - 1u] &&
+          trk[1].eng_req == other;
+    bad += check("ASH physical controls: ENV + 11 black keys selects each engine; repeating the selected gesture returns to MASTER", ok);
     return bad;
 }
 
