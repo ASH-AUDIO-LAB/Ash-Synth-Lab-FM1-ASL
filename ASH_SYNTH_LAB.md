@@ -63,8 +63,10 @@ The pitched-track step grid is implemented as an explicit extension of Felucca's
 - Explicit STEP REC entry and return to normal keyboard mode.
 - Toggling a note on/off at a step.
 - Navigation through pages 2, 3 and 4 for 32-, 48- and 64-step patterns, including page wrap.
-- Per-track isolation.
+- Per-track isolation, including independent LIVE-note memory and footer display.
 - Exact loop length for all ten stored divisions.
+- Fixed preset-count checks for the ten static ASH banks; SAMPLE is checked as a data-driven bank.
+- EQ numeric-boundary checks at INT32 signal limits with all four bands at maximum cut/boost.
 - Full regression coverage of the original Felucca recording and DRUM-grid behaviours.
 
 The tests are committed but have not yet been accepted as passing on the release candidate. Do not describe the grid as hardware-validated until an FM-1 is available.
@@ -86,12 +88,12 @@ This is an audit of existing mappings plus a regression test, not a claim that t
 
 ## Work remaining
 
-- Audit and curate all eleven ASH banks: confirm each preset is valid, distinct and musically useful; sample-based banks must use only available samples.
+- Audit and curate all eleven ASH banks: fixed-bank preset counts now have regression checks; still review each preset for validity, distinctness and musical usefulness. SAMPLE remains data-driven and must use only available samples.
 - Validate every preset value against engine parameter ranges and category-table lengths.
 - Finish engine-scoped preset browsing while preserving factory presets, user presets, project compatibility and the editor protocol.
-- Finish regression coverage for ENV engine selection and OCT EQ hold timing; check conflicts with existing layers, quick actions and MIDI.
+- Run the new ENV engine-selection, OCT EQ hold-timing, EQ numeric-limit and per-track LIVE-note regression tests; fix any failures and check conflicts with existing layers, quick actions and MIDI.
 - Measure the new EQ's combined CPU cost, check its response at all four bands, and verify settings migration and persistence.
-- Add regression coverage for bank boundaries, engine switching, gesture timing, simultaneous key presses, preset recall and backwards compatibility.
+- Extend regression coverage for bank boundaries, simultaneous key presses, preset recall and backwards compatibility.
 - Synchronise the web editor/mock and documentation with ASH SYNTH LAB / ASH AUDIO LAB.
 
 ## Hardware constraints
