@@ -42,9 +42,32 @@ jobs:
           tools/get_toolchain.sh "$HOME/.jieli"
 
       - name: Get JieLi AC79 SDK files
+        shell: bash
         run: |
-          git clone --depth 1 --branch AC79NN_SDK_V1.2.1_2023-12-13 \
-            https://gitee.com/Jieli-Tech/fw-AC79_AIoT_SDK.git "$HOME/fw-AC79_AIoT_SDK"
+          set -euo pipefail
+          SDK_DIR="$HOME/fw-AC79_AIoT_SDK"
+          SDK_URL="https://gitee.com/Jieli-Tech/fw-AC79_AIoT_SDK.git"
+          SDK_TAG="AC79NN_SDK_V1.2.1_2023-12-13"
+
+          # Gitee can intermittently stall TLS connections from hosted runners.
+          # Retry the pinned upstream tag; never substitute a different SDK revision.
+          for attempt in 1 2 3 4; do
+            rm -rf "$SDK_DIR"
+            echo "Fetching JieLi SDK tag $SDK_TAG (attempt $attempt/4)"
+            if git -c http.lowSpeedLimit=1000 -c http.lowSpeedTime=90 \
+              clone --depth 1 --branch "$SDK_TAG" "$SDK_URL" "$SDK_DIR"; then
+              break
+            fi
+            if [ "$attempt" -eq 4 ]; then
+              echo "::error::Could not fetch the pinned JieLi SDK tag from Gitee after 4 attempts."
+              exit 1
+            fi
+            sleep "$((attempt * 15))"
+          done
+
+          test -f "$SDK_DIR/cpu/wl82/tools/uboot.boot"
+          test -f "$SDK_DIR/cpu/wl82/tools/cfg_tool.bin"
+          test -f "$SDK_DIR/cpu/wl82/cfg/eq_cfg_hw.bin"
 
       - name: Build installable FM-1 firmware
         env:
