@@ -3824,6 +3824,14 @@ static int test_ash_engine_controls(void)
     ok &= ui.home && TSEL->eng_req == ash_engines[NELEM(ash_engines) - 1u] &&
           trk[1].eng_req == other;
     bad += check("ASH physical controls: ENV + 11 black keys selects each engine; repeating the selected gesture returns to MASTER", ok);
+
+    go_title("LFO"); frame();                     /* selecting from another page must open ENV */
+    btn_down(B_ENV); frame();
+    key_down(key_at(1, 0)); frame();
+    key_up(key_at(1, 0)); frame();
+    btn_up(B_ENV); frame();
+    bad += check("ASH physical controls: ENV shortcut opens the selected engine page from any synth page",
+                 TSEL->eng_req == ash_engines[0] && !ui.home && cur_page()->fam == FAM_ENV);
     return bad;
 }
 
