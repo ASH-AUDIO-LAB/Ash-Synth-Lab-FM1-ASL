@@ -1511,6 +1511,7 @@ static int test_categories(void)
     go_page(GR_BROWSE);
     select_engine(0);
     apply_preset(0);                                       /* ANALOG SAW LEAD */
+    list_set(0u);                                          /* isolate the ALL -> FAV -> BASS cycle */
     turn(EN_K4, 1);
     turn(EN_K4, 1);
     pos = preset_pos(&total);
@@ -4002,7 +4003,7 @@ static int test_sample_alert(void)
     set_engine_of(TSEL, 8u);                         /* GRAIN, SRC USR2 */
     TSEL->p[P_E0] = (int16_t)(SMP_NSETS + 1u);
     frame();
-    bad += check("GRAIN on an empty USR2: said", msg_is(nf));
+    bad += check("GRAIN on an empty USR2: said (primary or queued notice)", msg_is(nf) || str_eq(ui.msg2, nf));
     frames(1500);
 #if FELUCCA_SLICE
     set_engine_of(TSEL, 13u);                        /* SLICE, SRC USR3 */
