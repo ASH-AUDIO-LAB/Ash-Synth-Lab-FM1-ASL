@@ -3880,6 +3880,14 @@ static int test_ash_eq(void)
     for (i = 0; i < 40000u; i++)
         y = ash_eq_sample(10000, state, gain);
     bad += check("ASH EQ: -6 dB low band cuts a steady low-frequency signal", y > 4800 && y < 5200);
+    memset(state, 0, sizeof state);
+    gain[0] = gain[1] = gain[2] = gain[3] = 12;
+    y = ash_eq_sample(INT32_MAX, state, gain);
+    bad += check("ASH EQ: maximum positive input and +12 dB on every band cannot overflow", y == INT32_MAX);
+    memset(state, 0, sizeof state);
+    gain[0] = gain[1] = gain[2] = gain[3] = -12;
+    y = ash_eq_sample(INT32_MIN, state, gain);
+    bad += check("ASH EQ: maximum negative input and -12 dB on every band cannot overflow", y == INT32_MIN);
     return bad;
 }
 
