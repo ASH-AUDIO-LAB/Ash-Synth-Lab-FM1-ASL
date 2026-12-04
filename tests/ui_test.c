@@ -3770,6 +3770,29 @@ static int test_edit_cycle(void)
     return bad;
 }
 
+/* ASH SYNTH LAB: guard the preset counts of the ten fixed banks.
+ * SAMPLE is data-driven by the samples compiled into a particular firmware build. */
+static int test_ash_bank_inventory(void)
+{
+    static const uint8_t engine[] = {0, 2, 3, 6, 7, 11, 5, 9, 12, 8};
+    static const uint8_t count[]  = {20,10,10,10,10,10,9,14,16,8};
+    static const char *const name[] = {
+        "ANALOG", "PHASE", "LOFI", "TRIO", "WHEEL",
+        "NOISE", "VOICE", "PHYS", "FM6", "GRAIN"
+    };
+    uint32_t i;
+    int bad = 0;
+    for (i = 0; i < NELEM(engine); i++) {
+        const engine_t *e = ENGINES[engine[i]];
+        char label[48];
+        snprintf(label, sizeof label, "ASH bank %s exposes %u presets", name[i], count[i]);
+        bad += check(label, e && e->presets && e->npresets == count[i]);
+    }
+    bad += check("ASH bank SAMPLE remains data-driven and available",
+                 ENGINES[4] && ENGINES[4]->npresets > 0u);
+    return bad;
+}
+
 /* ASH SYNTH LAB: the existing EDIT quick layer is the physical engine selector.
  * Every ASH family must be reachable from its white-key map, and selection is per track. */
 static int test_ash_engine_controls(void)
@@ -10479,6 +10502,7 @@ int main(void)
     bad += test_browse_no_pattern();
     bad += test_name();
     bad += test_edit_cycle();
+    bad += test_ash_bank_inventory();
     bad += test_ash_engine_controls();
     bad += test_ash_eq();
     bad += test_ash_eq_controls();
