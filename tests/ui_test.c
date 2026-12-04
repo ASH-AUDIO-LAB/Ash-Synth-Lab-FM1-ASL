@@ -3151,7 +3151,7 @@ static int test_product_ux(void)
     }
     bad += check("all palettes: active column is subtle, stable-size, no zoom over graph", ok);
     ui_power_on(); set_engine_of(TSEL, 4); open_family(FAM_EDIT);
-    memset(&sample_wave, 0, sizeof sample_wave); last_note = 60;
+    memset(&sample_wave, 0, sizeof sample_wave); last_note[song.sel] = 60u;
     voice_t voices[NVOICE]; memcpy(voices, TSEL->v, sizeof voices);
     ok = 1;
     for (i = 0; i < 2000u && !sample_wave.ready; i++) {
@@ -10287,7 +10287,7 @@ static int test_ash_melodic_grid(void)
     song.playing = 1;
     song.rec = 1;
     step_record_mask = 1;
-    last_note = 64;
+    last_note[song.sel] = 64u;
     frame();
     bad += check("ASH STEP REC preserves original note-entry mode until grid is requested",
                  !melodic_grid_on() && song.grid == 0u);
@@ -10341,7 +10341,7 @@ static int test_ash_melodic_grid(void)
     song.playing = 1;
     song.rec = 1;
     step_record_mask = 2u;
-    last_note = 67u;
+    last_note[song.sel] = 67u;
     frame();
     tap_key(key_at(0, 0));
     bad += check("ASH melodic grid: selected track stores its own step without changing track 1",
