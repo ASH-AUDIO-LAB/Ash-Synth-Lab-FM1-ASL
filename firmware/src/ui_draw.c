@@ -929,6 +929,8 @@ static void draw_foot(void)
     }
     if (grid_on())
         sig += 0x51EDu + (uint32_t)black_held(GK_ACC) * 977u;
+    if (melodic_grid_on())
+        sig += 0xA51Du + (uint32_t)seq_last_note() * 977u;
     help = ui.help_t && !ui.ml.on ? help_page() : 0;   /* 1.5, HELP ON: the page's hint for ~2 s after it was entered
                                                        * (not while MIDI LEARN shows its line) */
     if (help)
@@ -962,6 +964,18 @@ static void draw_foot(void)
         int32_t kw = kh_w(KC_OCTUP, "DONE");
         cv_free_text(8, 2, &AF_S, ln, T_ACCENT, T_BG, 232 - kw - 8 - 8);
         cv_key_row(232 - kw, 232, 2, &kh, 1, 1u, T_BG);
+    } else if (melodic_grid_on()) {
+        char b[16], note[8];
+        uint32_t len = (uint32_t)t->p[P_SLEN], n = seq_last_note();
+        str_cpy(b, "PAGE ", sizeof b);
+        fmt_int(b + 5, (int32_t)ui.bank + 1);
+        str_cpy(b + str_len(b), "/", 4);
+        fmt_int(b + str_len(b), (int32_t)((len + 15u) / 16u));
+        cv_text(8, 2, &AF_S, b, T_THEME);
+        str_cpy(note, "NOTE ", sizeof note);
+        str_cpy(note + str_len(note), N_NOTE[n % 12u], sizeof note - str_len(note));
+        fmt_int(note + str_len(note), (int32_t)(n / 12u) - 1);
+        cv_text_r(232, 2, &AF_S, note, T_ACCENT, T_BG);
     } else if (grid_on() && !detail_on()) {          /* row 1: the page, and what the keys do (DETAIL: the steps) */
         char b[16];
         uint32_t len = (uint32_t)t->p[P_SLEN];

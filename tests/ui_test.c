@@ -10105,6 +10105,38 @@ static int test_ux18(void)
     return bad;
 }
 
+static int test_ash_melodic_grid(void)
+{
+    int bad = 0;
+    track_t *t;
+    ui_power_on();
+    t = TSEL;
+    set_engine_of(t, ENGI_ANALOG);
+    t->engine = t->eng_req;
+    t->p[P_SLEN] = 32;
+    open_family(FAM_SEQ);
+    song.playing = 1;
+    song.rec = 1;
+    step_record_mask = 1;
+    last_note = 64;
+    frame();
+    bad += check("ASH melodic grid only enters on explicit STEP REC", melodic_grid_on() && song.grid == 4u);
+    tap_key(key_at(0, 0));
+    bad += check("ASH melodic grid: white step 1 adds the last LIVE note", t->step[0].n == 1u && t->step[0].note[0] == 64u);
+    tap_key(key_at(0, 0));
+    bad += check("ASH melodic grid: same step toggles that note off", t->step[0].n == 0u && t->step[0].time == ST_REST);
+    tap_key(key_at(1, GK_PGUP));
+    bad += check("ASH melodic grid: existing black page key selects page 2", ui.bank == 1u);
+    tap_key(key_at(0, 0));
+    bad += check("ASH melodic grid: page 2 step 1 edits absolute step 17", t->step[16].n == 1u && t->step[16].note[0] == 64u);
+    song.playing = 0;
+    song.rec = 0;
+    step_record_mask = 0;
+    frame();
+    bad += check("ASH melodic grid exits cleanly and restores normal keyboard mode", !melodic_grid_on() && song.grid == 0u);
+    return bad;
+}
+
 static int test_seq_loop_text(void)
 {
     int bad = 0;
@@ -10175,6 +10207,7 @@ int main(void)
     bad += test_actions();
     bad += test_tracks();
     bad += test_grid();
+    bad += test_ash_melodic_grid();
     bad += test_screen();
     bad += test_favorites();
     bad += test_categories();

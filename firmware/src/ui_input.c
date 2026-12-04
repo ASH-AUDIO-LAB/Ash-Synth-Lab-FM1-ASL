@@ -215,6 +215,65 @@ static uint32_t grid_glow(void)
     return m;
 }
 
+/* ASH SYNTH LAB: melodic grid LEDs show the selected LIVE note on each step. */
+static uint32_t melodic_grid_leds(void)
+{
+    const track_t *t = TSEL;
+    uint32_t k, m = 0, len = (uint32_t)t->p[P_SLEN], note = seq_last_note();
+    uint32_t ph = song.playing && t->seq_idx < len && t->seq_idx / 16u == ui.bank ? t->seq_idx % 16u : 0xFFu;
+    for (k = 0; k < 27u; k++) {
+        uint32_t p = key_place(k), on = 0;
+        if (!key_black(k)) {
+            uint32_t i = ui.bank * 16u + p, j;
+            if (i < len)
+                for (j = 0; j < seq_steps(t)[i].n; j++)
+                    if (seq_steps(t)[i].note[j] == note) { on = 1u; break; }
+            on ^= (uint32_t)(p == ph);
+        } else {
+            on = (p == GK_PGDN || p == GK_PGUP) && len > 16u;
+        }
+        m |= on << k;
+    }
+    return m;
+}
+static uint32_t melodic_grid_glow(void)
+{
+    uint32_t k, m = 0, len = (uint32_t)TSEL->p[P_SLEN];
+    for (k = 0; k < 27u; k++) {
+        uint32_t p = key_place(k);
+        m |= (uint32_t)(!key_black(k) ? ui.bank * 16u + p < len :
+                        ((p == GK_PGDN || p == GK_PGUP) && len > 16u)) << k;
+    }
+    return m;
+}
+/* White keys toggle the last LIVE note at one of 16 steps. */
+static void melodic_grid_keys(uint32_t pressed)
+{
+    uint32_t k, len = (uint32_t)TSEL->p[P_SLEN], note = seq_last_note();
+    for (k = 0; k < 27u; k++) {
+        uint32_t p = key_place(k);
+        if (!((pressed >> k) & 1u))
+            continue;
+        if (!key_black(k)) {
+            uint32_t i = ui.bank * 16u + p;
+            uint8_t ch[1];
+            step_t next;
+            if (chain_busy()) { ui_message("STOP TO EDIT"); continue; }
+            if (i >= len)
+                continue;
+            ch[0] = (uint8_t)note;
+            memcpy(&next, &TSEL->step[i], sizeof next);
+            step_undo_take(TSEL, 0x2000u | (note & 0x7Fu));
+            step_toggle(TSEL, &next, ch, 1u);
+            memcpy(&TSEL->step[i], &next, sizeof next);
+            motion_undo_done(TSEL);
+            cursor_set((int32_t)i);
+        } else if (p == GK_PGUP || p == GK_PGDN) {
+            page_go(p == GK_PGUP ? 1 : -1);
+        }
+    }
+}
+
 /* an ARP playing on any part flashes the ARP button on the beat, the bar's first beat longer: 1 lit, 0 dark,
  * 2 no ARP playing */
 static uint32_t arp_led(void)
@@ -302,7 +361,7 @@ static uint32_t step_leds(void)
  * dark; 0: the keys held and the notes playing, over the idle glow */
 static int keys_own(void)
 {
-    return (name_on() && !ui.menu) || ui.layer || grid_on()
+    return (name_on() && !ui.menu) || ui.layer || step_grid_on()
 #if FELUCCA_SLICE
            || (!ui.menu && !name_on() && slice_page_on())
 #endif
@@ -374,6 +433,7 @@ static uint32_t key_leds(uint32_t *br)                 /* (*br: a layer's keys t
     if (br)
         *br = 0;
     c = name_on() && !ui.menu ? name_leds() : ui.layer ? layer_leds(br) : grid_on() ? grid_leds() :
+                 melodic_grid_on() ? melodic_grid_leds() :
                  (fm1_in.notes & ~kb_layer) | play_leds() | step_leds() | (song_keys_on() ? song_leds() : 0u);
 #if FELUCCA_SLICE
     if (!ui.layer && !ui.menu && !name_on() && slice_page_on())
@@ -430,8 +490,9 @@ static void ui_leds(void)
     led_put(nb, panel.btn[B_OCTUP], (int)(k & OCT_BREATH));
     led_put(nb, panel.btn[B_OCTDN], (k & OCT_BREATH_DN) != 0u);
     c = key_leds(&br);
-    g = !keys_map ? 0u : grid_on() && !ui.layer && !name_on() ? grid_glow() : 0u;   /* (key_leds: the grid's map) */
-    beat = g ? grid_beats() & ~c : 0u;                  /* (the grid's empty beat starts: brighter than the glow) */
+    g = !keys_map ? 0u : grid_on() && !ui.layer && !name_on() ? grid_glow() :
+        melodic_grid_on() && !ui.layer && !name_on() ? melodic_grid_glow() : 0u;
+    beat = grid_on() ? grid_beats() & ~c : 0u;                  /* (the grid's empty beat starts: brighter than the glow) */
     sc = keys_map ? 0u : scale_leds(&sr);               /* SCALE LEDS: the scale's keys glow, the root's brighter */
     for (k = 0; k < 27u; k++) {
         uint32_t in = (sc >> k) & 1u, rt = (sr >> k) & 1u, idle = !((c >> k) & 1u);
@@ -761,7 +822,7 @@ static uint64_t lock_held(void)
     if (ui.home || ui.menu || ui.confirm || ui.layer || name_on() || !song.seq_mode || cur_page()->graph != GR_ROLL ||
         !keys || detail_on())                           /* (DETAIL: its knobs are the step's own fields, sd_turn) */
         return 0;
-    if (!grid_on())                                     /* the roll: the step being entered */
+    if (!step_grid_on())                               /* the roll: the step being entered */
         return ui.entry_open && !live_rec_sel() && ui.cursor < len ? (uint64_t)1 << ui.cursor : 0u;
     for (k = 0; k < 27u; k++)
         if (((keys >> k) & 1u) && !key_black(k) && ui.bank * 16u + key_place(k) < len)
@@ -1822,7 +1883,9 @@ static void ui_input(void)
         slice_keys_pick(notes);
 #endif
     lock_keys();                                        /* (a grid key on a hit let go: the hit goes) */
-    if (song.grid == 3u) {
+    if (song.grid == 4u) {
+        melodic_grid_keys(notes);
+    } else if (song.grid == 3u) {
         song_keys(notes);
     } else if (song.grid) {
         grid_keys(notes);

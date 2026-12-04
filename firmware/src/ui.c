@@ -596,6 +596,14 @@ static uint32_t note_set_len(track_t *t, uint32_t i, uint32_t want)
  * steps: the grid shows a step's notes on their lanes (eng_drum.c step_lanes) and an edit makes the lane its
  * own (grid_own). Live recording on a DRUM track writes hits (seq.c rec_note) */
 static int grid_on(void) { return !ui.home && !ui.menu && !ui.confirm && cur_page()->graph == GR_ROLL && drum_track(TSEL); }
+/* ASH SYNTH LAB: the melodic step grid is opt-in through the existing SEQ + REC gesture.
+ * Ordinary stopped STEP entry and LIVE keyboard playing remain unchanged. */
+static int melodic_grid_on(void)
+{
+    return !ui.home && !ui.menu && !ui.confirm && cur_page()->graph == GR_ROLL &&
+           !drum_track(TSEL) && ((step_record_mask >> song.sel) & 1u);
+}
+static int step_grid_on(void) { return grid_on() || melodic_grid_on(); }
 /* SEQ > DETAIL (1.5.1, Discussion #199; params.c, between STEP and AUTOMATION): a step page as STEP (the cursor, the
  * roll's keys, the grid's lane and page keys), its knobs the cursor step's CHANCE RATCH NUDGE VEL (ui_input.c sd_turn),
  * its panel their lanes (ui_graph.c graph_detail). No state of its own: the page is what says so */
