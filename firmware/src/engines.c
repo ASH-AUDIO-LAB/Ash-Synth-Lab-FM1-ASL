@@ -79,7 +79,7 @@ static const preset_t ASH_ANALOG_PRESETS[] = {
 
 /* Same ANALOG synthesis engine and controls, with the combined Felucca + ASH preset list. */
 static const engine_t ASH_ANALOG = {
-    .name = "ASH ANALOG",
+    .name = "ANALOG",
     .page_title = {"OSC", "FLT"},
     .edit = {
         {"WAVE", F_ENUM, 0, 6, 0, N_ANALOG_WAVE, 0},
