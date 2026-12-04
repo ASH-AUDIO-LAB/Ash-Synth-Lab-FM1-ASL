@@ -10103,6 +10103,60 @@ static int test_ux18(void)
     return bad;
 }
 
+static int test_seq_loop_text(void)
+{
+    int bad = 0;
+    char b[20];
+    track_t *t;
+    ui_power_on();
+    t = &trk[0];
+
+    t->p[P_SLEN] = 16; t->p[P_SDIV] = 2;
+    seq_loop_text(t, b, sizeof b);
+    bad += check("ASH loop: 16 steps at 1/16 = 1 bar", str_eq(b, "16ST 1BAR"));
+
+    t->p[P_SLEN] = 64; t->p[P_SDIV] = 2;
+    seq_loop_text(t, b, sizeof b);
+    bad += check("ASH loop: 64 steps at 1/16 = 4 bars", str_eq(b, "64ST 4BAR"));
+
+    t->p[P_SLEN] = 8; t->p[P_SDIV] = 1;
+    seq_loop_text(t, b, sizeof b);
+    bad += check("ASH loop: 8 steps at 1/8 = 1 bar", str_eq(b, "8ST 1BAR"));
+
+    t->p[P_SLEN] = 32; t->p[P_SDIV] = 3;
+    seq_loop_text(t, b, sizeof b);
+    bad += check("ASH loop: 32 steps at 1/32 = 1 bar", str_eq(b, "32ST 1BAR"));
+
+    t->p[P_SLEN] = 12; t->p[P_SDIV] = 4;
+    seq_loop_text(t, b, sizeof b);
+    bad += check("ASH loop: 12 eighth-triplets = 1 bar", str_eq(b, "12ST 1BAR"));
+
+    t->p[P_SLEN] = 24; t->p[P_SDIV] = 5;
+    seq_loop_text(t, b, sizeof b);
+    bad += check("ASH loop: 24 sixteenth-triplets = 1 bar", str_eq(b, "24ST 1BAR"));
+
+    t->p[P_SLEN] = 4; t->p[P_SDIV] = 6;
+    seq_loop_text(t, b, sizeof b);
+    bad += check("ASH loop: 4 half-notes = 2 bars", str_eq(b, "4ST 2BAR"));
+
+    t->p[P_SLEN] = 1; t->p[P_SDIV] = 7;
+    seq_loop_text(t, b, sizeof b);
+    bad += check("ASH loop: 1 whole note = 1 bar", str_eq(b, "1ST 1BAR"));
+
+    t->p[P_SLEN] = 1; t->p[P_SDIV] = 8;
+    seq_loop_text(t, b, sizeof b);
+    bad += check("ASH loop: 1 two-bar step = 2 bars", str_eq(b, "1ST 2BAR"));
+
+    t->p[P_SLEN] = 1; t->p[P_SDIV] = 9;
+    seq_loop_text(t, b, sizeof b);
+    bad += check("ASH loop: 1 four-bar step = 4 bars", str_eq(b, "1ST 4BAR"));
+
+    t->p[P_SLEN] = 16; t->p[P_SDIV] = 3;
+    seq_loop_text(t, b, sizeof b);
+    bad += check("ASH loop: fractional bar shown exactly", str_eq(b, "16ST 1/2BAR"));
+    return bad;
+}
+
 int main(void)
 {
     setvbuf(stdout, NULL, _IONBF, 0);
@@ -10192,6 +10246,7 @@ int main(void)
     bad += test_help();
     bad += test_no_flash();
     bad += test_ux18();
+    bad += test_seq_loop_text();
 #if FELUCCA_FM4
     bad += test_fm_charts();                        /* (DIGITAL's charts: built with FELUCCA_FM4=1 only) */
 #else
