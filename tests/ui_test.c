@@ -3831,6 +3831,55 @@ static int test_ash_engine_controls(void)
  * says NO SAMPLE, led by the no-file icon (ui.c MSG_NO_SAMPLE), once per track and source (ui_input.c
  * sample_notice): when it is chosen, not on its notes; again for another source; after a project load (behind
  * LOADED); the icon and the words fit the header */
+static int test_ash_eq(void)
+{
+    int bad = 0;
+    int32_t state[4] = {0, 0, 0, 0}, y = 0;
+    int8_t gain[4] = {0, 0, 0, 0};
+    uint32_t i;
+    y = ash_eq_sample(12345, state, gain);
+    bad += check("ASH EQ: flat settings are bit-transparent", y == 12345);
+    memset(state, 0, sizeof state);
+    gain[0] = 6;
+    for (i = 0; i < 40000u; i++)
+        y = ash_eq_sample(10000, state, gain);
+    bad += check("ASH EQ: +6 dB low band boosts a steady low-frequency signal", y > 18500 && y < 21500);
+    memset(state, 0, sizeof state);
+    gain[0] = -6;
+    for (i = 0; i < 40000u; i++)
+        y = ash_eq_sample(10000, state, gain);
+    bad += check("ASH EQ: -6 dB low band cuts a steady low-frequency signal", y > 4800 && y < 5200);
+    return bad;
+}
+
+static int test_ash_eq_controls(void)
+{
+    int bad = 0, ok = 1;
+    ui_power_on();
+    memset(ash_eq_track, 0, sizeof ash_eq_track);
+    memset(ash_eq_master, 0, sizeof ash_eq_master);
+    go_title("ENV"); frame();
+    btn_down(B_OCTDN); btn_down(B_OCTUP); frames(1600);
+    ok &= ui.eq_open && !ui.eq_master && ui.eq_track == song.sel;
+    btn_up(B_OCTDN); btn_up(B_OCTUP); frame();
+    turn(EN_K1, 2);
+    ok &= ash_eq_track[song.sel][0] == 2;
+    btn_down(B_OCTDN); btn_down(B_OCTUP); frames(1600);
+    ok &= !ui.eq_open;
+    btn_up(B_OCTDN); btn_up(B_OCTUP); frame();
+    go_home(); frame();
+    btn_down(B_OCTDN); btn_down(B_OCTUP); frames(1600);
+    ok &= ui.eq_open && ui.eq_master;
+    btn_up(B_OCTDN); btn_up(B_OCTUP); frame();
+    turn(EN_K2, -3);
+    ok &= ash_eq_master[1] == -3;
+    btn_down(B_OCTDN); btn_down(B_OCTUP); frames(1600);
+    ok &= !ui.eq_open;
+    btn_up(B_OCTDN); btn_up(B_OCTUP); frame();
+    bad += check("ASH EQ controls: OCT hold opens per-track EQ and MASTER EQ; four knobs adjust independent gains", ok);
+    return bad;
+}
+
 static int test_sample_alert(void)
 {
     const char *nf = MSG_NO_SAMPLE;
@@ -10378,6 +10427,8 @@ int main(void)
     bad += test_name();
     bad += test_edit_cycle();
     bad += test_ash_engine_controls();
+    bad += test_ash_eq();
+    bad += test_ash_eq_controls();
 #if FELUCCA_SLICE
     bad += test_slices();
 #endif
