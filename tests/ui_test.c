@@ -1598,6 +1598,14 @@ static int test_categories(void)
             ok &= e == ENGI_LOFI || (e == NENGINES && up_engine(k) == ENGI_LOFI);
         }
         bad += check("  LIST ENGINE: changing the selected engine changes the factory and user preset bank", ok);
+        {
+            persist_t p;
+            settings_export(&p);
+            ok = p.favorites.factory[15][11] == 0xFFu;
+            list_set(0u);
+            ok &= settings_import(&p, sizeof p) == 1 && list_mode() == LIST_ENGINE;
+            bad += check("  LIST ENGINE: the scope survives a settings round trip in the existing format", ok);
+        }
         list_set(0u);
     }
     {   /* #197: LIST / FAV not written on every detent (a flash erase stops the LED scan: the whole panel flashed) */
