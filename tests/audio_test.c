@@ -336,7 +336,21 @@ static void ash_eq_tests(void)
         ash_eq_track_block(&trk[0], right, 64u, 1u);
         check("ASH EQ: stereo track channels keep independent filter states",
               ash_eq_track_state[0][0][0] > 0 && ash_eq_track_state[0][1][0] < 0);
+        {
+            int32_t other[64];
+            memset(ash_eq_track_state, 0, sizeof ash_eq_track_state);
+            memset(ash_eq_track, 0, sizeof ash_eq_track);
+            ash_eq_track[0][0] = 6; ash_eq_track[1][0] = -6;
+            for (i = 0; i < 64u; i++) other[i] = -100000000;
+            ash_eq_track_block(&trk[0], flatbuf, 64u, 0u);
+            ash_eq_track_block(&trk[1], other, 64u, 0u);
+            check("ASH EQ: separate tracks keep independent filter histories",
+                  ash_eq_track_state[0][0][0] > 0 && ash_eq_track_state[1][0][0] < 0 &&
+                  ash_eq_track_state[0][1][0] == 0 && ash_eq_track_state[1][1][0] == 0);
+        }
         memset(ash_eq_track[0], 0, sizeof ash_eq_track[0]);
+        memset(ash_eq_track[1], 0, sizeof ash_eq_track[1]);
+        memset(ash_eq_track_state, 0, sizeof ash_eq_track_state);
         ash_eq_track_block(&trk[0], flatbuf, 64u, 0u);
         ok = 1;
         for (i = 0; i < 64u; i++)
