@@ -129,6 +129,11 @@ int main(void)
     damaged.n = 255u;
     step_toggle(t, &damaged, safe_note, 1u);
     bad += check("melodic grid: malformed note count is bounded to four", damaged.n <= 4u);
+    /* Loading/creating a project must not inherit the previous project's REC arms. */
+    step_record_mask = 1u;
+    song.rec = 1u;
+    bad += check("project transition: CLEAR ALL drops transient STEP and LIVE REC arms",
+        project_new() == 0 && !step_record_mask && !song.rec && !song.playing);
     puts(bad ? "STEP PLAY FAILED" : "step play test passed");
     return bad != 0;
 }
