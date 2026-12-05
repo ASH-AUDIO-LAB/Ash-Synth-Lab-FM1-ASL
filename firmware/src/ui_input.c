@@ -763,10 +763,16 @@ static void cursor_move(int32_t c)
 /* the grid's page down (-1) / up (+1): the cursor to the same place on it (at most the last step) */
 static void page_go(int32_t d)
 {
-    uint32_t len = (uint32_t)TSEL->p[P_SLEN], pages = (len + 15u) / 16u, b;
+    uint32_t len = TSEL->p[P_SLEN] > 0 ? (uint32_t)TSEL->p[P_SLEN] : 1u;
+    uint32_t pages, b;
     int32_t next;
+    if (len > NSTEP)
+        len = NSTEP;
+    pages = (len + 15u) / 16u;
     if (pages < 2u)
         return;
+    if (ui.bank >= pages)
+        ui.bank = (uint8_t)(pages - 1u);
     /* Do not cast a negative direction to uint32_t before modulo: for a
      * three-page pattern, 2^32 is not divisible by the page count. */
     next = ((int32_t)ui.bank + (d < 0 ? -1 : 1) + (int32_t)pages) % (int32_t)pages;
