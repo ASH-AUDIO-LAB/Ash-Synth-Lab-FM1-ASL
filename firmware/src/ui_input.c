@@ -230,7 +230,7 @@ static uint32_t melodic_grid_leds(void)
         if (!key_black(k)) {
             uint32_t i = ui.bank * 16u + p, j;
             if (i < len)
-                for (j = 0; j < seq_steps(t)[i].n; j++)
+                for (j = 0; j < seq_steps(t)[i].n && j < 4u; j++)
                     if (seq_steps(t)[i].note[j] == note) { on = 1u; break; }
             on ^= (uint32_t)(p == ph);
         } else {
