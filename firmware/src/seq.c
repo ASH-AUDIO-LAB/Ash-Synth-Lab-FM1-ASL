@@ -67,6 +67,8 @@ void seq_record_modes_reset(void)
         trk[i].rh_ties = 0;
     }
 }
+
+int seq_step_recording(void) { return step_record_mask != 0u; }
 static volatile uint8_t panic_req;       /* bit per track: release every sounding note (preset / engine change) */
 static volatile uint8_t clock_lost;      /* 1.8: an external clock (G_CLOCK 1 USB, 2 TRS) stopped coming: the play
                                           * stopped (the UI says so) */
