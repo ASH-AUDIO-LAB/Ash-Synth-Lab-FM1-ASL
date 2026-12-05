@@ -187,7 +187,7 @@ class CommandLineFixtures(unittest.TestCase):
         self.budget.unlink()
         result = self.cli()
         self.assert_status(result, 1)
-        self.assertEqual(result.stdout.count("no budget"), len(self.required) - len(ESTIMATOR["ONE_CORE"]) - 2)
+        self.assertEqual(result.stdout.count("no budget"), len(self.required) - len(ESTIMATOR["ONE_CORE"]))
         self.assertIn("FAIL required baseline missing for ash_eq_sample", result.stdout)
         self.assertIn("FAIL required baseline missing for ash_eq_track_block", result.stdout)
         self.assertFalse(self.budget.exists())
