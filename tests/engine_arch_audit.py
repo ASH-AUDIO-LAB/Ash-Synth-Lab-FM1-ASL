@@ -71,6 +71,8 @@ def main():
             "PHYS: expected three state slots per part")
     require(errors, phys, r"ENG_MEM_FITS\(\"PHYS\",\s*sizeof\(phys_slot_t\)\s*\*\s*PHYS_POLY\)",
             "PHYS: part-state memory assertion missing")
+    require(errors, phys, r"phys_note_on[\s\S]*?phys_reset\(S,\s*md,\s*PHYS_RSEED\(t\)\)",
+            "PHYS: fresh voices must use the per-part random seed on dual-core builds")
     require(errors, phys_dsp, r"#define\s+PX_NMODE\s+12\b",
             "PHYS: modal count changed; recalculate CPU and state budgets")
     require(errors, phys_dsp, r"#define\s+PX_LINE\s+512\b",
