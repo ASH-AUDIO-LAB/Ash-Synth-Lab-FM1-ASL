@@ -1115,7 +1115,7 @@ static void edit_param(uint32_t slot, int32_t steps)
             select_engine(eng_step(TSEL->eng_req, steps));
         } else if (slot == 2u) {
             preset_mark(steps > 0);
-        } else if (slot == 3u) {                          /* LIST: ALL FAV BASS .. OTHER (ui.c list_mode), no wrap */
+        } else if (slot == 3u) {                          /* LIST: ALL FAV BASS .. OTHER ENGINE (ui.c list_mode), no wrap */
             uint32_t m = (uint32_t)clamp((int32_t)list_mode() + steps, 0, (int32_t)LIST_N - 1);
             if (m != list_mode()) {
                 list_set(m);
