@@ -60,6 +60,8 @@ def audit_sample_generator(source, errors):
             continue
         if not isinstance(set_index, int) or not 0 <= set_index < len(sample_sets):
             errors.append(f"SAMPLE/{name}: source SET index {set_index!r} is unavailable")
+        elif set_index not in (0, 2, 3):
+            errors.append(f"SAMPLE/{name}: ASH profiles must use PIANO / FLUTE / SAX source sets, not SET {set_index}")
         if not isinstance(tune, int) or not -24 <= tune <= 24:
             errors.append(f"SAMPLE/{name}: TUNE outside -24..24 semitones")
         for field, value in (("BITS", bits), ("CUT", cut), ("DRV", drive)):
@@ -73,7 +75,7 @@ def audit_sample_generator(source, errors):
         signatures.add(signature)
 
     if not re.search(r"SMP_NPRESETS \{browsable_base \+ 19\}", source):
-        errors.append("SAMPLE: generated preset count is not tied to the thirteen ASH profiles")
+        errors.append("SAMPLE: generated preset count is not tied to the nineteen ASH profiles")
     if len(sample_sets) <= 3 or sample_sets[0][0] != "PIANO" or sample_sets[2][0] != "FLUTE" or sample_sets[3][0] != "SAX":
         errors.append("SAMPLE: ASH profile source indices no longer map to PIANO / FLUTE / SAX")
     print(f"SAMPLE generator: {len(profiles)} ASH profiles, "
