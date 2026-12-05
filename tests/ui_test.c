@@ -1616,7 +1616,6 @@ static int test_categories(void)
             bad += check("  LIST ENGINE: the scope survives a settings round trip in the existing format", ok);
         }
         list_set(0u);
-    }
     {   /* #197: LIST / FAV not written on every detent (a flash erase stops the LED scan: the whole panel flashed) */
         uint32_t m0 = list_mode();
         int ok2;
