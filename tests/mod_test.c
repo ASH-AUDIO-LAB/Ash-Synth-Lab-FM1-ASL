@@ -99,6 +99,14 @@ static void test_engine_control_contract(void)
         t->eng_req = (uint8_t)e;
         t->engine = (uint8_t)e;
         t->p[P_E0] = ENGINES[e]->edit[0].def;
+        {
+            uint32_t rank = eng_rank(e), next = eng_step(e, 1);
+            char label[64];
+            snprintf(label, sizeof label, "%s is selectable in the engine cycle", required[i]);
+            check(label, rank < NENG_SHOWN && eng_vis(rank) == e);
+            snprintf(label, sizeof label, "%s next/previous engine navigation wraps correctly", required[i]);
+            check(label, eng_step(next, -1) == e);
+        }
         check("engine has a DSP render callback and factory controls",
               ENGINES[e]->render != 0 && ENGINES[e]->presets != 0 && ENGINES[e]->npresets != 0);
         for (k = 0; k < ENGINES[e]->npresets; k++) {
