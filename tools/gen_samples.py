@@ -355,7 +355,7 @@ class Builder:
         perc = PERC_SLOT if len(named) > PERC_SLOT else len(named)
         has_perc_alias = len(named) > PERC_SLOT
         browsable_base = perc + (1 if has_perc_alias else 0)
-        L.append(f"#define SMP_NPRESETS {browsable_base + 8}")
+        L.append(f"#define SMP_NPRESETS {browsable_base + 10}")
         if has_perc_alias:
             L.append(f"#define SMP_PERC_SLOT {PERC_SLOT}   /* legacy PERC index: loads as DRUM */")
         L.append("/* Legacy sample indices stay fixed; ASH presets follow the retired PERC alias. */")
@@ -384,6 +384,8 @@ class Builder:
             ("SAX STAB", 3, -12, 0, 0, 112, 22),
             ("SAX GRAIN", 3, 5, 4, 1, 78, 42),
             ("TRIBE HIT", 0, -5, 7, 0, 96, 56),
+            ("SUB PIANO", 0, -12, 8, 1, 62, 52),
+            ("FLUTE RITUAL", 2, -5, 2, 1, 84, 20),
         ]
         for name, si, tune, bits, loop, cut, drv in ash:
             if si < len(named):
