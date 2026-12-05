@@ -1538,7 +1538,9 @@ static int test_categories(void)
     }
     bad += check("  the PRESETS knob steps through basses only (every engine), and round", ok && preset_pos(&total) == total - 1u);
     turn(EN_K4, 20);
-    bad += check("  .. right to OTHER and no further (no wrap)", list_mode() == LIST_N - 1u && str_eq(list_name(list_mode()), "OTHER"));
+    bad += check("  .. right to OTHER and no further (no wrap)", list_mode() == LIST_ENGINE - 1u && str_eq(list_name(list_mode()), "OTHER"));
+    turn(EN_K4, 1);
+    bad += check("  LIST ENGINE: the final browser mode is explicit and labelled", list_mode() == LIST_ENGINE && str_eq(list_name(list_mode()), "ENGINE"));
 #if !FELUCCA_FM4                                           /* (DIGITAL's presets: OTHER's) */
     {
         track_t before = *TSEL;
@@ -1562,6 +1564,39 @@ static int test_categories(void)
         bad += check("  kept with the settings ([15][11], an unknown value: none); FAV clears it, ALL at the left end",
                      ok && list_mode() == 1u && favorites.filter == 1u && ui_lcat == 0u);
         turn(EN_K4, -1);
+    }
+    {   /* ENGINE filter: factory presets and user presets follow the selected track's engine only. */
+        uint32_t expected = 0, actual = 0;
+        select_engine(ENGI_LOFI);
+        apply_preset(0);
+        up_store(30, "LOFI ONLY");
+        select_engine(0);
+        apply_preset(0);
+        list_set(LIST_ENGINE);
+        preset_pos(&total);
+        expected = ENGINES[0]->npresets;
+        for (k = 0; k < UP_SLOTS; k++)
+            if (up_used(k) && up_engine(k) == 0u) expected++;
+        ok = total == expected && ui_lcat == 0xFFu && !favorites.filter;
+        for (i = 0; i < total; i++) {
+            e = preset_at(i, &k);
+            ok &= e == 0u || (e == NENGINES && up_engine(k) == 0u);
+            actual++;
+        }
+        bad += check("  LIST ENGINE: ANALOG shows only ANALOG factory sounds and its own user presets", ok && actual == expected);
+        select_engine(ENGI_LOFI);
+        apply_preset(0);
+        preset_pos(&total);
+        expected = ENGINES[ENGI_LOFI]->npresets;
+        for (k = 0; k < UP_SLOTS; k++)
+            if (up_used(k) && up_engine(k) == ENGI_LOFI) expected++;
+        ok = total == expected;
+        for (i = 0; i < total; i++) {
+            e = preset_at(i, &k);
+            ok &= e == ENGI_LOFI || (e == NENGINES && up_engine(k) == ENGI_LOFI);
+        }
+        bad += check("  LIST ENGINE: changing the selected engine changes the factory and user preset bank", ok);
+        list_set(0u);
     }
     {   /* #197: LIST / FAV not written on every detent (a flash erase stops the LED scan: the whole panel flashed) */
         uint32_t m0 = list_mode();
