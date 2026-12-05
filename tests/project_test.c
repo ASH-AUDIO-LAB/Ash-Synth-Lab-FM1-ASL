@@ -693,8 +693,8 @@ int main(void)
         a.magic = PROJ_MAGIC; a.size = sizeof a; a.parts = NPART; a.phys = PROJ_PHYS;
         chain_defaults(&a.chain);
         for (t = 0; t < NTRK; t++) {
-            a.t[t].engine = ENGI_ANALOG;
-            for (k = 0; k < P_COUNT; k++) a.t[t].p[k] = param_desc_of(ENGI_ANALOG, k)->def;
+            a.t[t].engine = ENG_ANALOG;
+            for (k = 0; k < P_COUNT; k++) a.t[t].p[k] = param_desc_of(ENG_ANALOG, k)->def;
             memcpy(a.fm6[t], FM6_INIT, FM6_PACKED);
             for (k = 0; k < NSTEP; k++) a.t[t].step[k].time = ST_REST;
         }
@@ -709,7 +709,7 @@ int main(void)
         bad += check("pack refuses unknown PHYS schema", !proj_pack(&st, &a));
         a.phys = PROJ_PHYS; a.t[2].engine = NENGINES;
         bad += check("pack refuses unknown engine", !proj_pack(&st, &a));
-        a.t[2].engine = ENGI_ANALOG;
+        a.t[2].engine = ENG_ANALOG;
         ok = proj_pack(&st, &a);
         st.raw[62] = NTRK; sum = proj_hash(st.raw, PROJ_STORE_SIZE - 4u);
         memcpy(st.raw + PROJ_STORE_SIZE - 4u, &sum, 4);
