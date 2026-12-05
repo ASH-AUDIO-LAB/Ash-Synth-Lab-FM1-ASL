@@ -348,6 +348,13 @@ static void midi_control(uint32_t ch, uint32_t cc, uint32_t value)
         c->wheel = 0;
         c->rpn_msb = c->rpn_lsb = 127;
         midi_expression_channel(ch);
+        /* CC1 / CC11 / channel aftertouch also feed the modulation matrix.
+         * Reset every part currently owned by this channel, including its
+         * current routing target, just as a route change and MIDI overflow do. */
+        mask = midi_targets(ch);
+        for (i = 0; i < NTRK; i++)
+            if (mask & (1u << i))
+                mod_midi(&trk[i], 0xB0u, 121u, 0u);
         midi_pedal_up(ch);
         break;
     case 64:
