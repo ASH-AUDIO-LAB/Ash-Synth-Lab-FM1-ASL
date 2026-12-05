@@ -7,11 +7,11 @@ import re
 import sys
 
 EXPECTED = {
-    "ASH_ANALOG_PRESETS": 24, "ASH_TRIO_PRESETS": 14,
-    "ASH_PHASE_PRESETS": 14, "ASH_LOFI_PRESETS": 14,
-    "ASH_WHEEL_PRESETS": 14, "ASH_NOISE_PRESETS": 14,
-    "ASH_VOICE_PRESETS": 13, "ASH_PHYS_PRESETS": 18,
-    "ASH_FM6_PRESETS": 20, "ASH_GRAIN_PRESETS": 12,
+    "ASH_ANALOG_PRESETS": 24, "ASH_TRIO_PRESETS": 18,
+    "ASH_PHASE_PRESETS": 18, "ASH_LOFI_PRESETS": 18,
+    "ASH_WHEEL_PRESETS": 18, "ASH_NOISE_PRESETS": 18,
+    "ASH_VOICE_PRESETS": 17, "ASH_PHYS_PRESETS": 22,
+    "ASH_FM6_PRESETS": 24, "ASH_GRAIN_PRESETS": 16,
 }
 ARRAY = re.compile(r"static const preset_t\s+(\w+)\[\]\s*=\s*\{([\s\S]*?)\n\};")
 ENTRY = re.compile(
@@ -43,8 +43,8 @@ def audit_sample_generator(source, errors):
         errors.append(f"SAMPLE: generator profile table is not literal data: {exc}")
         return
 
-    if len(profiles) != 13:
-        errors.append(f"SAMPLE: expected 13 ASH profiles, found {len(profiles)}")
+    if len(profiles) != 19:
+        errors.append(f"SAMPLE: expected 19 ASH profiles, found {len(profiles)}")
     names = [entry[0] for entry in profiles if isinstance(entry, tuple) and len(entry) == 7]
     if len(names) != len(profiles):
         errors.append("SAMPLE: every ASH profile must contain exactly seven fields")
@@ -72,7 +72,7 @@ def audit_sample_generator(source, errors):
             errors.append(f"SAMPLE/{name}: duplicate synthesis parameter profile")
         signatures.add(signature)
 
-    if not re.search(r"SMP_NPRESETS \{browsable_base \+ 13\}", source):
+    if not re.search(r"SMP_NPRESETS \{browsable_base \+ 19\}", source):
         errors.append("SAMPLE: generated preset count is not tied to the thirteen ASH profiles")
     if len(sample_sets) <= 3 or sample_sets[0][0] != "PIANO" or sample_sets[2][0] != "FLUTE" or sample_sets[3][0] != "SAX":
         errors.append("SAMPLE: ASH profile source indices no longer map to PIANO / FLUTE / SAX")
