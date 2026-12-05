@@ -1573,11 +1573,13 @@ static int test_categories(void)
         turn(EN_K4, -1);
     }
     {   /* ENGINE filter: factory presets and user presets follow the selected track's engine only. */
-        uint32_t expected = 0, actual = 0;
-        select_engine(ENG_LOFI);
+        uint32_t expected = 0, actual = 0, lofi = 0;
+        for (k = 0; k < NENGINES; k++)
+            if (!strcmp(ENGINES[k]->name, "LOFI")) lofi = k;
+        select_engine(lofi);
         apply_preset(0);
         up_store(30, "LOFI ONLY");
-        ok = up_used(30) && up_engine(30) == ENGI_LOFI;
+        ok = lofi < NENGINES && up_used(30) && up_engine(30) == lofi;
         select_engine(0);
         apply_preset(0);
         list_set(LIST_ENGINE);
@@ -1592,19 +1594,20 @@ static int test_categories(void)
             actual++;
         }
         bad += check("  LIST ENGINE: ANALOG shows only ANALOG factory sounds and its own user presets", ok && actual == expected);
-        select_engine(ENG_LOFI);
+        select_engine(lofi);
         apply_preset(0);
         preset_pos(&total);
-        expected = ENGINES[ENGI_LOFI]->npresets;
+        expected = ENGINES[lofi]->npresets;
         for (k = 0; k < UP_SLOTS; k++)
-            if (up_used(k) && up_engine(k) == ENGI_LOFI) expected++;
+            if (up_used(k) && up_engine(k) == lofi) expected++;
         ok &= total == expected;
         for (i = 0; i < total; i++) {
             e = preset_at(i, &k);
-            ok &= e == ENGI_LOFI || (e == NENGINES && up_engine(k) == ENGI_LOFI);
+            ok &= e == lofi || (e == NENGINES && up_engine(k) == lofi);
         }
         bad += check("  LIST ENGINE: changing the selected engine changes the factory and user preset bank", ok);
-        {
+    }
+    {
             persist_t p;
             settings_export(&p);
             ok = p.favorites.factory[15][11] == 0xFFu;
