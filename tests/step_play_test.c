@@ -161,6 +161,10 @@ int main(void)
             melodic_grid_keys((1u << pgdn) | (1u << grid_key));
             bad += check("melodic grid: page navigation has priority over simultaneous step press",
                 ui.bank == 0u && !t->step[0].n);
+            ui.bank = 1u;
+            melodic_grid_keys((1u << pgdn) | (1u << pgup) | (1u << grid_key));
+            bad += check("melodic grid: opposing page keys cancel without editing a step",
+                ui.bank == 1u && !t->step[16].n);
             /* Three pages are the awkward modulo case: decrementing page 1
              * must wrap to page 3, not overflow through unsigned arithmetic. */
             t->p[P_SLEN] = 48;
