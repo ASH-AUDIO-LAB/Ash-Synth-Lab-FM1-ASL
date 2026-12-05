@@ -93,7 +93,7 @@ This is an audit of existing mappings plus a regression test, not a claim that t
 - Audit and curate all eleven ASH banks: fixed-bank preset counts now have regression checks; still review each preset for validity, distinctness and musical usefulness. SAMPLE remains data-driven and must use only available samples.
 - Validate every preset value against engine parameter ranges and category-table lengths.
 - Run the new ENV engine-selection, OCT EQ hold-timing, EQ numeric-limit and per-track LIVE-note regression tests; fix any failures and check conflicts with existing layers, quick actions and MIDI.
-- Record an explicit target CPU budget for the EQ once the target disassembly run completes; host audio tests now check all four bands' boost/cut response, flat bit-transparency, stereo-state isolation, state clearing and full-scale headroom. Verify settings migration and persistence.
+- Record an explicit target CPU budget for the EQ once the target disassembly run completes; host audio tests now check all four bands' boost/cut response, flat bit-transparency, stereo track and master state isolation, state clearing and full-scale headroom. Verify settings migration and persistence.
 - Extend regression coverage for bank boundaries, simultaneous key presses, preset recall and backwards compatibility.
 - Synchronise the web editor/mock and documentation with ASH SYNTH LAB / ASH AUDIO LAB.
 
