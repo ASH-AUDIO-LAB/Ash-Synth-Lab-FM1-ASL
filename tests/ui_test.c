@@ -493,10 +493,11 @@ static int test_sound_loads(void)
     project_load(1);
     bad += check("a project load drops the copy and takes none", undo.trk == 0 && undo_depth == 0);
     ui_power_on();
-    bad += check("SAMPLE keeps legacy PERC slot and exposes eight ASH presets",
-                 ENGINES[4]->npresets == 13u && str_eq(ENGINES[4]->presets[0].name, "PIANO") &&
+    bad += check("SAMPLE keeps legacy PERC slot and exposes nineteen ASH presets",
+                 ENGINES[4]->npresets == 24u && str_eq(ENGINES[4]->presets[0].name, "PIANO") &&
                  str_eq(ENGINES[4]->presets[3].name, "SAX") && str_eq(ENGINES[4]->presets[4].name, "PIANO") &&
-                 str_eq(ENGINES[4]->presets[5].name, "ASH PIANO") && str_eq(ENGINES[4]->presets[12].name, "TRIBE HIT"));
+                 str_eq(ENGINES[4]->presets[5].name, "ASH PIANO") && str_eq(ENGINES[4]->presets[12].name, "TRIBE HIT") &&
+                 str_eq(ENGINES[4]->presets[23].name, "SAX SHADOW"));
     {   /* TRANH (SET 1, preset 1) is gone: both are PIANO aliases, kept for old data, never offered */
         const param_desc_t *sd = &ENGINES[4]->edit[0];
         uint32_t all, pos, k, e, pos0, shown = 0;
