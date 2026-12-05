@@ -73,6 +73,40 @@ def main():
               f"{len(set(e[5] for e in entries))} FX profiles, "
               f"{len(set(e[6] for e in entries))} phrase suggestions")
 
+    # A bank can be perfectly formed yet remain unreachable if its engine descriptor
+    # is accidentally omitted from the persisted engine-index table. Guard both links.
+    for bank in EXPECTED:
+        engine = bank.replace("_PRESETS", "")
+        descriptor = re.search(
+            rf"static const engine_t {engine}\\s*=\\s*\\{{([\\s\\S]*?)\\n\\}};",
+            source,
+        )
+        if descriptor is None:
+            errors.append(f"{engine}: engine descriptor missing")
+            continue
+        body = descriptor.group(1)
+        if not re.search(rf"\\.presets\\s*=\\s*{bank}\\b", body):
+            errors.append(f"{engine}: descriptor does not reference {bank}")
+        if not re.search(rf"\\.npresets\\s*=\\s*NELEM\\({bank}\\)", body):
+            errors.append(f"{engine}: preset count is not tied to NELEM({bank})")
+
+    registry = re.search(
+        r"static const engine_t \\*const ENGINES\\[NENGINES\\]\\s*=\\s*\\{([\\s\\S]*?)\\n\\};",
+        source,
+    )
+    if registry is None:
+        errors.append("engine registry ENGINES[NENGINES] missing")
+    else:
+        registry_body = registry.group(1)
+        for bank in EXPECTED:
+            engine = bank.replace("_PRESETS", "")
+            refs = re.findall(rf"\\b&{engine}\\b", registry_body)
+            if len(refs) != 1:
+                errors.append(f"{engine}: expected exactly one engine registry entry, found {len(refs)}")
+        sample_refs = re.findall(r"\\b&ENG_SAMPLE\\b", registry_body)
+        if len(sample_refs) != 1:
+            errors.append(f"ENG_SAMPLE: expected exactly one registry entry, found {len(sample_refs)}")
+
     if errors:
         print("ASH SOUND AUDIT FAILED:", file=sys.stderr)
         for error in errors:
