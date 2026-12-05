@@ -367,10 +367,12 @@ static void midi_control(uint32_t ch, uint32_t cc, uint32_t value)
     }
 }
 
-/* ROUT CH1-4 listens to channels 1..4 only (1.2: CH5-8, CH9-12, CH13-16 to their four). A switch to a block from
- * SEL or another block (events_block, before the queue) lets go of what the other channels hold: their notes
- * released (also pedal-held ones), their pedal, bend, wheel and RPN selection reset, so no note can hang on a
- * channel that is no longer heard. Each part's bend then follows its own channel of the block. */
+/* ROUT CH1-4 listens to channels 1..4 only (1.2: CH5-8, CH9-12, CH13-16 to their four). A switch to a block
+ * from SEL or another block (events_block, before the queue) lets go of what the other channels hold: their notes
+ * released (also pedal-held ones), their pedal, bend and RPN selection reset, so no note can hang on a channel
+ * that is no longer heard. Controller modulation is cleared on all parts as the channel-to-part assignment changes;
+ * the newly selected block starts clean and its controllers can be sent again. */
+
 static void __attribute__((noinline)) midi_route_block(void)
 {
     uint32_t ch, note;
@@ -383,10 +385,17 @@ static void __attribute__((noinline)) midi_route_block(void)
         for (note = 0; note < 128u; note++)
             if (midi_notes[ch][note])
                 midi_release(ch, note);
-        c->pedal = c->wheel = 0;
+        c->pedal = 0;
         c->bend = 0;
         c->rpn_msb = c->rpn_lsb = 127;
     }
+    /* Track modulation (CC1, CC11, channel pressure) is stored on the part,
+     * not the channel. Clear it too: otherwise a controller from a channel
+     * that has just become inaudible remains latched on the newly routed part. */
+    for (ch = 0; ch < 16u; ch++)
+        midi_ch[ch].wheel = 0;
+    for (ch = 0; ch < NTRK; ch++)
+        mod_midi(&trk[ch], 0xB0u, 121u, 0u);
 }
 
 /* Program Change (1.5.1, #179 by renebohne): the track the channel plays (ROUT as for notes) takes program d1. Only
