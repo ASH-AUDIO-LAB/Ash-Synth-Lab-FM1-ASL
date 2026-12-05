@@ -609,9 +609,11 @@ static void test_midi(void)
     blocks(1);
     check("USB: ROUT SEL: CC1 on ch 7 -> the selected track (2)", trk[1].mw == 55 && trk[2].mw == 0);
     song.g[G_ROUTE] = 0;
+    trk[0].at = 37; trk[0].ex_off = 19;          /* latched modulation sources */
     pkt(0xB0, 121, 0);                           /* reset all controllers */
     blocks(1);
-    check("CC121 resets MODW / AT / EXPR of the channel's track", trk[0].mw == 0 && trk[1].mw == 55);
+    check("CC121 resets MODW / AT / EXPR of the channel's track",
+          trk[0].mw == 0 && trk[0].at == 0 && trk[0].ex_off == 0 && trk[1].mw == 55);
     fresh(0, 0);
     song.sel = 1;
     for (i = 0; i < sizeof TRS; i++)
