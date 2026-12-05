@@ -1533,10 +1533,26 @@ static void track_defaults(track_t *t)
     track_defaults_steps(t);
 }
 
-/* switch engine (its defaults + first preset) and say so */
+/* switch engine (its defaults + first preset) and say so. Engine-specific pages
+ * must not remain selected when the new engine cannot display them (DRUM lanes,
+ * ANALOG filter, FM6 operators, SLICES). Keep the current family where possible;
+ * otherwise return HOME rather than leaving a stale page on screen. */
 static void select_engine(uint32_t e)
 {
     set_engine(e);
+    if (!ui.home && !page_visible(ui.page)) {
+        uint32_t fam = cur_page()->fam, i;
+        for (i = 0; i < NPAGES; i++)
+            if (PAGES[i].fam == fam && page_visible(i))
+                break;
+        if (i < NPAGES) {
+            ui.page = (uint8_t)i;
+            ui.fam_last[fam] = ui.page;
+            page_entered();
+        } else {
+            go_home();
+        }
+    }
     ui_say("ENGINE ", ENGINES[TSEL->eng_req]->name);
     ui.force = 1;
 }
