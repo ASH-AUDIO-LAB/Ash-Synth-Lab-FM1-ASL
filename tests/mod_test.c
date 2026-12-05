@@ -120,8 +120,26 @@ static void test_engine_control_contract(void)
                 snprintf(label, sizeof label, "%s preset %u E%u fits its control range",
                          required[i], (unsigned)k + 1u, (unsigned)q + 1u);
                 check(label, pr->e[q] >= d->min && pr->e[q] <= d->max);
+                t->p[P_E0 + q] = pr->e[q];
+            }
+            /* Validate the mode-aware UI and modulation schemas with this exact preset loaded.
+             * PHYS / ANALOG / LOFI / NOISE change some labels or enum metadata by E1 mode. */
+            for (q = 0; q < 8u; q++) {
+                const param_desc_t *d = track_desc(t, P_E0 + q);
+                const param_desc_t *md = mod_engine_desc(t, P_E0 + q);
+                snprintf(label, sizeof label, "%s preset %u E%u has a valid active-mode descriptor",
+                         required[i], (unsigned)k + 1u, (unsigned)q + 1u);
+                check(label, d && d->label && d->min <= d->max &&
+                      d->def >= d->min && d->def <= d->max);
+                snprintf(label, sizeof label, "%s preset %u E%u EDIT/MOD descriptor parity",
+                         required[i], (unsigned)k + 1u, (unsigned)q + 1u);
+                check(label, md && d && str_eq(md->label, d->label) &&
+                      md->min == d->min && md->max == d->max &&
+                      md->fmt == d->fmt && md->names == d->names);
             }
         }
+            for (q = 0; q < 8u; q++)
+                t->p[P_E0 + q] = ENGINES[e]->edit[q].def;
         for (k = 0; k < 8u; k++) {
             const param_desc_t *d = track_desc(t, P_E0 + k);
             char label[48];
