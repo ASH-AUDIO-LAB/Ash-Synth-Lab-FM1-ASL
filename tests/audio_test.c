@@ -345,7 +345,28 @@ static void ash_eq_tests(void)
             ok &= ash_eq_track_state[0][0][i] == 0;
         check("ASH EQ: returning a track to flat is transparent and clears stale filter state", ok);
     }
+    {   /* master_out: the master EQ follows the same stereo / flat-state rules as each track. */
+        int32_t left = 100000000, right = -100000000;
+        memset(ash_eq_master_state, 0, sizeof ash_eq_master_state);
+        memset(ash_eq_master, 0, sizeof ash_eq_master);
+        memset(&dc_l, 0, sizeof dc_l); memset(&dc_r, 0, sizeof dc_r);
+        memset(&dce_l, 0, sizeof dce_l); memset(&dce_r, 0, sizeof dce_r);
+        fx_lowcut = 0; lim_env = LIM_T; ash_eq_master[0] = 6;
+        master_out(&left, &right);
+        ok = ash_eq_master_state[0][0] > 0 && ash_eq_master_state[1][0] < 0 && ash_eq_master_active;
+        check("ASH EQ: master_out keeps independent left/right EQ filter states", ok);
+        memset(ash_eq_master, 0, sizeof ash_eq_master);
+        left = 100000000; right = -100000000;
+        master_out(&left, &right);
+        ok = !ash_eq_master_active;
+        for (i = 0; i < 2u; i++)
+            for (b = 0; b < 4u; b++)
+                ok &= ash_eq_master_state[i][b] == 0;
+        check("ASH EQ: returning master EQ to flat clears both channel states", ok);
+    }
     memset(ash_eq_track_state, 0, sizeof ash_eq_track_state);
+    memset(ash_eq_master_state, 0, sizeof ash_eq_master_state);
+    memset(ash_eq_master, 0, sizeof ash_eq_master);
 }
 
 int main(void)
