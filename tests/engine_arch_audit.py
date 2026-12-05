@@ -62,15 +62,15 @@ def main():
     require(errors, grain, r"voice_amp\(y,\s*m,\s*i\)\s*\*\s*2",
             "GRAIN: output scaling must not left-shift a possibly negative voice sample")
 
-    require(errors, formant, r"\\(x\\s*\\*\\s*64\\)",
+    require(errors, formant, r"\(x\s*\*\s*64\)",
             "FORMANT: signed resonator input must not use a negative left shift")
-    require(errors, formant, r"voice_amp\\(s,\\s*m,\\s*i\\)\\s*\\*\\s*2",
+    require(errors, formant, r"voice_amp\(s,\s*m,\s*i\)\s*\*\s*2",
             "FORMANT: output scaling must not left-shift a possibly negative sample")
-    require(errors, drum, r"voice_amp\\(soft_knee\\([\\s\\S]*?\\)\\s*,\\s*m,\\s*i\\)\\s*\\*\\s*2",
+    require(errors, drum, r"voice_amp\(soft_knee\(s\s*\+\s*\(s\s*>>\s*2\),\s*24000\),\s*m,\s*i\)\s*\*\s*2",
             "DRUM: output scaling must not left-shift a possibly negative sample")
-    require(errors, slice_engine, r"voice_amp\\(v->s\\[7\\],\\s*m,\\s*i\\)\\s*\\*\\s*2",
+    require(errors, slice_engine, r"voice_amp\(v->s\[7\],\s*m,\s*i\)\s*\*\s*2",
             "SLICE: output scaling must not left-shift a possibly negative sample")
-    require(errors, adpcm, r"voice_amp\\(s,\\s*m,\\s*i\\)\\s*\\*\\s*\\(1\\s*<<\\s*ADP_VOL_SH\\)",
+    require(errors, adpcm, r"voice_amp\(s,\s*m,\s*i\)\s*\*\s*\(1\s*<<\s*ADP_VOL_SH\)",
             "ADPCM: output scaling must not left-shift a possibly negative sample")
 
     # GRAIN: bounded polyphony, bounded grain count, bounded ADPCM work and
