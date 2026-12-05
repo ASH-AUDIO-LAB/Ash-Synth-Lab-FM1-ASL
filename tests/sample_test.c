@@ -238,6 +238,84 @@ static int decoder_nibble_exhaustive(void)
     return 1;
 }
 
+/* Compare SAMPLE's paired high-pitch advance against the original one-nibble
+ * loop, including one-shot ends and ADPCM loop-point state restoration. */
+static int decoder_pair_equivalence(void)
+{
+    static const uint32_t rates[] = {32768u, 65536u, 98304u, 131072u, 196608u, 262144u, 393216u};
+    static const uint32_t starts[] = {0u, 28u, 29u, 30u, 31u};
+    uint32_t a, b, c, d;
+    const smp_zone_t *base = &SMP_ZONES[SMP_SETS[0].z0 + 2u];
+    for (a = 0; a < 2u; a++) {
+        smp_zone_t z = *base;
+        if (a) {
+            z.looped = 1u;
+            z.ls = 8u;
+            z.le = 31u;
+            z.pred = -1234;
+            z.idx = 37u;
+        }
+        for (b = 0; b < sizeof starts / sizeof starts[0]; b++)
+            for (c = 0; c < sizeof rates / sizeof rates[0]; c++) {
+                voice_t fast = {0}, scalar = {0};
+                fast.ph[0] = scalar.ph[0] = a ? starts[b] : (starts[b] ? z.n - starts[b] : 0u);
+                fast.ph[1] = scalar.ph[1] = 0u;
+                fast.s[0] = scalar.s[0] = 1200;
+                fast.s[1] = scalar.s[1] = 24;
+                fast.s[2] = scalar.s[2] = -500;
+                fast.s[3] = scalar.s[3] = 700;
+                for (d = 0; d < 256u; d++) {
+                    uint32_t ff = fast.ph[1] + rates[c], sf = scalar.ph[1] + rates[c];
+                    fast.ph[1] = ff;
+                    scalar.ph[1] = sf;
+                    while (ff >= 131072u && fast.ph[0] < z.n && z.n - fast.ph[0] >= 2u) {
+                        ff -= 131072u;
+                        fast.s[2] = fast.s[3];
+                        fast.s[3] = sample_next(&z, &fast, 1);
+                        fast.s[2] = fast.s[3];
+                        fast.s[3] = sample_next(&z, &fast, 1);
+                    }
+                    while (ff >= 65536u) {
+                        ff -= 65536u;
+                        fast.s[2] = fast.s[3];
+                        if (fast.ph[0] >= z.n) {
+                            fast.s[6] = 1;
+                            fast.s[3] = 0;
+                            if (ff >= 65536u) {
+                                fast.s[2] = 0;
+                                ff &= 65535u;
+                            }
+                            break;
+                        }
+                        fast.s[3] = sample_next(&z, &fast, 1);
+                    }
+                    while (sf >= 65536u) {
+                        sf -= 65536u;
+                        scalar.s[2] = scalar.s[3];
+                        if (scalar.ph[0] >= z.n) {
+                            scalar.s[6] = 1;
+                            scalar.s[3] = 0;
+                            if (sf >= 65536u) {
+                                scalar.s[2] = 0;
+                                sf &= 65535u;
+                            }
+                            break;
+                        }
+                        scalar.s[3] = sample_next(&z, &scalar, 1);
+                    }
+                    fast.ph[1] = ff;
+                    scalar.ph[1] = sf;
+                    if (memcmp(&fast.ph[0], &scalar.ph[0], sizeof fast.ph[0] + sizeof fast.ph[1]) ||
+                        memcmp(fast.s, scalar.s, sizeof fast.s))
+                        return 0;
+                    if (fast.s[6])
+                        break;
+                }
+            }
+    }
+    return 1;
+}
+
 int main(int argc, char **argv)
 {
     static const uint8_t NOTES[] = {36, 45, 48, 55, 59, 60, 64, 69, 72, 79, 84, 96};
@@ -254,6 +332,8 @@ int main(int argc, char **argv)
           quantizer_exhaustive());
     check("SAMPLE ADPCM: branchless nibble decoder matches the conditional reference for all 89 step indices, 16 codes and predictor boundaries",
           decoder_nibble_exhaustive());
+    check("SAMPLE ADPCM: paired high-pitch advance is state-identical to scalar decoding at one-shot and loop boundaries",
+          decoder_pair_equivalence());
 
     /* 1: PIANO, the 5 zones of 1.0 .. 1.1.5 */
     {
