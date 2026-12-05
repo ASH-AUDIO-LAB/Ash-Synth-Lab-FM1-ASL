@@ -53,6 +53,9 @@ def main():
     require(errors, sample_engine, r"s\s*>=\s*0\s*\?\s*\(s\s*/\s*q\)\s*\*\s*q\s*:",
             "SAMPLE: signed bit-depth quantization must avoid left-shifting negative samples")
 
+    require(errors, grain, r"voice_amp\(y,\s*m,\s*i\)\s*\*\s*2",
+            "GRAIN: output scaling must not left-shift a possibly negative voice sample")
+
     # GRAIN: bounded polyphony, bounded grain count, bounded ADPCM work and
     # a bounded seek-index / reverse-window allocation per part.
     expected = {"GR_POLY": "3", "GR_NG": "12", "GR_SEG_LOG2": "8",
