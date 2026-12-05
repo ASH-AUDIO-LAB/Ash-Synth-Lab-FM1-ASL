@@ -964,7 +964,7 @@ static int pc_test(void)
         int16_t keep_dtun = f->p[P_E6];                                /* B-bank loads the voice, not the track macros */
         pc(1, 24); frame();                                            /* no bank: ignored */
         bad += check("  FM6: PC 24 is ignored while B1 is absent", f->preset == 15u && f->p[P_E7] == 2);
-        fm6_bank_used = 1u | 1u << 5;
+        fm6_bank_used = 1u | 1u << 5 | 1u << 31;
         fm6_bank_read = pc_bank_read;
         pc(1, 24); frame();                                            /* B1 */
         fm6_unpack(FM6_FACTORY[2], v);
@@ -975,8 +975,10 @@ static int pc_test(void)
         bad += check("  FM6: empty B2 is ignored", f->p[P_E7] == (int16_t)(FM6_OWN + 1u));
         pc(1, 29); frame();                                            /* B6 */
         bad += check("  FM6: PC 29 loads B6", f->p[P_E7] == (int16_t)(FM6_OWN + 6u) && pc_bank_k == 5u);
-        pc(1, 57); frame();                                            /* past B32 */
-        bad += check("  FM6: PC 57 past B32 is ignored", f->p[P_E7] == (int16_t)(FM6_OWN + 6u));
+        pc(1, 55); frame();                                            /* B32 */
+        bad += check("  FM6: PC 55 loads B32", f->p[P_E7] == (int16_t)(FM6_OWN + 32u) && pc_bank_k == 31u);
+        pc(1, 56); frame();                                            /* past B32 */
+        bad += check("  FM6: PC 56 past B32 is ignored", f->p[P_E7] == (int16_t)(FM6_OWN + 32u));
         pc(1, 0); frame();
         bad += check("  FM6: PC 0 returns to factory slot 0", f->p[P_E7] == 0 && fm6_slot[1] == 0u && f->p[P_E6] == 0);
         fm6_bank_used = 0;
