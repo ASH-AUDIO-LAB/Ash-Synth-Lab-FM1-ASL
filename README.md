@@ -15,7 +15,8 @@ This repository is the independent **ASH Volca-Killer** customisation of Felucca
 - Project author / alias: **Andoni Sanmamed Hurtado — ASH** ([`@ash_techno`](https://instagram.com/ash_techno)).
 - Direction: hypnotic, dark and acid techno sound design, with intended MIDI-clock synchronisation to an external Roland TR-8.
 - Firmware base: [Hügelton Instruments / Felucca](https://github.com/hugelton/Felucca). Original copyright notices, third-party notices and licences remain in force.
-- Current implementation status, verified build and hardware constraints: [ASH_VOLCA_KILLER.md](ASH_VOLCA_KILLER.md).
+- Current implementation status, regression status and hardware constraints: [ASH_VOLCA_KILLER.md](ASH_VOLCA_KILLER.md).
+- Detailed LIVE / REC / STEP, 24-key mapping, loop-length, macro-page and acceptance-test contract: [docs/ASH_CONTROLS_AND_SEQUENCER_PLAN.md](docs/ASH_CONTROLS_AND_SEQUENCER_PLAN.md).
 
 The ASH identity describes this independent fork. The boot screen currently remains the original Felucca screen while the firmware is being stabilised; the custom ASH sound banks and editor are still in development.
 
