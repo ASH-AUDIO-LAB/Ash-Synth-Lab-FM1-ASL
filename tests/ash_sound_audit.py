@@ -7,11 +7,11 @@ import re
 import sys
 
 EXPECTED = {
-    "ASH_ANALOG_PRESETS": 21, "ASH_TRIO_PRESETS": 11,
-    "ASH_PHASE_PRESETS": 11, "ASH_LOFI_PRESETS": 11,
-    "ASH_WHEEL_PRESETS": 11, "ASH_NOISE_PRESETS": 11,
-    "ASH_VOICE_PRESETS": 10, "ASH_PHYS_PRESETS": 15,
-    "ASH_FM6_PRESETS": 17, "ASH_GRAIN_PRESETS": 9,
+    "ASH_ANALOG_PRESETS": 23, "ASH_TRIO_PRESETS": 13,
+    "ASH_PHASE_PRESETS": 13, "ASH_LOFI_PRESETS": 13,
+    "ASH_WHEEL_PRESETS": 13, "ASH_NOISE_PRESETS": 13,
+    "ASH_VOICE_PRESETS": 12, "ASH_PHYS_PRESETS": 17,
+    "ASH_FM6_PRESETS": 19, "ASH_GRAIN_PRESETS": 11,
 }
 ARRAY = re.compile(r"static const preset_t\s+(\w+)\[\]\s*=\s*\{([\s\S]*?)\n\};")
 ENTRY = re.compile(
@@ -43,8 +43,8 @@ def audit_sample_generator(source, errors):
         errors.append(f"SAMPLE: generator profile table is not literal data: {exc}")
         return
 
-    if len(profiles) != 10:
-        errors.append(f"SAMPLE: expected 10 ASH profiles, found {len(profiles)}")
+    if len(profiles) != 12:
+        errors.append(f"SAMPLE: expected 12 ASH profiles, found {len(profiles)}")
     names = [entry[0] for entry in profiles if isinstance(entry, tuple) and len(entry) == 7]
     if len(names) != len(profiles):
         errors.append("SAMPLE: every ASH profile must contain exactly seven fields")
@@ -72,8 +72,8 @@ def audit_sample_generator(source, errors):
             errors.append(f"SAMPLE/{name}: duplicate synthesis parameter profile")
         signatures.add(signature)
 
-    if not re.search(r"SMP_NPRESETS \{browsable_base \+ 10\}", source):
-        errors.append("SAMPLE: generated preset count is not tied to the ten ASH profiles")
+    if not re.search(r"SMP_NPRESETS \{browsable_base \+ 12\}", source):
+        errors.append("SAMPLE: generated preset count is not tied to the twelve ASH profiles")
     if len(sample_sets) <= 3 or sample_sets[0][0] != "PIANO" or sample_sets[2][0] != "FLUTE" or sample_sets[3][0] != "SAX":
         errors.append("SAMPLE: ASH profile source indices no longer map to PIANO / FLUTE / SAX")
     print(f"SAMPLE generator: {len(profiles)} ASH profiles, "
@@ -83,8 +83,8 @@ def audit_sample_generator(source, errors):
 def main():
     source = Path("firmware/src/engines.c").read_text(encoding="utf-8")
     sample_source = Path("tools/gen_samples.py").read_text(encoding="utf-8")
-    audit_sample_generator(sample_source, errors)
     found, errors = {}, []
+    audit_sample_generator(sample_source, errors)
     for match in ARRAY.finditer(source):
         bank, body = match.groups()
         if bank not in EXPECTED:
