@@ -131,7 +131,7 @@ int main(void)
      * must normalise notes/ties/rests and constrain grid accents to actual hits. */
     {
         up_rec_t note = r, grid = r;
-        note.note[0] = 0xFFu; note.flags[0] = 0xFFu;
+        note.note[0] = 0xFFu; note.flags[0] = 0xFBu; /* malformed note + flags, but not a tie */
         note.note[1] = 65u;   note.flags[1] = 0xFFu; /* tie wins over note and other flags */
         note.note[2] = 0u;    note.flags[2] = 0xFFu; /* rest cannot retain flags */
         grid.ver = UP_VER_GRID;
