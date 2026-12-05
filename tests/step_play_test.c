@@ -132,6 +132,12 @@ int main(void)
     /* SONG must not start from a live-pattern STEP REC editing context. */
     step_record_mask = 1u;
     bad += check("song guard: STEP REC is detectable before preparing copied patterns", seq_step_recording());
+    chain_defaults(&chain_config);
+    chain_config.count = 1u;
+    for (uint32_t k = 0; k < NTRK; k++)
+        chain_config.row[0].slot[k] = CHAIN_SILENT;
+    bad += check("song guard: SONG preparation refuses STEP REC before arming or requesting transport",
+        chain_prepare() == 3u && !chain.armed && !transport_req);
     step_record_mask = 0u;
     bad += check("song guard: no STEP REC after disarming", !seq_step_recording());
     /* The reset primitive is complete even without a preceding transport stop. */
