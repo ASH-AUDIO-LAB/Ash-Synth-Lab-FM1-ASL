@@ -101,9 +101,17 @@ static void test_engine_control_contract(void)
         check("engine has a DSP render callback and factory controls",
               ENGINES[e]->render != 0 && ENGINES[e]->presets != 0 && ENGINES[e]->npresets != 0);
         for (k = 0; k < ENGINES[e]->npresets; k++) {
-            char label[48];
+            uint32_t q;
+            char label[64];
+            const preset_t *pr = &ENGINES[e]->presets[k];
             snprintf(label, sizeof label, "%s preset %u has a name", required[i], (unsigned)k + 1u);
-            check(label, ENGINES[e]->presets[k].name && ENGINES[e]->presets[k].name[0]);
+            check(label, pr->name && pr->name[0]);
+            for (q = 0; q < 8u; q++) {
+                const param_desc_t *d = &ENGINES[e]->edit[q];
+                snprintf(label, sizeof label, "%s preset %u E%u fits its control range",
+                         required[i], (unsigned)k + 1u, (unsigned)q + 1u);
+                check(label, pr->e[q] >= d->min && pr->e[q] <= d->max);
+            }
         }
         for (k = 0; k < 8u; k++) {
             const param_desc_t *d = track_desc(t, P_E0 + k);
