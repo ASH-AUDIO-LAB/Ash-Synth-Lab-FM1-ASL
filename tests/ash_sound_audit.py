@@ -73,6 +73,32 @@ def main():
               f"{len(set(e[5] for e in entries))} FX profiles, "
               f"{len(set(e[6] for e in entries))} phrase suggestions")
 
+    # Preset parameter vectors must match the engine's editable control schema.
+    # Otherwise a bank can load shifted/truncated values even while all values are in range.
+    for bank, entries in found.items():
+        engine = bank.replace("_PRESETS", "")
+        descriptor = re.search(
+            rf"static const engine_t {engine}\\s*=\\s*\\{{([\\s\\S]*?)\\n\\}};",
+            source,
+        )
+        if descriptor is None:
+            continue
+        edit = re.search(
+            r"\\.edit\\s*=\\s*\\{([\\s\\S]*?)\\n\\s*\\},\\s*\\.presets",
+            descriptor.group(1),
+        )
+        if edit is None:
+            errors.append(f"{engine}: editable control schema missing before preset table")
+            continue
+        control_count = len(re.findall(r"^\\s*\\{", edit.group(1), re.M))
+        for name, params, *_ in entries:
+            if len(params) != control_count:
+                errors.append(
+                    f"{bank}/{name}: {len(params)} preset values for {control_count} engine controls"
+                )
+            if not name.strip():
+                errors.append(f"{bank}: empty preset name")
+
     # A bank can be perfectly formed yet remain unreachable if its engine descriptor
     # is accidentally omitted from the persisted engine-index table. Guard both links.
     for bank in EXPECTED:
