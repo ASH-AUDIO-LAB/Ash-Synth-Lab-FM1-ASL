@@ -10447,7 +10447,7 @@ static int test_ash_melodic_grid(void)
     frame();
     tap_key(key_at(1, GK_ACC));
     bad += check("ASH melodic grid: ACC on a DRUM track leaves the original DRUM grid in control",
-                 !melodic_grid_on() && song.grid != 4u);
+                 !melodic_grid_on() && grid_on() && song.grid == 1u && cur_page()->scope == SC_STEP);
     song.playing = 0;
     song.rec = 0;
     step_record_mask = 0;
