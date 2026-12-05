@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: GPL-3.0-only
-"""Static architecture guard for the three heaviest ASH sound engines.
+"""Static architecture guard for the selectable synth registry and heavy engines.
 
 This checks resource ceilings and engine wiring in source. It is not a timing
 measurement: host and pi32v2 budgets are checked by the normal DSP suites.
@@ -149,7 +149,7 @@ def main():
         for error in errors:
             print(" - " + error, file=sys.stderr)
         return 1
-    print("ASH engine architecture audit passed: GRAIN bounds, PHYS models/state, FM6 voices/lifetime.")
+    print("ASH engine architecture audit passed: 11 synth descriptors/order, DRUM wiring, GRAIN bounds, PHYS models/state, FM6 voices/lifetime.")
     print("DSP timing still requires host regression and pi32v2 target-budget results.")
     return 0
 
