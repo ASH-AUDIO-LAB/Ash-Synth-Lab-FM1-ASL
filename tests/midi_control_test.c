@@ -289,7 +289,10 @@ static int route_test(void)
     bad += check("SEL -> CH1-4 releases channels 5..16's notes (pedal-held too), keeps channel 1's",
                  !gate_note(&trk[2], 62) && !gate_note(&trk[2], 64) && !gate_note(&trk[2], 65) && gate_note(&trk[2], 60) &&
                  !midi_notes[4][62] && !midi_notes[9][64] && !midi_notes[15][65] && midi_owners[2] == 1u && !midi_ch[4].pedal);
-    bad += check(".. and resets their bend: each part follows its own channel 1..4", !midi_bend_target[2] && !midi_ch[15].bend);
+    bad += check(".. resets bend and channel modulation from the old routing", !midi_bend_target[2] && !midi_ch[15].bend &&
+                 !trk[2].mw && !trk[2].ex_off && !trk[2].at);
+    bad += check("route switch clears stored wheel values on every channel",
+                 !midi_ch[0].wheel && !midi_ch[4].wheel && !midi_ch[9].wheel && !midi_ch[15].wheel);
     queued(0x80, 60, 0, 1);
     bad += check("channel 1's note-off still releases its note after the switch", !any_gate() && !midi_owners[2]);
     return bad;
