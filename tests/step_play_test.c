@@ -148,7 +148,7 @@ int main(void)
         bad += check("melodic grid: page navigation keys are mapped", pgdn < 27u && pgup < 27u);
         if (pgdn < 27u && pgup < 27u) {
             melodic_grid_keys(1u << pgup);
-            bad += check("melodic grid: page 2 navigation", ui.bank == 1u && !t->step[16].n);
+            bad += check("melodic grid: page 2 navigation", ui.bank == 1u && t->step[16].n == 1u && t->step[16].note[0] == 72u);
             melodic_grid_keys(1u << pgup);
             bad += check("melodic grid: page 3 navigation", ui.bank == 2u);
             melodic_grid_keys(1u << pgup);
@@ -164,7 +164,7 @@ int main(void)
             ui.bank = 1u;
             melodic_grid_keys((1u << pgdn) | (1u << pgup) | (1u << grid_key));
             bad += check("melodic grid: opposing page keys cancel without editing a step",
-                ui.bank == 1u && !t->step[16].n);
+                ui.bank == 1u && t->step[16].n == 1u && t->step[16].note[0] == 72u);
             /* Three pages are the awkward modulo case: decrementing page 1
              * must wrap to page 3, not overflow through unsigned arithmetic. */
             t->p[P_SLEN] = 48;
