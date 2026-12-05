@@ -455,7 +455,8 @@ static void test_math(void)
               str_eq(track_desc(t, P_E1)->label, "STRC") &&
               str_eq(track_desc(t, P_E6)->label, "BOW") &&
               str_eq(mod_engine_desc(t, P_E1)->label, "STRC") &&
-              str_eq(mod_dst_name(t, MD_E1), "STRC"));
+              str_eq(mod_dst_name(t, MD_E1 + 1), "STRC") &&
+              str_eq(mod_dst_name(t, MD_E1 + 6), "BOW"));
         t->p[P_E0] = PM_STRING;
         check("PHYS STRING keeps STRC / BOW descriptors in EDIT and MOD",
               str_eq(track_desc(t, P_E1)->label, "STRC") &&
@@ -468,7 +469,8 @@ static void test_math(void)
               str_eq(track_desc(t, P_E6)->label, "BEND") &&
               str_eq(mod_engine_desc(t, P_E1)->label, "HARM") &&
               str_eq(mod_engine_desc(t, P_E6)->label, "BEND") &&
-              str_eq(mod_dst_name(t, MD_E1), "HARM"));
+              str_eq(mod_dst_name(t, MD_E1 + 1), "HARM") &&
+              str_eq(mod_dst_name(t, MD_E1 + 6), "BEND"));
         t->p[P_E0] = PM_SYMP;
         check("PHYS SYMP remaps E1 / E5 / E7 to CHRD / SYMP / BUZZ in EDIT and MOD",
               str_eq(track_desc(t, P_E1)->label, "CHRD") &&
@@ -490,7 +492,7 @@ static void test_math(void)
         check("ANALOG SYNC exposes its DTN control name in EDIT and MOD",
               str_eq(track_desc(t, P_E1)->label, "SYNC") &&
               str_eq(mod_engine_desc(t, P_E1)->label, "SYNC") &&
-              str_eq(mod_dst_name(t, MD_E1), "SYNC"));
+              str_eq(mod_dst_name(t, MD_E1 + 1), "SYNC"));
         t->p[P_E0] = AW_SUB;
         check("ANALOG SUB exposes its oscillator MIX control name in EDIT and MOD",
               str_eq(track_desc(t, P_E2)->label, "SUB") &&
