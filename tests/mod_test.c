@@ -97,6 +97,7 @@ static void test_engine_control_contract(void)
             continue;
         }
         t->eng_req = (uint8_t)e;
+        t->engine = (uint8_t)e;
         t->p[P_E0] = ENGINES[e]->edit[0].def;
         check("engine has a DSP render callback and factory controls",
               ENGINES[e]->render != 0 && ENGINES[e]->presets != 0 && ENGINES[e]->npresets != 0);
@@ -118,6 +119,12 @@ static void test_engine_control_contract(void)
             char label[48];
             snprintf(label, sizeof label, "%s E%u descriptor has a valid range", required[i], (unsigned)k + 1u);
             check(label, d && d->label && d->min <= d->max && d->def >= d->min && d->def <= d->max);
+            {
+                const param_desc_t *md = mod_engine_desc(t, P_E0 + k);
+                snprintf(label, sizeof label, "%s E%u EDIT and MOD descriptors agree", required[i], (unsigned)k + 1u);
+                check(label, md && d && str_eq(md->label, d->label) &&
+                      md->min == d->min && md->max == d->max && md->fmt == d->fmt && md->names == d->names);
+            }
         }
         for (k = 0; k < 4u; k++) {
             uint32_t id = ENGINES[e]->knob[k];
