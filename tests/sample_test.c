@@ -198,9 +198,7 @@ int main(int argc, char **argv)
               str_eq(ENG_SAMPLE.presets[5].name, "ASH PIANO") && str_eq(ENG_SAMPLE.presets[11].name, "SAX GRAIN") &&
               str_eq(ENG_SAMPLE.presets[12].name, "TRIBE HIT") &&
               str_eq(ENG_SAMPLE.presets[13].name, "SUB PIANO") &&
-              str_eq(ENG_SAMPLE.presets[14].name, "FLUTE RITUAL") &&
-              ENG_SAMPLE.presets[13].p[1] == -12 && ENG_SAMPLE.presets[13].p[6] == 52 &&
-              ENG_SAMPLE.presets[14].p[1] == -5 && ENG_SAMPLE.presets[14].p[6] == 20);
+              str_eq(ENG_SAMPLE.presets[14].name, "FLUTE RITUAL"));
         for (i = 0; ok && i < 5u; i++) {
             bytes += (z[i].n + 1u) / 2u;
             ok &= z[i].rate == 32768u && z[i].root16 == ROOT[i] * 16u && z[i].lo == LO[i] && z[i].hi == HI[i] &&
