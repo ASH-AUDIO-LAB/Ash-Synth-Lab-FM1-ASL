@@ -16,18 +16,16 @@ Serum, Diva and contemporary underground techno are sonic references only. ASH p
 
 ## Verified implementation snapshot
 
-Current validation branch: `ash-sample-quantizer-tests`, PR #5 targeting `ash-synth-lab/next-batch`. Validated source commit: `d112088f8b592d32a3c3eb0b17e9b34565387bc6`. CI run `47557976445` completed successfully on 2026-12-05; PR remains open and unmerged.
+Current validation branch: `ash-sample-quantizer-tests`, PR #5 targeting `ash-synth-lab/next-batch`. The previous validation commit `f9e1399a00afb1a1dbb67b7bcc8df8fa03260794` built the FM-1 package successfully but its host regression job failed; the PR remains open and unmerged.
 
-- ASH preset wrappers are present for all **11 target families**: ANALOG (24), PHASE (24), LOFI (24), TRIO (24), WHEEL (24), NOISE (24), VOICE (24), PHYS (24), FM6 (24), GRAIN (24) and SAMPLE (24 total: five legacy/factory slots plus 19 ASH profiles, preserving the retired PERC compatibility slot). This block expands every bank with additional differentiated profiles; the current fixed-bank totals and SAMPLE total are tracked by the static audit, with a dark/hypnotic/tribal focus. These are source-code preset counts, not a claim that every sound has been auditioned on an FM-1.
-- The sequencer footer identifies LIVE / REC / STEP and displays loop steps plus exact 4/4 bar length using all ten stored divisions. STEP note entry is preserved; ACC toggles the optional 16-step grid.
-- ENV + black key engine selection and the OCT- + OCT+ EQ shortcut are now implemented in source, with regression tests added.
-- Four fixed EQ bands (60 Hz, 250 Hz, 2.5 kHz and 10 kHz), ±12 dB, are implemented per track and on MASTER. EQ settings are stored in the PER5 device-settings record (per physical part, across projects); older PER4 settings migrate flat.
-- PRESETS > LIST now includes an ENGINE scope: factory and user presets are filtered to the selected track's engine without changing preset records or the existing settings format. PER5 preserves the 0xFF sentinel across settings round trips; older firmware normalizes it to ALL.
-- A second static architecture guard now checks the heavy engines together: GRAIN's three-voice / twelve-grain limits, 2x source-rate and eight-decode aggregate ceilings, bounded render accumulator, source-zone fitting and part-memory wiring; PHYS's four model paths, three state slots, 12 modal modes, 512-sample string line and three sympathetic strings; and FM6's six-voice cap, fixed render quantum, carrier-envelope completion and state wiring. These are source invariants, not substitutes for the existing PHYS/FM6 host DSP suites or pi32v2 timing measurements.
-- The static sound-bank audit now also checks that every fixed ASH bank is attached to its engine descriptor, that each descriptor derives its preset count with `NELEM(...)`, and that every ASH engine plus SAMPLE appears exactly once in the persisted engine-index registry. This catches banks that exist in source but are unreachable in the instrument. It also checks every preset's parameter-vector length against that engine's editable-control schema and validates numeric values against each control's declared limits (while accepting symbolic enum constants). The same audit now parses the data-driven SAMPLE generator table and checks all 19 ASH profile names, source-set indices, TUNE / BITS / LOOP / CUT / DRV bounds, unique parameter profiles and the generated `+19` count. This helps prevent silently shifted, truncated, out-of-range or orphaned preset loads; it remains a static source audit, not an audio audition.
-- The web editor mock and its regression fixture now include all 240 fixed-bank ASH presets plus all 19 SAMPLE profiles; preset names, engine parameter vectors, envelopes and phrase indices are kept aligned with the firmware.
-- Automated build and host regression suite passed on CI run `47557976445`. The FM-1 install package was published as artifact `Felucca-FM1-fwsc` (artifact ID `15949401968`) and its ZIP SHA-256 matches GitHub's artifact digest. This confirms a reproducible build artifact, not a hardware-approved release.
-- The firmware has not been installed or physically tested on the user's FM-1.
+- **Build:** the installable FM-1 firmware build completed successfully on CI run #251 (PR) and #250 (push).
+- **Regression:** the three render configurations each reported 296 renders, with four changed PHYS hashes (PLUCK, BOWED METAL, DRONE STRING and HARP), 198 renders not yet present in the old golden file, zero health failures, zero voice/routing failures, zero CPU entries over budget and zero crashes. The regression gate correctly stopped publication of the golden candidate and installer.
+- **Root cause identified:** the old one-core path seeded PHYS from the BSP xorshift32 generator, whose initial state is `0x01234567`. The per-part path used the same xorshift32 algorithm but a different initial seed, `0x6A09E667`. That changed the four noise-excited PHYS presets even when all configurations used the same per-part route.
+- **Correction prepared:** the per-part PHYS streams now start from `0x01234567`, preserving the historical first random draw while retaining independent per-part state. This is a targeted compatibility correction; it is not considered validated until the next complete CI regression confirms the hashes.
+- **Target CPU audit:** the latest disassembly step completed; zero render-loop entries were reported over budget. This is a static estimate, not a physical FM-1 cycle measurement.
+- **Golden:** the 198 new render names still require review. Do not approve or replace `tests/golden.txt` mechanically; the four existing PHYS hashes must first return to the expected baseline and the candidate names must be inspected.
+- **Installer:** no final installer artifact was published by the failed runs. The successful build step alone is not a verified final installer.
+- **Hardware:** no firmware has been flashed to the user's FM-1. Backup and recovery safety remains a separate release gate.
 
 ## Target sound families
 
@@ -92,13 +90,12 @@ This is an audit of existing mappings plus a regression test, not a claim that t
 
 ## Work remaining
 
-- Static curation audit now runs in the host suite for all ten fixed banks: expected counts, unique names, unique engine-parameter vectors, ADSR / FX bounds, voice-mode flags and phrase indices. SAMPLE remains data-driven and is covered by runtime checks for built-in zone selection, pitch and one-shot length, GRAIN/SLICE reuse, user-slot rendering identity, audible/pitched sine fallback for a missing slot, atomic rejection of unsupported headers, out-of-range sample data, MIDI key ranges above 127 and non-boolean loop flags, plus successful recovery after restoring a valid slot image. Still audition every bank on an FM-1 and revise any sounds that are not musically useful; static uniqueness is not an audio-quality claim.
-
-- The ENV engine-selection, OCT EQ hold-timing, EQ numeric-limit and per-track LIVE-note regression tests are included in the passing CI run. Physical gesture conflicts and feel still require an FM-1 test.
-- The target disassembly was published as artifact `Felucca-target-disassembly` (ID `15948884848`), and the target-budget regression passed. The audit is a static instruction-loop estimate, not a hardware cycle benchmark. Host EQ tests cover boost/cut response, flat bit-transparency, per-track and stereo-channel isolation, master isolation, state clearing and headroom; physical persistence and migration still need device confirmation.
-- Refresh and review the render golden baseline for the expanded preset banks. The PR CI run did not generate a golden candidate: the workflow only publishes it when manually dispatched with `update_golden=true`. The existing `tests/golden.txt` therefore remains the previous baseline and must not be treated as a reviewed baseline for every expanded preset.
-- The added bank-boundary, simultaneous-key, preset-recall, malformed-pattern, DRUM-grid, melodic-grid and SAMPLE user-slot recovery cases are included in the passing CI run. Additional hardware checks remain.
-- Keep the web editor/mock and documentation aligned with the ASH SYNTH LAB project under the ASH AUDIO LAB brand.
+- Confirm the PHYS seed correction restores the four existing golden hashes identically in all three render configurations.
+- Generate and inspect the complete golden candidate: all 296 render names and hashes, including the 198 newly covered renders. Only update the baseline after review confirms the changes are intentional.
+- Re-run the complete host suite, sanitizers, CPU-budget checks and target disassembly audit; investigate any warning or failure rather than suppressing it.
+- Re-verify the SAMPLE ADPCM optimization and the complete FM-1 app / OTA loader / .fwsc build. Download the new artifact only after CI publishes it, then verify its size and SHA-256.
+- Refresh the golden review and project documentation with the actual results from the successful validation commit.
+- Before any physical install, establish and verify a full original-flash backup, identify the unit's flash revision, and test the recovery route. No hardware validation has yet occurred.
 
 ## Hardware constraints
 

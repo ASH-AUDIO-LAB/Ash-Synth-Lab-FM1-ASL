@@ -101,12 +101,12 @@ static phys_slot_t *phys_slot_of(track_t *t, voice_t *v)
     return i < PHYS_POLY ? (phys_slot_t *)ENG_MEM(t - trk) + i : 0;
 }
 
-/* A deterministic noise stream per part, independent of whether the
- * renderer runs on one core or splits parts across the second core. Using
- * rng() only in the one-core build made PHYS presets render differently
- * depending on FELUCCA_CPU2, and broke cross-configuration golden tests. */
+/* Keep the historical xorshift32 starting state (BSP rng_state = 0x01234567),
+ * but give each part its own stream so core scheduling cannot change PHYS audio.
+ * noise32() and rng() use the same xorshift32 steps; this preserves the first draw
+ * of the former one-core path without sharing mutable RNG state across render cores. */
 _Static_assert(NTRK == 4, "phys_nz: a seed per part");
-static int32_t phys_nz[NTRK] = {0x6A09E667, 0x6A09E667, 0x6A09E667, 0x6A09E667};
+static int32_t phys_nz[NTRK] = {0x01234567, 0x01234567, 0x01234567, 0x01234567};
 #define PHYS_RSEED(t) noise32(&phys_nz[(uint32_t)((t) - trk) % NTRK])
 static void phys_reset(phys_slot_t *S, uint32_t md, uint32_t seed)
 {
