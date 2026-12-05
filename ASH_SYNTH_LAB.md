@@ -18,7 +18,7 @@ Serum, Diva and contemporary underground techno are sonic references only. ASH p
 
 Current development branch: `ash-synth-lab/next-batch` (validation PR #3 is draft; do not merge until CI is clean).
 
-- ASH preset wrappers are present for all **11 target families**: ANALOG (23), PHASE (13), LOFI (13), TRIO (13), WHEEL (13), NOISE (13), VOICE (12), PHYS (17), FM6 (19), GRAIN (11) and SAMPLE (17) after preserving the retired PERC compatibility slot). This block adds twenty new profiles across the fixed banks plus two additional SAMPLE profiles, with a dark/hypnotic/tribal focus. These are source-code preset counts, not a claim that every sound has been auditioned on an FM-1.
+- ASH preset wrappers are present for all **11 target families**: ANALOG (24), PHASE (14), LOFI (14), TRIO (14), WHEEL (14), NOISE (14), VOICE (13), PHYS (18), FM6 (20), GRAIN (12) and SAMPLE (18)) after preserving the retired PERC compatibility slot). This block adds twenty new profiles across the fixed banks plus two additional SAMPLE profiles, with a dark/hypnotic/tribal focus. These are source-code preset counts, not a claim that every sound has been auditioned on an FM-1.
 - The sequencer footer identifies LIVE / REC / STEP and displays loop steps plus exact 4/4 bar length using all ten stored divisions. STEP note entry is preserved; ACC toggles the optional 16-step grid.
 - ENV + black key engine selection and the OCT- + OCT+ EQ shortcut are now implemented in source, with regression tests added.
 - Four fixed EQ bands (60 Hz, 250 Hz, 2.5 kHz and 10 kHz), ±12 dB, are implemented per track and on MASTER. EQ settings are stored in the PER5 device-settings record (per physical part, across projects); older PER4 settings migrate flat.
