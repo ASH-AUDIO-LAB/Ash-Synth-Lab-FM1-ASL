@@ -17,7 +17,7 @@ def read(path):
 
 
 def macro(source, name):
-    match = re.search(rf"^#define\\s+{name}\\s+([^/\\n]+)", source, re.M)
+    match = re.search(rf"^#define\s+{name}\s+([^/\n]+)", source, re.M)
     if not match:
         raise ValueError(f"{name}: definition missing")
     return match.group(1).strip()
@@ -49,52 +49,52 @@ def main():
                 errors.append(f"GRAIN: {name} is {actual}, expected {value}")
         except ValueError as exc:
             errors.append(str(exc))
-    require(errors, grain, r"#define\\s+GR_STEP_MAX\\s+\\(2u\\s*<<\\s*16\\)",
+    require(errors, grain, r"#define\s+GR_STEP_MAX\s+\(2u\s*<<\s*16\)",
             "GRAIN: source playback-rate ceiling changed without an audit")
-    require(errors, grain, r"#define\\s+GR_LOAD_MAX\\s+\\(8u\\s*<<\\s*16\\)",
+    require(errors, grain, r"#define\s+GR_LOAD_MAX\s+\(8u\s*<<\s*16\)",
             "GRAIN: aggregate ADPCM decode ceiling changed without an audit")
-    require(errors, grain, r"if\\s*\\(c\\s*>\\s*GR_LOAD_MAX\\)",
+    require(errors, grain, r"if\s*\(c\s*>\s*GR_LOAD_MAX\)",
             "GRAIN: aggregate decode-load guard missing")
-    require(errors, grain, r"if\\s*\\(n\\s*>\\s*CTL\\)\\s*n\\s*=\\s*CTL",
+    require(errors, grain, r"if\s*\(n\s*>\s*CTL\)\s*n\s*=\s*CTL",
             "GRAIN: render block is not clamped to its stack accumulator")
-    require(errors, grain, r"if\\s*\\(span\\s*\\+\\s*3u\\s*>\\s*n\\)",
+    require(errors, grain, r"if\s*\(span\s*\+\s*3u\s*>\s*n\)",
             "GRAIN: short source zones are not fitted before grain playback")
-    require(errors, grain, r"ENG_MEM_FITS\\(\\"GRAIN\\",\\s*sizeof\\(gr_part_t\\)\\)",
+    require(errors, grain, r"ENG_MEM_FITS\(\"GRAIN\",\s*sizeof\(gr_part_t\)\)",
             "GRAIN: part-state memory assertion missing")
-    require(errors, engines, r"\\.poly\\s*=\\s*GR_POLY[\\s\\S]*?\\.block\\s*=\\s*grain_block[\\s\\S]*?\\.mem\\s*=\\s*sizeof\\(gr_part_t\\)",
+    require(errors, engines, r"\.poly\s*=\s*GR_POLY[\s\S]*?\.block\s*=\s*grain_block[\s\S]*?\.mem\s*=\s*sizeof\(gr_part_t\)",
             "GRAIN: engine descriptor lost its polyphony / block hook / memory wiring")
 
     # PHYS: four models, three voices, 12 modal resonances, bounded string lines.
-    require(errors, phys, r"enum\\s*\\{\\s*PM_MODAL,\\s*PM_STRING,\\s*PM_MEMB,\\s*PM_SYMP,\\s*PM_COUNT\\s*\\}",
+    require(errors, phys, r"enum\s*\{\s*PM_MODAL,\s*PM_STRING,\s*PM_MEMB,\s*PM_SYMP,\s*PM_COUNT\s*\}",
             "PHYS: the four-model enum changed")
-    require(errors, phys, r"#define\\s+PHYS_POLY\\s+3\\b",
+    require(errors, phys, r"#define\s+PHYS_POLY\s+3\b",
             "PHYS: expected three state slots per part")
-    require(errors, phys, r"ENG_MEM_FITS\\(\\"PHYS\\",\\s*sizeof\\(phys_slot_t\\)\\s*\\*\\s*PHYS_POLY\\)",
+    require(errors, phys, r"ENG_MEM_FITS\(\"PHYS\",\s*sizeof\(phys_slot_t\)\s*\*\s*PHYS_POLY\)",
             "PHYS: part-state memory assertion missing")
-    require(errors, phys_dsp, r"#define\\s+PX_NMODE\\s+12\\b",
+    require(errors, phys_dsp, r"#define\s+PX_NMODE\s+12\b",
             "PHYS: modal count changed; recalculate CPU and state budgets")
-    require(errors, phys_dsp, r"#define\\s+PX_LINE\\s+512\\b",
+    require(errors, phys_dsp, r"#define\s+PX_LINE\s+512\b",
             "PHYS: string delay-line size changed; recalculate memory and pitch floor")
-    require(errors, phys_symp, r"#define\\s+PX_NSYMP\\s+3\\b",
+    require(errors, phys_symp, r"#define\s+PX_NSYMP\s+3\b",
             "PHYS: sympathetic-string count changed; recalculate state and CPU budgets")
     for model, fn in (("MODAL", "px_modal_block"), ("MEMB", "px_memb_block"),
                       ("STRING", "px_string_block"), ("SYMP", "px_symp_block")):
         if fn not in phys:
             errors.append(f"PHYS: {model} model dispatch no longer calls {fn}")
-    require(errors, engines, r"\\.poly\\s*=\\s*PHYS_POLY[\\s\\S]*?\\.mem\\s*=\\s*sizeof\\(phys_slot_t\\)\\s*\\*\\s*PHYS_POLY",
+    require(errors, engines, r"\.poly\s*=\s*PHYS_POLY[\s\S]*?\.mem\s*=\s*sizeof\(phys_slot_t\)\s*\*\s*PHYS_POLY",
             "PHYS: engine descriptor lost polyphony / state-memory wiring")
 
     # FM6: six voices and a fixed 32-sample render quantum; state and lifetime
     # hooks must remain attached to the engine descriptor.
-    require(errors, fm6, r"#define\\s+FM6_POLY\\s+6\\b",
+    require(errors, fm6, r"#define\s+FM6_POLY\s+6\b",
             "FM6: expected six voices per part")
-    require(errors, fm6, r"ENG_MEM_FITS\\(\\"FM6\\",\\s*sizeof\\(fm6_note_t\\)\\s*\\*\\s*FM6_POLY\\)",
+    require(errors, fm6, r"ENG_MEM_FITS\(\"FM6\",\s*sizeof\(fm6_note_t\)\s*\*\s*FM6_POLY\)",
             "FM6: part-state memory assertion missing")
-    require(errors, fm6, r"if\\s*\\(!n\\s*\\|\\|\\s*!n->live\\s*\\|\\|\\s*len\\s*!=\\s*FM6_N\\)",
+    require(errors, fm6, r"if\s*\(!n\s*\|\|\s*!n->live\s*\|\|\s*len\s*!=\s*FM6_N\)",
             "FM6: fixed render-quantum / inactive-note guard missing")
-    require(errors, fm6, r"static\\s+int\\s+fm6_done\\s*\\(",
+    require(errors, fm6, r"static\s+int\s+fm6_done\s*\(",
             "FM6: carrier-envelope voice completion hook missing")
-    require(errors, engines, r"\\.poly\\s*=\\s*FM6_POLY[\\s\\S]*?\\.block\\s*=\\s*fm6_block[\\s\\S]*?\\.done\\s*=\\s*fm6_done[\\s\\S]*?\\.mem\\s*=\\s*sizeof\\(fm6_note_t\\)\\s*\\*\\s*FM6_POLY",
+    require(errors, engines, r"\.poly\s*=\s*FM6_POLY[\s\S]*?\.block\s*=\s*fm6_block[\s\S]*?\.done\s*=\s*fm6_done[\s\S]*?\.mem\s*=\s*sizeof\(fm6_note_t\)\s*\*\s*FM6_POLY",
             "FM6: engine descriptor lost polyphony / block / done / memory wiring")
     require(errors, fm6_core, r"FM6_N",
             "FM6: core render quantum definition missing")
