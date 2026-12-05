@@ -257,6 +257,10 @@ static void melodic_grid_keys(uint32_t pressed)
 {
     uint32_t k, len = (uint32_t)TSEL->p[P_SLEN], note = seq_last_note(TSEL);
     uint32_t page_dn = 0, page_up = 0;
+    if (len > NSTEP)
+        len = NSTEP;
+    if (!len || note > 127u)
+        return;
     for (k = 0; k < 27u; k++) {
         uint32_t p = key_place(k);
         if (!key_black(k) || !((pressed >> k) & 1u))
@@ -282,7 +286,7 @@ static void melodic_grid_keys(uint32_t pressed)
         if (!((pressed >> k) & 1u) || key_black(k))
             continue;
         i = ui.bank * 16u + p;
-        if (i >= len)
+        if (i >= len || i >= NSTEP)
             continue;
         ch[0] = (uint8_t)note;
         memcpy(&next, &seq_steps(TSEL)[i], sizeof next);
@@ -1316,7 +1320,12 @@ static uint32_t oct_taps(uint32_t pressed, int here)
 static void step_toggle(const track_t *t, step_t *st, const uint8_t *ch, uint32_t n)
 {
     uint32_t i, j, k;
-    /* A damaged/imported step must never make the four-note editor walk past note[]. */
+    /* Bound both sides of the fixed four-note representation. A zero-note
+     * chord is a no-op and must not inspect ch[0]. */
+    if (!n)
+        return;
+    if (n > 4u)
+        n = 4u;
     if (st->n > 4u)
         st->n = 4u;
     if (st->time != ST_NOTE) {
