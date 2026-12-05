@@ -218,6 +218,7 @@ run() {
     fi
 }
 
+run "ASH preset-bank curation: counts, unique engine vectors, ADSR, FX and phrase metadata" python3 tests/ash_sound_audit.py
 run "package flash boundaries (synthetic SDK)" python3 tests/fm1pkg_test.py
 run "package flash boundaries (Python -O, synthetic SDK)" python3 -O tests/fm1pkg_test.py
 
