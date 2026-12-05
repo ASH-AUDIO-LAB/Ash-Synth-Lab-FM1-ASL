@@ -404,3 +404,4 @@ void seq_loop_text(const track_t *t, char *b, uint32_t size);
 uint8_t seq_last_note(const track_t *t);
 void seq_set_last_note(const track_t *t, uint8_t note);
 void seq_record_modes_reset(void);
+int seq_step_recording(void);
