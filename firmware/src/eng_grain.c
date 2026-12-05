@@ -438,6 +438,14 @@ static const preset_t GRAIN_PRESETS[] = {
     {"GLITCH", {3, 64, 24, 112, 0, 100, 90, 127}, {0, 70, 100, 30}, 0, 0, FX(10, 0, 50, 25), PAT(4)},
     {"FROZEN", {0, 40, 108, 72, 0, 0, 10, 92}, {50, 100, 127, 100}, 0, 0, FX(0, 30, 20, 95), PAT(5)},
     {"SHIMMER", {0, 30, 70, 100, 12, 30, 24, 110}, {30, 90, 110, 90}, 0, 0, FX(0, 50, 40, 90), PAT(7)},
+    /* ASH SYNTH LAB: restrained, club-oriented granular textures. Keep density
+     * and spread below the pathological ceiling so three voices remain viable. */
+    {"DARK DUST", {1, 18, 42, 54, -12, 18, 8, 48}, {0, 24, 80, 36}, 0, 0, FX(0, 8, 12, 18), PAT(2)},
+    {"RITUAL AIR", {0, 42, 96, 38, 0, 64, 22, 72}, {48, 72, 110, 84}, 0, 0, FX(0, 34, 20, 66), PAT(5)},
+    {"IRON GRAIN", {2, 8, 28, 72, -7, 12, 4, 36}, {0, 18, 62, 24}, 0, 0, FX(4, 0, 10, 8), PAT(2)},
+    {"VOID CLOUD", {3, 64, 112, 26, 7, 92, 48, 96}, {72, 86, 116, 100}, 0, 0, FX(0, 48, 30, 92), PAT(7)},
+    {"TRIBAL FX", {1, 26, 52, 94, 5, 38, 36, 58}, {0, 30, 88, 42}, 0, 0, FX(8, 12, 26, 34), PAT(4)},
+    {"LOW FOG", {0, 12, 84, 44, -19, 8, 12, 24}, {12, 54, 100, 58}, 0, 0, FX(0, 18, 12, 42), PAT(8)},
 };
 
 static const engine_t ENG_GRAIN = {
