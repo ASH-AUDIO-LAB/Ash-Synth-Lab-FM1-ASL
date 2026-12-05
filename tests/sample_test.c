@@ -209,6 +209,35 @@ static int quantizer_exhaustive(void)
     return 1;
 }
 
+/* Compare the branchless production IMA nibble update against the original
+ * conditional reference over every step index/code and boundary predictors. */
+static int decoder_nibble_exhaustive(void)
+{
+    static const int32_t pred[] = {-32768, -30000, -1, 0, 1, 30000, 32767};
+    uint32_t idx, code, k;
+    for (idx = 0; idx <= 88u; idx++)
+        for (code = 0; code < 16u; code++)
+            for (k = 0; k < sizeof pred / sizeof pred[0]; k++) {
+                voice_t v = {0};
+                int32_t step = IMA_STEP[idx], vd = step >> 3;
+                int32_t wantp, wanti = (int32_t)idx;
+                if (code & 4u)
+                    vd += step;
+                if (code & 2u)
+                    vd += step >> 1;
+                if (code & 1u)
+                    vd += step >> 2;
+                wantp = clamp(pred[k] + ((code & 8u) ? -vd : vd), -32768, 32767);
+                wanti = clamp(wanti + IMA_IDX[code & 7u], 0, 88);
+                v.s[0] = pred[k];
+                v.s[1] = (int32_t)idx;
+                sample_decode_code(&v, code);
+                if (v.s[0] != wantp || v.s[1] != wanti)
+                    return 0;
+            }
+    return 1;
+}
+
 int main(int argc, char **argv)
 {
     static const uint8_t NOTES[] = {36, 45, 48, 55, 59, 60, 64, 69, 72, 79, 84, 96};
@@ -223,6 +252,8 @@ int main(int argc, char **argv)
 
     check("SAMPLE BITS: bitwise quantiser matches floor reference for all signed 16-bit PCM values and shifts 0..12",
           quantizer_exhaustive());
+    check("SAMPLE ADPCM: branchless nibble decoder matches the conditional reference for all 89 step indices, 16 codes and predictor boundaries",
+          decoder_nibble_exhaustive());
 
     /* 1: PIANO, the 5 zones of 1.0 .. 1.1.5 */
     {
