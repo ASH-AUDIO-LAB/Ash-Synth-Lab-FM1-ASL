@@ -284,6 +284,16 @@ int main(int argc, char **argv)
             check("USR1: one out-of-range zone rejects all zones (no partially trusted bank)", empty);
         }
         *(smp_user_hdr_t *)host_slots = saved;
+        ((smp_user_hdr_t *)host_slots)->zone[0].hi = 128u;
+        smp_user_scan(0);
+        check("USR1: a key range above MIDI note 127 rejects the whole slot",
+              !usr_nz[0] && smp_set_missing(SMP_NSETS) && !usr_zone[0][0].n);
+        *(smp_user_hdr_t *)host_slots = saved;
+        ((smp_user_hdr_t *)host_slots)->zone[0].looped = 2u;
+        smp_user_scan(0);
+        check("USR1: a non-boolean loop flag rejects the whole slot",
+              !usr_nz[0] && smp_set_missing(SMP_NSETS) && !usr_zone[0][0].n);
+        *(smp_user_hdr_t *)host_slots = saved;
         smp_user_scan(0);
         check("USR1: restoring a valid header/data image recovers all five zones",
               usr_nz[0] == 5u && usr_zone[0][0].n == 16537u && usr_zone[0][4].n == 16537u &&
