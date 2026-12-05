@@ -78,19 +78,19 @@ def main():
     for bank, entries in found.items():
         engine = bank.replace("_PRESETS", "")
         descriptor = re.search(
-            rf"static const engine_t {engine}\\s*=\\s*\\{{([\\s\\S]*?)\\n\\}};",
+            rf"static const engine_t {engine}\s*=\s*\{{([\s\S]*?)\n\}};",
             source,
         )
         if descriptor is None:
             continue
         edit = re.search(
-            r"\\.edit\\s*=\\s*\\{([\\s\\S]*?)\\n\\s*\\},\\s*\\.presets",
+            r"\.edit\s*=\s*\{([\s\S]*?)\n\s*\},\s*\.presets",
             descriptor.group(1),
         )
         if edit is None:
             errors.append(f"{engine}: editable control schema missing before preset table")
             continue
-        control_count = len(re.findall(r"^\\s*\\{", edit.group(1), re.M))
+        control_count = len(re.findall(r"^\s*\{", edit.group(1), re.M))
         for name, params, *_ in entries:
             if len(params) != control_count:
                 errors.append(
