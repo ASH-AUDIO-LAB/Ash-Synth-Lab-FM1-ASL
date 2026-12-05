@@ -10409,6 +10409,16 @@ static int test_ash_melodic_grid(void)
     bad += check("ASH melodic grid: existing black page key selects page 2", ui.bank == 1u);
     tap_key(key_at(0, 0));
     bad += check("ASH melodic grid: page 2 step 1 edits absolute step 17", t->step[16].n == 1u && t->step[16].note[0] == 64u);
+    /* A simultaneous page + white-key press must navigate only. It must not
+     * edit the destination page using the same physical gesture. */
+    fm1_in.notes |= (1u << key_at(1, GK_PGDN)) | (1u << key_at(0, 0));
+    host_notes |= (1u << key_at(1, GK_PGDN)) | (1u << key_at(0, 0));
+    frame();
+    fm1_in.notes &= ~((1u << key_at(1, GK_PGDN)) | (1u << key_at(0, 0)));
+    host_notes &= ~((1u << key_at(1, GK_PGDN)) | (1u << key_at(0, 0)));
+    frame();
+    bad += check("ASH melodic grid: simultaneous page and step keys navigate without editing the destination page",
+                 ui.bank == 0u && t->step[0].n == 0u);
 
     t->p[P_SLEN] = 48;
     tap_key(key_at(1, GK_PGUP));
