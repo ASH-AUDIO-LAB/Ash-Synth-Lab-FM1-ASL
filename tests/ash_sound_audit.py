@@ -2,6 +2,7 @@
 # SPDX-License-Identifier: GPL-3.0-only
 """Static guard for ASH's fixed preset banks; this is not an audio audition."""
 from pathlib import Path
+import ast
 import re
 import sys
 
@@ -27,8 +28,62 @@ def numbers(value):
     return tuple(int(part) for part in split(value))
 
 
+
+def audit_sample_generator(source, errors):
+    """Validate the data-driven SAMPLE bank independently of the fixed C preset arrays."""
+    sets_match = re.search(r"^CC0_SETS\\s*=\\s*(\\[[\\s\\S]*?^\\])", source, re.M)
+    profiles_match = re.search(r"^\\s*ash\\s*=\\s*(\\[[\\s\\S]*?^\\s*\\])", source, re.M)
+    if sets_match is None or profiles_match is None:
+        errors.append("SAMPLE: generator set list or ASH profile table missing")
+        return
+    try:
+        sample_sets = ast.literal_eval(sets_match.group(1))
+        profiles = ast.literal_eval(profiles_match.group(1))
+    except (SyntaxError, ValueError) as exc:
+        errors.append(f"SAMPLE: generator profile table is not literal data: {exc}")
+        return
+
+    if len(profiles) != 10:
+        errors.append(f"SAMPLE: expected 10 ASH profiles, found {len(profiles)}")
+    names = [entry[0] for entry in profiles if isinstance(entry, tuple) and len(entry) == 7]
+    if len(names) != len(profiles):
+        errors.append("SAMPLE: every ASH profile must contain exactly seven fields")
+        return
+    if len(set(names)) != len(names):
+        errors.append("SAMPLE: duplicate ASH profile name")
+
+    signatures = set()
+    for entry in profiles:
+        name, set_index, tune, bits, loop, cut, drive = entry
+        if not isinstance(name, str) or not name.strip():
+            errors.append("SAMPLE: empty or invalid profile name")
+            continue
+        if not isinstance(set_index, int) or not 0 <= set_index < len(sample_sets):
+            errors.append(f"SAMPLE/{name}: source SET index {set_index!r} is unavailable")
+        if not isinstance(tune, int) or not -24 <= tune <= 24:
+            errors.append(f"SAMPLE/{name}: TUNE outside -24..24 semitones")
+        for field, value in (("BITS", bits), ("CUT", cut), ("DRV", drive)):
+            if not isinstance(value, int) or not 0 <= value <= 127:
+                errors.append(f"SAMPLE/{name}: {field} outside 0..127")
+        if loop not in (0, 1):
+            errors.append(f"SAMPLE/{name}: LOOP must be OFF or ON")
+        signature = (set_index, tune, bits, loop, cut, drive)
+        if signature in signatures:
+            errors.append(f"SAMPLE/{name}: duplicate synthesis parameter profile")
+        signatures.add(signature)
+
+    if not re.search(r"SMP_NPRESETS \\{browsable_base \\+ 10\\}", source):
+        errors.append("SAMPLE: generated preset count is not tied to the ten ASH profiles")
+    if len(sample_sets) <= 3 or sample_sets[0][0] != "PIANO" or sample_sets[2][0] != "FLUTE" or sample_sets[3][0] != "SAX":
+        errors.append("SAMPLE: ASH profile source indices no longer map to PIANO / FLUTE / SAX")
+    print(f"SAMPLE generator: {len(profiles)} ASH profiles, "
+          f"{len(signatures)} unique parameter profiles, {len(sample_sets)} source-set slots")
+
+
 def main():
     source = Path("firmware/src/engines.c").read_text(encoding="utf-8")
+    sample_source = Path("tools/gen_samples.py").read_text(encoding="utf-8")
+    audit_sample_generator(sample_source, errors)
     found, errors = {}, []
     for match in ARRAY.finditer(source):
         bank, body = match.groups()
