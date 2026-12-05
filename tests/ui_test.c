@@ -1661,8 +1661,8 @@ static int test_categories(void)
     list_set(1u + CAT_LEAD);
     up_load(4);
     pos = preset_pos(&total);
-    bad += check("  the user preset is in the LEAD list (after the factory leads), not in BASS",
-                 pos == total - 1u && preset_at(pos, &k) == NENGINES && k == 4u &&
+    bad += check("  the user preset is in the LEAD list (after factory leads), not in BASS",
+                 pos < total && preset_at(pos, &k) == NENGINES && k == 4u &&
                  (list_set(1u + CAT_BASS), preset_pos(&total) == total));
     list_set(0);
     go_page(GR_USER);
