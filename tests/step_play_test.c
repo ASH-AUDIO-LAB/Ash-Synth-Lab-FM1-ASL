@@ -141,9 +141,9 @@ int main(void)
             melodic_grid_keys(1u << pgup);
             bad += check("melodic grid: page 4 navigation", ui.bank == 3u);
             melodic_grid_keys(1u << pgup);
-            bad += check("melodic grid: page 4 upper bound", ui.bank == 3u);
+            bad += check("melodic grid: page 4 wraps to page 1", ui.bank == 0u);
             melodic_grid_keys(1u << pgdn);
-            bad += check("melodic grid: page down navigation", ui.bank == 2u);
+            bad += check("melodic grid: page down wraps to page 4", ui.bank == 3u);
             ui.bank = 1u;
             melodic_grid_keys((1u << pgdn) | (1u << grid_key));
             bad += check("melodic grid: page navigation has priority over simultaneous step press",
