@@ -23,10 +23,10 @@ static int grain_partial_tail_guard(void)
     h->magic = SMP_USER_MAGIC;
     h->version = 1;
     h->nz = 1;
-    h->data_len = SMP_USER_SIZE - SMP_USER_DATA - 1u;
+    h->data_len = SMP_USER_SIZE - SMP_USER_DATA;
     z = &h->zone[0];
-    z->off = 0;
-    z->n = 2u * h->data_len;
+    z->off = 1u;
+    z->n = 2u * (h->data_len - 1u);
     z->ls = 0;
     z->le = z->n - 1u;
     z->rate = 1u << 16;
