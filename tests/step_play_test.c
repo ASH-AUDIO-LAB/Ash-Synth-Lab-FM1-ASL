@@ -129,6 +129,11 @@ int main(void)
     damaged.n = 255u;
     step_toggle(t, &damaged, safe_note, 1u);
     bad += check("melodic grid: malformed note count is bounded to four", damaged.n <= 4u);
+    /* SONG must not start from a live-pattern STEP REC editing context. */
+    step_record_mask = 1u;
+    bad += check("song guard: STEP REC is detectable before preparing copied patterns", seq_step_recording());
+    step_record_mask = 0u;
+    bad += check("song guard: no STEP REC after disarming", !seq_step_recording());
     /* The reset primitive is complete even without a preceding transport stop. */
     step_record_mask = 1u;
     song.rec = 1u;
