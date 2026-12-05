@@ -530,14 +530,29 @@ static __attribute__((noinline)) int32_t rec_nudge(int32_t off, uint32_t period)
  * notes of one step only). */
 static void rec_note(track_t *t, uint32_t note, uint32_t vel)
 {
-    uint32_t len = t->p[P_SLEN] > 0 ? (uint32_t)t->p[P_SLEN] : 1u, idx = t->seq_idx % len, k;
-    uint32_t period = div_samples((uint32_t)t->p[P_SDIV]), cur = step_samples(t, period, t->seq_idx);
+    uint32_t len = t->p[P_SLEN] > 0 ? (uint32_t)t->p[P_SLEN] : 1u, idx, k;
+    uint32_t period, cur;
+    /* MIDI and panel notes are seven-bit values; reject malformed callers before
+     * they reach the drum map or a step's byte-sized note array. */
+    if (note > 127u)
+        return;
+    if (vel > 127u)
+        vel = 127u;
+    if (len > NSTEP)
+        len = NSTEP;
+    idx = t->seq_idx % len;
+    period = div_samples((uint32_t)t->p[P_SDIV]);
+    cur = step_samples(t, period, t->seq_idx);
     uint32_t next = t->seq_pos > cur / 2u, sounds;
     int32_t off = rec_nudge(t->seq_pos >= cur ? 0 : next ? -(int32_t)(cur - t->seq_pos) : (int32_t)t->seq_pos, period);
     step_t *s;
     if (next)
         idx = (idx + 1u) % len;
     s = &t->step[idx];
+    /* A malformed project/import must not turn a live overdub into an
+     * out-of-bounds scan or write. Both note and drum steps have four slots. */
+    if (s->n > 4u)
+        s->n = 4u;
     /* the step's notes play later in this pass (it is the next one, not played early yet, or the one playing whose
      * nudge has not come yet): what sounds now must not play again there (rskip) */
     sounds = next ? t->nd_fired != idx + 1u : t->nd_late != ND_NONE;
@@ -619,8 +634,12 @@ static void rec_hold(track_t *t, uint32_t idx, uint32_t len)
 {
     step_t *s;
     uint32_t k;
-    if (!t->rh_n)
+    if (len > NSTEP)
+        len = NSTEP;
+    if (!len || idx >= len || idx >= NSTEP || !t->rh_n)
         return;
+    if (t->rh_n > 4u)
+        t->rh_n = 4u;
     if (!(((song.rec & ~step_record_mask) >> trk_index(t)) & 1u) || t->rh_ties + 1u >= len) {
         t->rh_n = 0;                                /* disarmed, or the whole pattern is this note */
         return;
@@ -644,6 +663,8 @@ static void rec_hold(track_t *t, uint32_t idx, uint32_t len)
 static void rec_release(track_t *t, uint32_t note)
 {
     uint32_t i, k = 0;
+    if (t->rh_n > 4u)
+        t->rh_n = 4u;
     for (i = 0; i < t->rh_n; i++)
         if (t->rh_note[i] != note)
             t->rh_note[k++] = t->rh_note[i];
