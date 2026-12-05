@@ -5,7 +5,7 @@
 #   tests/run_tests.sh
 #
 # ASH sound-bank static audit (tests/ash_sound_audit.py): expected counts, unique labels and parameter vectors,
-#                   ADSR / FX bounds, voice-mode flags, phrase indices, descriptor links and engine registry wiring;
+#                   ADSR / FX bounds, voice-mode flags, phrase indices, preset-vector/control-schema alignment, descriptor links and engine registry wiring;
 #                   not a substitute for listening.
 # Regression suite (tests/regress.c, tests/target_budget.py; details at the top of regress.c):
 #   golden renders  every engine x preset, the GM map on DRUM, voice modes, FX sends, a 4-track mix: one hash
