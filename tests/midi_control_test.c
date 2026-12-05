@@ -347,12 +347,13 @@ static int route_block_test(void)
     ok &= !gate_note(&trk[0], 60) && !gate_note(&trk[1], 62) && !midi_owners[0] && !midi_owners[1] && !midi_ch[4].bend &&
           !midi_ch[5].pedal && !midi_bend_target[0];
     queued(0x98, 64, 100, 1);
-    ok &= gate_note(&trk[0], 64);
-    song.g[G_ROUTE] = 1; events_block(CTL);             /* -> SEL: nothing let go (every channel heard) */
-    ok &= gate_note(&trk[0], 64);
+    queued(0xE8, 127, 127, 1); queued(0xB8, 1, 66, 1); queued(0xB8, 11, 22, 1); queued(0xD8, 77, 0, 1);
+    ok &= gate_note(&trk[0], 64) && midi_bend_target[0] == 512 && trk[0].mw == 66 && trk[0].ex_off == 105 && trk[0].at == 77;
+    song.g[G_ROUTE] = 1; events_block(CTL);             /* -> SEL: preserve note ownership, clear old part expression */
+    ok &= gate_note(&trk[0], 64) && !midi_bend_target[0] && !trk[0].mw && !trk[0].ex_off && !trk[0].at;
     queued(0x88, 64, 0, 1);
     ok &= !any_gate();
-    bad += check("ROUT CH5-8 -> CH9-12 lets go of channels 5..8 (pedal-held too, bend reset); -> SEL keeps notes", ok);
+    bad += check("ROUT CH5-8 -> CH9-12 releases excluded channels; -> SEL keeps held notes but clears stale bend and expression", ok);
     /* the clock is not routed: an external clock runs with ROUT CH13-16 as with CH1-4 */
     clock_setup(1); song.g[G_ROUTE] = 4; events_block(CTL);
     clock_packet(1, 0xFA, 2); clock_to(1, 2, 7);
