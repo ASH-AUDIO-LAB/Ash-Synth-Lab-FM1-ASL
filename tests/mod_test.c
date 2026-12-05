@@ -339,21 +339,29 @@ static void test_math(void)
         uint32_t e_phys = eng_by_name("PHYS");
         fresh(e_phys, 0);
         t->p[P_E0] = PM_MODAL;
-        check("PHYS MODAL exposes STRC / BOW descriptors",
+        check("PHYS MODAL exposes STRC / BOW descriptors to EDIT and MOD",
+              str_eq(track_desc(t, P_E1)->label, "STRC") &&
+              str_eq(track_desc(t, P_E6)->label, "BOW") &&
               str_eq(mod_engine_desc(t, P_E1)->label, "STRC") &&
-              str_eq(mod_engine_desc(t, P_E6)->label, "BOW") &&
               str_eq(mod_dst_name(t, MD_E1), "STRC"));
         t->p[P_E0] = PM_STRING;
-        check("PHYS STRING keeps STRC / BOW descriptors",
+        check("PHYS STRING keeps STRC / BOW descriptors in EDIT and MOD",
+              str_eq(track_desc(t, P_E1)->label, "STRC") &&
+              str_eq(track_desc(t, P_E6)->label, "BOW") &&
               str_eq(mod_engine_desc(t, P_E1)->label, "STRC") &&
               str_eq(mod_engine_desc(t, P_E6)->label, "BOW"));
         t->p[P_E0] = PM_MEMB;
-        check("PHYS MEMB remaps E1 / E7 to HARM / BEND",
+        check("PHYS MEMB remaps E1 / E7 to HARM / BEND in EDIT and MOD",
+              str_eq(track_desc(t, P_E1)->label, "HARM") &&
+              str_eq(track_desc(t, P_E6)->label, "BEND") &&
               str_eq(mod_engine_desc(t, P_E1)->label, "HARM") &&
               str_eq(mod_engine_desc(t, P_E6)->label, "BEND") &&
               str_eq(mod_dst_name(t, MD_E1), "HARM"));
         t->p[P_E0] = PM_SYMP;
-        check("PHYS SYMP remaps E1 / E5 / E7 to CHRD / SYMP / BUZZ",
+        check("PHYS SYMP remaps E1 / E5 / E7 to CHRD / SYMP / BUZZ in EDIT and MOD",
+              str_eq(track_desc(t, P_E1)->label, "CHRD") &&
+              str_eq(track_desc(t, P_E4)->label, "SYMP") &&
+              str_eq(track_desc(t, P_E6)->label, "BUZZ") &&
               str_eq(mod_engine_desc(t, P_E1)->label, "CHRD") &&
               str_eq(mod_engine_desc(t, P_E4)->label, "SYMP") &&
               str_eq(mod_engine_desc(t, P_E6)->label, "BUZZ") &&
@@ -367,33 +375,43 @@ static void test_math(void)
         uint32_t e = eng_by_name("ANALOG");
         fresh(e, 0);
         t->p[P_E0] = AW_SYNC;
-        check("ANALOG SYNC exposes its DTN control name to modulation",
+        check("ANALOG SYNC exposes its DTN control name in EDIT and MOD",
+              str_eq(track_desc(t, P_E1)->label, "SYNC") &&
               str_eq(mod_engine_desc(t, P_E1)->label, "SYNC") &&
               str_eq(mod_dst_name(t, MD_E1), "SYNC"));
         t->p[P_E0] = AW_SUB;
-        check("ANALOG SUB exposes its oscillator MIX control name",
+        check("ANALOG SUB exposes its oscillator MIX control name in EDIT and MOD",
+              str_eq(track_desc(t, P_E2)->label, "SUB") &&
               str_eq(mod_engine_desc(t, P_E2)->label, "SUB"));
 
         e = eng_by_name("LOFI");
         fresh(e, 0);
         t->p[P_E1] = RW_WRAM;
-        check("LOFI WRAM exposes the WAV# table selector",
+        check("LOFI WRAM exposes the WAV# table selector in EDIT and MOD",
+              str_eq(track_desc(t, P_E2)->label, "WAV#") &&
+              track_desc(t, P_E2)->names != 0 &&
               str_eq(mod_engine_desc(t, P_E2)->label, "WAV#") &&
               mod_engine_desc(t, P_E2)->names != 0);
         t->p[P_E0] = CHIP_STEP;
-        check("LOFI STEP exposes its stepped-envelope DCY control",
+        check("LOFI STEP exposes its stepped-envelope DCY control in EDIT and MOD",
+              str_eq(track_desc(t, P_E3)->label, "DCY") &&
+              track_desc(t, P_E3)->names != 0 &&
               str_eq(mod_engine_desc(t, P_E3)->label, "DCY") &&
               mod_engine_desc(t, P_E3)->names != 0);
 
         e = eng_by_name("NOISE");
         fresh(e, 0);
         t->p[P_E0] = NZ_LFSR;
-        check("NOISE LFSR exposes LEN and CLK controls",
+        check("NOISE LFSR exposes LEN and CLK controls in EDIT and MOD",
+              str_eq(track_desc(t, P_E5)->label, "LEN") &&
+              str_eq(track_desc(t, P_E7)->label, "CLK") &&
+              str_eq(track_desc(t, P_E5)->names[0], "L23") &&
               str_eq(mod_engine_desc(t, P_E5)->label, "LEN") &&
               str_eq(mod_engine_desc(t, P_E7)->label, "CLK") &&
               str_eq(mod_engine_desc(t, P_E5)->names[0], "L23"));
         t->p[P_E0] = NZ_META;
-        check("NOISE META exposes its own register-length names",
+        check("NOISE META exposes its own register-length names in EDIT and MOD",
+              str_eq(track_desc(t, P_E5)->names[0], "127") &&
               str_eq(mod_engine_desc(t, P_E5)->names[0], "127") &&
               str_eq(mod_dst_name(t, MD_E6), "LEN"));
     }
