@@ -685,10 +685,10 @@ int main(void)
         bad += check("FUN4 with a SAMPLE PERC track: DRUM's kit, the same", ok);
 #undef PERC_OK
     }
-    {   /* Checksum-valid records can still contain invalid runtime selectors. */
+    {   /* Both pack and import defend runtime selectors, including forged valid-checksum records. */
         static project_t a;
         static project_store_t st;
-        uint32_t k;
+        uint32_t k, sum;
         memset(&a, 0, sizeof a);
         a.magic = PROJ_MAGIC; a.size = sizeof a; a.parts = NPART; a.phys = PROJ_PHYS;
         chain_defaults(&a.chain);
@@ -701,15 +701,35 @@ int main(void)
         a.sum = proj_sum(&a);
         ok = proj_pack(&st, &a) && proj_import(&q, &st, sizeof st);
         bad += check("valid current project selectors accepted", ok);
-        a.sel = NTRK; a.sum = proj_sum(&a);
-        ok = proj_pack(&st, &a) && !proj_import(&q, &st, sizeof st);
-        bad += check("checksum-valid project with selected track out of range refused", ok);
-        a.sel = 0; a.parts = NPART + 1u; a.sum = proj_sum(&a);
-        ok = proj_pack(&st, &a) && !proj_import(&q, &st, sizeof st);
-        bad += check("checksum-valid project with invalid part count refused", ok);
-        a.parts = NPART; a.phys = PROJ_PHYS + 1u; a.sum = proj_sum(&a);
-        ok = proj_pack(&st, &a) && !proj_import(&q, &st, sizeof st);
-        bad += check("checksum-valid project with unknown PHYS schema refused", ok);
+        a.sel = NTRK;
+        bad += check("pack refuses selected track out of range", !proj_pack(&st, &a));
+        a.sel = 0; a.parts = NPART + 1u;
+        bad += check("pack refuses invalid part count", !proj_pack(&st, &a));
+        a.parts = NPART; a.phys = PROJ_PHYS + 1u;
+        bad += check("pack refuses unknown PHYS schema", !proj_pack(&st, &a));
+        a.phys = PROJ_PHYS; a.t[2].engine = NENGINES;
+        bad += check("pack refuses unknown engine", !proj_pack(&st, &a));
+        a.t[2].engine = ENGI_ANALOG;
+        ok = proj_pack(&st, &a);
+        st.raw[62] = NTRK; sum = proj_hash(st.raw, PROJ_STORE_SIZE - 4u);
+        memcpy(st.raw + PROJ_STORE_SIZE - 4u, &sum, 4);
+        ok &= !proj_import(&q, &st, sizeof st);
+        bad += check("import refuses forged checksum-valid selected track", ok);
+        ok = proj_pack(&st, &a);
+        st.raw[63] = NPART + 1u; sum = proj_hash(st.raw, PROJ_STORE_SIZE - 4u);
+        memcpy(st.raw + PROJ_STORE_SIZE - 4u, &sum, 4);
+        ok &= !proj_import(&q, &st, sizeof st);
+        bad += check("import refuses forged checksum-valid part count", ok);
+        ok = proj_pack(&st, &a);
+        st.raw[64] = PROJ_PHYS + 1u; sum = proj_hash(st.raw, PROJ_STORE_SIZE - 4u);
+        memcpy(st.raw + PROJ_STORE_SIZE - 4u, &sum, 4);
+        ok &= !proj_import(&q, &st, sizeof st);
+        bad += check("import refuses forged checksum-valid PHYS schema", ok);
+        ok = proj_pack(&st, &a);
+        st.raw[68u + P_COUNT + 2u] = NENGINES; sum = proj_hash(st.raw, PROJ_STORE_SIZE - 4u);
+        memcpy(st.raw + PROJ_STORE_SIZE - 4u, &sum, 4);
+        ok &= !proj_import(&q, &st, sizeof st);
+        bad += check("import refuses forged checksum-valid engine", ok);
     }
     printf("%s\n", bad ? "PROJECT FORMAT TEST FAILED" : "project format test passed");
     return bad != 0;
