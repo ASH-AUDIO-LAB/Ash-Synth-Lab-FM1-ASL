@@ -134,6 +134,22 @@ int main(void)
     song.rec = 1u;
     bad += check("project transition: CLEAR ALL drops transient STEP and LIVE REC arms",
         project_new() == 0 && !step_record_mask && !song.rec && !song.playing);
+    {
+        project_t loaded;
+        memcpy(&loaded, &proj_scratch, sizeof loaded); /* a valid image, as project_load passes to restore */
+        step_record_mask = 1u;
+        song.rec = 1u;
+        for (uint32_t k = 0; k < NTRK; k++) {
+            trk[k].rh_n = 2u;
+            trk[k].rskip_n = 3u;
+            trk[k].rh_ties = 1u;
+        }
+        bad += check("project transition: loading clears both REC arms and every held-note recording buffer",
+            project_restore_runtime(&loaded) == 0 && !step_record_mask && !song.rec &&
+            !trk[0].rh_n && !trk[1].rh_n && !trk[2].rh_n && !trk[3].rh_n &&
+            !trk[0].rskip_n && !trk[1].rskip_n && !trk[2].rskip_n && !trk[3].rskip_n &&
+            !trk[0].rh_ties && !trk[1].rh_ties && !trk[2].rh_ties && !trk[3].rh_ties);
+    }
     puts(bad ? "STEP PLAY FAILED" : "step play test passed");
     return bad != 0;
 }
