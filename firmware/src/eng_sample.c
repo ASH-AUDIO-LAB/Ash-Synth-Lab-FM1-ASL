@@ -248,12 +248,12 @@ static void sample_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, cons
             v->s[3] = sample_next(z, v, p[P_E3]);
         }
         s = v->s[2] + (((v->s[3] - v->s[2]) * (int32_t)(frac >> 1)) >> 15);
-        if (sh)                                       /* BITS: 0 = clean, up to 12 bits removed */
-            {
-                int32_t q = 1 << sh;
-                /* Quantize toward negative infinity without left-shifting a negative value. */
-                s = s >= 0 ? (s / q) * q : -(((-s + q - 1) / q) * q);
-            }
+        if (sh) {                                     /* BITS: floor to a multiple of 2^sh, no per-sample divide */
+            uint32_t mask = (1u << sh) - 1u;
+            /* Preserve floor quantisation for negative samples without division or signed left shift. */
+            s = s >= 0 ? (int32_t)((uint32_t)s & ~mask)
+                       : -(int32_t)(((uint32_t)(-s) + mask) & ~mask);
+        }
         if (drv)
             s = softclip(s + (((s >> 2) * (drv * 150)) >> 11));   /* = s * drv * 600 / 32768, no overflow */
         v->s[7] += mulq15(s - v->s[7], lp);           /* gentle tone control (CUT) */
