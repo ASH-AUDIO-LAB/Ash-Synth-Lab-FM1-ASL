@@ -103,44 +103,45 @@ def main():
     require(errors, fm6_core, r"FM6_N",
             "FM6: core render quantum definition missing")
 
-    # All eleven selectable synths must remain reachable through the stable engine
-    # indices and have a complete descriptor. DRUM is the twelfth visible sound
-    # engine, but is deliberately not counted as a pitched synth.
+    # All eleven selectable synths remain reachable at their stable indices.
+    # DRUM is the twelfth visible sound engine, not a pitched synth.
     expected_order = [0, 12, 2, 3, 4, 5, 6, 7, 8, 9, 11, 10]
-    order = re.search(r"static const uint8_t ENGINE_ORDER\\[NENG_SHOWN\\]\\s*=\\s*\\{([\\s\\S]*?)\\n\\};", engines)
+    order = re.search(r"static const uint8_t ENGINE_ORDER\[NENG_SHOWN\]\s*=\s*\{([\s\S]*?)\n\};", engines)
     if order is None:
         errors.append("engine registry: ENGINE_ORDER missing")
     else:
-        body = re.sub(r"(?m)^\\s*#if[\\s\\S]*?^\\s*#endif\\s*$", "", order.group(1))
-        body = re.sub(r"/\\*[\\s\\S]*?\\*/", "", body)
-        values = [int(x) for x in re.findall(r"(?m)^\\s*(\\d+)\\s*,", body)]
+        body = re.sub(r"(?m)^\s*#if[\s\S]*?^\s*#endif\s*$", "", order.group(1))
+        body = re.sub(r"/\*[\s\S]*?\*/", "", body)
+        values = [int(x) for x in re.findall(r"(?m)^\s*(\d+)\s*,", body)]
         if values != expected_order:
             errors.append(f"engine order: expected {expected_order}, found {values}")
 
     descriptors = {
-        "ANALOG": "ASH_ANALOG", "PHASE": "ASH_PHASE", "LOFI": "ASH_LOFI",
-        "SAMPLE": "ENG_SAMPLE", "VOICE": "ASH_VOICE", "TRIO": "ASH_TRIO",
-        "WHEEL": "ASH_WHEEL", "GRAIN": "ASH_GRAIN", "PHYS": "ASH_PHYS",
-        "NOISE": "ASH_NOISE", "FM6": "ASH_FM6",
+        "ANALOG": ("ASH_ANALOG", engines), "PHASE": ("ASH_PHASE", engines),
+        "LOFI": ("ASH_LOFI", engines), "SAMPLE": ("ENG_SAMPLE", sample_engine),
+        "VOICE": ("ASH_VOICE", engines), "TRIO": ("ASH_TRIO", engines),
+        "WHEEL": ("ASH_WHEEL", engines), "GRAIN": ("ASH_GRAIN", engines),
+        "PHYS": ("ASH_PHYS", engines), "NOISE": ("ASH_NOISE", engines),
+        "FM6": ("ASH_FM6", engines),
     }
-    for label, symbol in descriptors.items():
-        source = sample_engine if symbol == "ENG_SAMPLE" else engines
-        match = re.search(rf"static const engine_t\\s+{symbol}\\s*=\\s*\\{{([\\s\\S]*?)\\n\\}};", source)
+    for label, (symbol, source) in descriptors.items():
+        match = re.search(rf"static const engine_t\s+{symbol}\s*=\s*\{{([\s\S]*?)\n\}};", source)
         if match is None:
             errors.append(f"{label}: selectable synth descriptor missing")
             continue
         desc = match.group(1)
         for field in ("name", "edit", "note_on", "render"):
-            if not re.search(rf"\\.{field}\\s*=", desc):
+            if not re.search(rf"\.{field}\s*=", desc):
                 errors.append(f"{label}: descriptor lacks {field} callback/schema")
         if label != "SAMPLE":
-            if not re.search(r"\\.presets\\s*=", desc) or not re.search(r"\\.npresets\\s*=", desc):
+            if not re.search(r"\.presets\s*=", desc) or not re.search(r"\.npresets\s*=", desc):
                 errors.append(f"{label}: factory preset bank is not wired")
-        edit = re.search(r"\\.edit\\s*=\\s*\\{([\\s\\S]*?)\\n\\s*\\}", desc)
-        if edit is None or len(re.findall(r'^\\s*\\{', edit.group(1), re.M)) != 8:
+        edit = re.search(r"\.edit\s*=\s*\{([\s\S]*?)\n\s*\}", desc)
+        if edit is None or len(re.findall(r"^\s*\{", edit.group(1), re.M)) != 8:
             errors.append(f"{label}: expected exactly eight editable engine controls")
-    drum = re.search(r"static const engine_t\\s+ENG_DRUM\\s*=\\s*\\{([\\s\\S]*?)\\n\\};", drum_engine)
-    if drum is None or not all(re.search(rf"\\.{field}\\s*=", drum.group(1)) for field in ("name", "edit", "note_on", "render")):
+
+    drum = re.search(r"static const engine_t\s+ENG_DRUM\s*=\s*\{([\s\S]*?)\n\};", drum_engine)
+    if drum is None or not all(re.search(rf"\.{field}\s*=", drum.group(1)) for field in ("name", "edit", "note_on", "render")):
         errors.append("DRUM: descriptor must retain its complete sound and control path")
 
     if errors:
