@@ -16,7 +16,7 @@ Serum, Diva and contemporary underground techno are sonic references only. ASH p
 
 ## Verified implementation snapshot
 
-Current development branch: `ash-synth-lab/next-batch` (validation PR #3 is draft; do not merge until CI is clean).
+Current validation branch: `ash-sample-quantizer-tests`, PR #5 targeting `ash-synth-lab/next-batch`. Validated source commit: `d112088f8b592d32a3c3eb0b17e9b34565387bc6`. CI run `47557976445` completed successfully on 2026-12-05; PR remains open and unmerged.
 
 - ASH preset wrappers are present for all **11 target families**: ANALOG (24), PHASE (24), LOFI (24), TRIO (24), WHEEL (24), NOISE (24), VOICE (24), PHYS (24), FM6 (24), GRAIN (24) and SAMPLE (24 total: five legacy/factory slots plus 19 ASH profiles, preserving the retired PERC compatibility slot). This block expands every bank with additional differentiated profiles; the current fixed-bank totals and SAMPLE total are tracked by the static audit, with a dark/hypnotic/tribal focus. These are source-code preset counts, not a claim that every sound has been auditioned on an FM-1.
 - The sequencer footer identifies LIVE / REC / STEP and displays loop steps plus exact 4/4 bar length using all ten stored divisions. STEP note entry is preserved; ACC toggles the optional 16-step grid.
@@ -26,7 +26,7 @@ Current development branch: `ash-synth-lab/next-batch` (validation PR #3 is draf
 - A second static architecture guard now checks the heavy engines together: GRAIN's three-voice / twelve-grain limits, 2x source-rate and eight-decode aggregate ceilings, bounded render accumulator, source-zone fitting and part-memory wiring; PHYS's four model paths, three state slots, 12 modal modes, 512-sample string line and three sympathetic strings; and FM6's six-voice cap, fixed render quantum, carrier-envelope completion and state wiring. These are source invariants, not substitutes for the existing PHYS/FM6 host DSP suites or pi32v2 timing measurements.
 - The static sound-bank audit now also checks that every fixed ASH bank is attached to its engine descriptor, that each descriptor derives its preset count with `NELEM(...)`, and that every ASH engine plus SAMPLE appears exactly once in the persisted engine-index registry. This catches banks that exist in source but are unreachable in the instrument. It also checks every preset's parameter-vector length against that engine's editable-control schema and validates numeric values against each control's declared limits (while accepting symbolic enum constants). The same audit now parses the data-driven SAMPLE generator table and checks all 19 ASH profile names, source-set indices, TUNE / BITS / LOOP / CUT / DRV bounds, unique parameter profiles and the generated `+19` count. This helps prevent silently shifted, truncated, out-of-range or orphaned preset loads; it remains a static source audit, not an audio audition.
 - The web editor mock and its regression fixture now include all 240 fixed-bank ASH presets plus all 19 SAMPLE profiles; preset names, engine parameter vectors, envelopes and phrase indices are kept aligned with the firmware.
-- The latest automated run must still confirm the new control and EQ code. No installable artifact is approved yet.
+- Automated build and host regression suite passed on CI run `47557976445`. The FM-1 install package was published as artifact `Felucca-FM1-fwsc` (artifact ID `15949401968`) and its ZIP SHA-256 matches GitHub's artifact digest. This confirms a reproducible build artifact, not a hardware-approved release.
 - The firmware has not been installed or physically tested on the user's FM-1.
 
 ## Target sound families
@@ -48,7 +48,7 @@ The intended 11 main sound families reuse existing Felucca engines:
 DRUM, SLICE and ADPCM remain utility engines/features where enabled; do not delete them merely to make the main list contain eleven entries.
 
 
-## ASH step-sequencer (implemented in the development branch; automated validation pending)
+## ASH step-sequencer (implemented; automated host validation passed, hardware validation pending)
 
 The pitched-track step grid is implemented as an explicit extension of Felucca's existing sequencer. It uses only the FM-1's existing controls and does not add imaginary STEP/LIVE buttons.
 
@@ -73,7 +73,7 @@ The pitched-track step grid is implemented as an explicit extension of Felucca's
 - EQ numeric-boundary checks at INT32 signal limits with all four bands at maximum cut/boost.
 - Full regression coverage of the original Felucca recording and DRUM-grid behaviours.
 
-The tests are committed but have not yet been accepted as passing on the release candidate. Do not describe the grid as hardware-validated until an FM-1 is available.
+The CI regression suite passed on commit `d112088f8b592d32a3c3eb0b17e9b34565387bc6`. This is host/automated validation only; do not describe the grid as hardware-validated until an FM-1 is available.
 
 ## Physical control mapping audit
 
@@ -94,11 +94,11 @@ This is an audit of existing mappings plus a regression test, not a claim that t
 
 - Static curation audit now runs in the host suite for all ten fixed banks: expected counts, unique names, unique engine-parameter vectors, ADSR / FX bounds, voice-mode flags and phrase indices. SAMPLE remains data-driven and is covered by runtime checks for built-in zone selection, pitch and one-shot length, GRAIN/SLICE reuse, user-slot rendering identity, audible/pitched sine fallback for a missing slot, atomic rejection of unsupported headers, out-of-range sample data, MIDI key ranges above 127 and non-boolean loop flags, plus successful recovery after restoring a valid slot image. Still audition every bank on an FM-1 and revise any sounds that are not musically useful; static uniqueness is not an audio-quality claim.
 
-- Run the new ENV engine-selection, OCT EQ hold-timing, EQ numeric-limit and per-track LIVE-note regression tests; the melodic-grid host test now also asserts that ACC cannot take over the DRUM grid and cannot switch ordinary LIVE keyboard mode outside STEP REC. Fix any failures and check conflicts with existing layers, quick actions and MIDI.
-- Record an explicit target CPU budget for the EQ once the target disassembly run completes; host audio tests now check all four bands' boost/cut response, flat bit-transparency, per-track and stereo-channel state isolation, master-channel state isolation, state clearing and full-scale headroom. Verify settings migration and persistence.
-- Refresh and review the render golden baseline for the expanded preset banks. A previous host regression run rendered 162 cases with 0 health failures and 0 voice/routing failures, but reported 64 renders absent from `tests/golden.txt`; that run predates the latest bank expansion and is not evidence that the current preset set is golden-baseline protected.
-- Extend regression coverage for bank boundaries, simultaneous key presses, preset recall and backwards compatibility. New host cases now verify malformed restored note patterns (rest/tie/ratchet sanitisation), DRUM-grid accent masking, melodic-grid page-2 note toggling and malformed step note-count bounds, plus SAMPLE user-slot invalidation and recovery. These tests are added but still need a fresh CI run.
-- Synchronise the web editor/mock and documentation with ASH SYNTH LAB / ASH AUDIO LAB.
+- The ENV engine-selection, OCT EQ hold-timing, EQ numeric-limit and per-track LIVE-note regression tests are included in the passing CI run. Physical gesture conflicts and feel still require an FM-1 test.
+- The target disassembly was published as artifact `Felucca-target-disassembly` (ID `15948884848`), and the target-budget regression passed. The audit is a static instruction-loop estimate, not a hardware cycle benchmark. Host EQ tests cover boost/cut response, flat bit-transparency, per-track and stereo-channel isolation, master isolation, state clearing and headroom; physical persistence and migration still need device confirmation.
+- Refresh and review the render golden baseline for the expanded preset banks. The PR CI run did not generate a golden candidate: the workflow only publishes it when manually dispatched with `update_golden=true`. The existing `tests/golden.txt` therefore remains the previous baseline and must not be treated as a reviewed baseline for every expanded preset.
+- The added bank-boundary, simultaneous-key, preset-recall, malformed-pattern, DRUM-grid, melodic-grid and SAMPLE user-slot recovery cases are included in the passing CI run. Additional hardware checks remain.
+- Keep the web editor/mock and documentation aligned with the ASH SYNTH LAB project under the ASH AUDIO LAB brand.
 
 ## Hardware constraints
 
