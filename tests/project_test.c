@@ -730,6 +730,31 @@ int main(void)
         memcpy(st.raw + PROJ_STORE_SIZE - 4u, &sum, 4);
         ok &= !proj_import(&q, &st, sizeof st);
         bad += check("import refuses forged checksum-valid engine", ok);
+
+        /* The same runtime-selector defenses apply to the older FUN4 schema,
+         * after conversion and before a project can reach the live tracks. */
+        {
+            project_v4_t legacy;
+            to_v4(&legacy, &a);
+            ok = proj_import(&q, &legacy, sizeof legacy);
+            bad += check("valid FUN4 selectors accepted", ok);
+            to_v4(&legacy, &a);
+            legacy.sel = NTRK;
+            legacy.sum = proj_hash(&legacy, sizeof legacy - 4u);
+            bad += check("FUN4 refuses invalid selected track", !proj_import(&q, &legacy, sizeof legacy));
+            to_v4(&legacy, &a);
+            legacy.parts = NPART + 1u;
+            legacy.sum = proj_hash(&legacy, sizeof legacy - 4u);
+            bad += check("FUN4 refuses invalid part count", !proj_import(&q, &legacy, sizeof legacy));
+            to_v4(&legacy, &a);
+            legacy.phys = PROJ_PHYS + 1u;
+            legacy.sum = proj_hash(&legacy, sizeof legacy - 4u);
+            bad += check("FUN4 refuses unknown PHYS schema", !proj_import(&q, &legacy, sizeof legacy));
+            to_v4(&legacy, &a);
+            legacy.t[2].engine = NENGINES;
+            legacy.sum = proj_hash(&legacy, sizeof legacy - 4u);
+            bad += check("FUN4 refuses unknown engine", !proj_import(&q, &legacy, sizeof legacy));
+        }
     }
     printf("%s\n", bad ? "PROJECT FORMAT TEST FAILED" : "project format test passed");
     return bad != 0;
