@@ -122,6 +122,19 @@ int main(void)
         melodic_grid_keys(1u << grid_key);
         bad += check("melodic grid: pressing an active step removes that note",
             t->step[16].n == 0 && t->step[16].time == ST_REST);
+        /* The playhead overlay must not cancel the selected-note LED when
+         * both refer to the same step. */
+        t->step[16].time = ST_NOTE;
+        t->step[16].n = 1u;
+        t->step[16].note[0] = 72u;
+        uint8_t was_playing = song.playing;
+        uint16_t old_seq_idx = t->seq_idx;
+        song.playing = 1u;
+        t->seq_idx = 16u;
+        bad += check("melodic grid: selected note stays lit under playhead",
+            (melodic_grid_leds() & (1u << grid_key)) != 0u);
+        song.playing = was_playing;
+        t->seq_idx = old_seq_idx;
     }
     /* All four melodic-grid pages are reachable; navigation wins over a
      * simultaneous white-key press and never edits the destination page. */
