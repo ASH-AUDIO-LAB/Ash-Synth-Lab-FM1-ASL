@@ -132,3 +132,8 @@ An automated build is not proof of device-level operation. Until the last item i
 ## Licensing and attribution
 
 Felucca is GPL-3.0-only. Preserve upstream copyright and licence notices, identify modifications, and retain third-party notices. ASH branding identifies this fork and original contributions; it does not erase upstream authorship or restrict rights granted by the GPL.
+
+
+## Golden candidate review (2026-12-05)
+
+A golden candidate is generated only by an explicitly marked `[golden-candidate]` push or a manual workflow dispatch with `update_golden=true`. The generated file is an artifact for review; it is not automatically committed or accepted as the new sound baseline.
