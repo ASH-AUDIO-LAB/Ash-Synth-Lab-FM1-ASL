@@ -104,9 +104,12 @@ static int ownership_test(void)
     panic_req |= 1u; events_block(CTL);
     queued(0x90, 67, 100, 1); queued(0xB4, 64, 0, 1);
     bad += check("preset panic forgets old pedal owners so later pedal-up preserves new notes", !midi_notes[4][67] && gate_note(&trk[0], 67));
+    queued(0xB0, 1, 91, 1); queued(0xB0, 11, 17, 1); queued(0xD0, 88, 0, 1);
     for (uint32_t i = 0; i <= MQ; i++) midi_enqueue(0x09u | 0x90u << 8 | 70u << 16 | 100u << 24, 1);
     events_block(CTL);
-    bad += check("queue overflow recovers ownership and releases stuck notes", !midi_in_overflow && mi_r == mi_w && !midi_owners[0] && !gate_note(&trk[0], 67));
+    bad += check("queue overflow recovers note ownership and clears latched MIDI modulation",
+                 !midi_in_overflow && mi_r == mi_w && !midi_owners[0] && !gate_note(&trk[0], 67) &&
+                 !trk[0].mw && !trk[0].ex_off && !trk[0].at);
     return bad;
 }
 static void clock_setup(uint32_t mode)
