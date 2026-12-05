@@ -40,6 +40,7 @@ static int grain_partial_tail_guard(void)
     if (usr_nz[2] != 1u)
         return 0;
     set_engine_of(&trk[0], 8u);                       /* GRAIN */
+    trk[0].engine = trk[0].eng_req;
     trk[0].p[P_E0] = (int16_t)(SMP_NSETS + 2u);
     trk_note_on(&trk[0], 60u, 100u);
     for (i = 0; i < 640u; i++)
