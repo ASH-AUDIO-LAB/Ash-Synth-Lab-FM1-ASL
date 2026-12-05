@@ -1454,10 +1454,23 @@ static void events_block(uint32_t n)
         }
         transport_req = 0;
     }
-    if (midi_route != (uint8_t)song.g[G_ROUTE]) {     /* ROUT changed: a block lets go of the other channels */
+    if (midi_route != (uint8_t)song.g[G_ROUTE]) {     /* ROUT changed: release excluded channels; SEL keeps note ownership */
         midi_route = (uint8_t)song.g[G_ROUTE];
         if (midi_route != ROUTE_SEL)
             midi_route_block();
+        else {
+            /* In SEL every channel now addresses the selected part. Keep held
+             * notes and pedal ownership so their eventual note-offs still land,
+             * but discard bend and expression latched on the former parts. */
+            for (i = 0; i < 16u; i++) {
+                midi_ch[i].bend = 0;
+                midi_ch[i].wheel = 0;
+            }
+            for (i = 0; i < NTRK; i++) {
+                midi_bend_q8[i] = midi_bend_target[i] = 0;
+                mod_midi(&trk[i], 0xB0u, 121u, 0u);
+            }
+        }
     }
     pr = panic_req;
     panic_req = 0;
