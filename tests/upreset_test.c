@@ -145,13 +145,18 @@ int main(void)
         *up_rec(17) = grid;
         bad += check("malformed pattern fixture saved", st_save(OBJ_UPRESET0 + 1, &up_bank[1], sizeof up_bank[1]) == 0);
         memset(up_bank, 0, sizeof up_bank);
-        up_bank_check(1, st_load(OBJ_UPRESET0 + 1, &up_bank[1], sizeof up_bank[1]));
-        ok = up_used(16) && up_rec(16)->note[0] == 127u &&
-             up_rec(16)->flags[0] == (SF_ACCENT | SF_SLIDE | SF_RATCH) &&
-             !up_rec(16)->note[1] && up_rec(16)->flags[1] == 4u &&
-             !up_rec(16)->note[2] && !up_rec(16)->flags[2] &&
-             up_used(17) && up_rec(17)->flags[0] == 0x03u && !up_rec(17)->flags[1];
-        bad += check("bank recovery sanitises notes, ties, rests and grid accents", ok);
+        len = st_load(OBJ_UPRESET0 + 1, &up_bank[1], sizeof up_bank[1]);
+        up_bank_check(1, len);
+        bad += check("bank recovery keeps malformed note record valid", up_used(16));
+        bad += check("bank recovery clamps note 255 to 127", up_rec(16)->note[0] == 127u);
+        bad += check("bank recovery preserves accent/slide/ratchet, not tie", up_rec(16)->flags[0] ==
+                     (SF_ACCENT | SF_SLIDE | SF_RATCH));
+        bad += check("bank recovery makes tie note empty and keeps tie flag", !up_rec(16)->note[1] &&
+                     up_rec(16)->flags[1] == 4u);
+        bad += check("bank recovery clears flags on rests", !up_rec(16)->note[2] && !up_rec(16)->flags[2]);
+        bad += check("bank recovery keeps drum-grid record valid", up_used(17) && up_grid(up_rec(17)));
+        bad += check("bank recovery keeps accents only on grid hits", up_rec(17)->flags[0] == 0x03u &&
+                     !up_rec(17)->flags[1]);
     }
     up_bank[1].rsize = 190;                                 /* another record layout */
     up_bank_check(1, (int)sizeof up_bank[1]);
