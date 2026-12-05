@@ -1457,7 +1457,7 @@ static int test_categories(void)
                  ENGINES[7]->npresets == 10u && ENGINES[8]->npresets == 8u &&
                  ENGINES[9]->npresets == 14u && ENGINES[11]->npresets == 10u &&
                  ENGINES[12]->npresets == 16u);
-    /* ASH SYNTH LAB: validate all eight engine controls for every preset in all eleven banks. */
+    /* ASH SYNTH LAB: validate the complete shared preset payload, not just EDIT controls. */
     ok = 1;
     {
         static const uint8_t ash_engines[] = {0, 12, 2, 3, 4, 5, 6, 7, 8, 9, 11};
@@ -1469,10 +1469,15 @@ static int test_categories(void)
                 uint32_t q;
                 for (q = 0; q < 8u; q++)
                     ok &= p->e[q] >= en->edit[q].min && p->e[q] <= en->edit[q].max;
+                for (q = 0; q < 4u; q++) {
+                    ok &= p->env[q] <= 127u;
+                    ok &= p->fx[q] <= 128u; /* FX() stores the send + 1; zero means default. */
+                }
+                ok &= p->fenv >= -64 && p->fenv <= 63 && p->mono <= 1u;
             }
         }
     }
-    bad += check("ASH banks: every preset keeps all eight engine controls inside their real ranges", ok);
+    bad += check("ASH banks: engine controls, ADSR, filter envelope, sends and voice mode are all in range", ok);
     /* FM6 presets must point at real factory patches, with every macro inside its control range. */
     ok = 1;
     for (k = 0; k < ENGINES[12]->npresets; k++) {
