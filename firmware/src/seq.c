@@ -1469,6 +1469,7 @@ static void events_block(uint32_t n)
         memset(mchord, 0, sizeof mchord);
         midi_hint = 0;
         for (i = 0; i < NTRK; i++) {
+            mod_midi(&trk[i], 0xB0u, 121u, 0u);  /* discard latched CC1 / CC11 / aftertouch too */
             trk[i].rh_n = trk[i].rskip_n = 0;
             trk[i].seq_n = trk[i].seq_hold = trk[i].slide_glide = trk[i].rat_left = 0;
         }
