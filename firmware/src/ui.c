@@ -600,7 +600,9 @@ static int grid_on(void) { return !ui.home && !ui.menu && !ui.confirm && cur_pag
 /* ASH SYNTH LAB: STEP REC remains the original note-entry mode. The spare ACC black key
  * explicitly switches its keyboard to the 16-step grid; this keeps the original cursor/chord
  * recording gesture intact while making the grid available without adding a physical button. */
-static uint8_t ash_melodic_grid;
+/* The grid/note-entry choice belongs to each track, like STEP REC itself:
+ * switching tracks must not silently change another part's keyboard mode. */
+static uint8_t ash_melodic_grid[NTRK];
 static int melodic_grid_allowed(void)
 {
     return !ui.home && !ui.menu && !ui.confirm && cur_page()->graph == GR_ROLL &&
@@ -609,16 +611,16 @@ static int melodic_grid_allowed(void)
 static int melodic_grid_on(void)
 {
     if (!melodic_grid_allowed())
-        ash_melodic_grid = 0;
-    return ash_melodic_grid != 0u;
+        ash_melodic_grid[song.sel] = 0;
+    return ash_melodic_grid[song.sel] != 0u;
 }
 static void melodic_grid_toggle(void)
 {
     if (!melodic_grid_allowed())
         return;
-    ash_melodic_grid ^= 1u;
+    ash_melodic_grid[song.sel] ^= 1u;
     ui.force = 1;
-    ui_message(ash_melodic_grid ? "STEP GRID" : "STEP NOTES");
+    ui_message(ash_melodic_grid[song.sel] ? "STEP GRID" : "STEP NOTES");
 }
 static int step_grid_on(void) { return grid_on() || melodic_grid_on(); }
 /* SEQ > DETAIL (1.5.1, Discussion #199; params.c, between STEP and AUTOMATION): a step page as STEP (the cursor, the
