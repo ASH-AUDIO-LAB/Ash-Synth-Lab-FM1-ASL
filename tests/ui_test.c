@@ -2539,7 +2539,7 @@ static int test_chain(void)
     chain_config.count = 2;
     chain_config.row[0] = chain_row_of(0, 2);
     chain_config.row[1] = chain_row_of(3, 1);
-    bad += check("SONG missing source: refuses before changing any track", chain_prepare() == 6 && !chain.armed &&
+    bad += check("SONG missing source: refuses before changing any track", chain_prepare() == 7 && !chain.armed &&
         !memcmp(trk[0].step, before[0], sizeof before[0]));
     chain_config.row[1] = chain_row_of(1, 1);
     project_save(2);
@@ -9227,7 +9227,7 @@ static int test_song_lanes(void)
     bad += check("SONG lanes: the end (T1 B's 8 steps) stops; the working patterns, LEN DIV and QUANTIZE back", ok);
     chain_config.count = 1;
     chain_config.row[0] = (chain_row_t){{CHAIN_SILENT, 2, CHAIN_SILENT, CHAIN_SILENT}, 1};
-    ok = chain_prepare() == 3u + 2u && !chain.armed;
+    ok = chain_prepare() == 4u + 2u && !chain.armed;
     chain_config.row[0].slot[1] = CHAIN_SILENT;
     memset(proj_slot, 0, sizeof proj_slot);
     ok &= chain_prepare() == 0 && chain.armed;
