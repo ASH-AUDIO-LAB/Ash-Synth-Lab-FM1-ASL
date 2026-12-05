@@ -665,12 +665,19 @@ static void rec_release(track_t *t, uint32_t note)
     uint32_t i, k = 0;
     if (t->rh_n > 4u)
         t->rh_n = 4u;
+    /* rh_last is transient recording state, not project data. Still validate
+     * it before the early-release rollback indexes the pattern step array. */
+    if (t->rh_last >= NSTEP) {
+        t->rh_n = t->rh_ties = 0;
+        return;
+    }
     for (i = 0; i < t->rh_n; i++)
         if (t->rh_note[i] != note)
             t->rh_note[k++] = t->rh_note[i];
     if (k == t->rh_n || (t->rh_n = (uint8_t)k))
         return;                                     /* not one of them, or others still held */
     if (t->rh_ties && t->seq_idx == t->rh_last &&
+        t->rh_last < NSTEP &&
         t->seq_pos < step_samples(t, div_samples((uint32_t)t->p[P_SDIV]), t->seq_idx) / 2u)
         t->step[t->rh_last] = t->rh_bak;            /* released early in it: not held into this step */
 }
