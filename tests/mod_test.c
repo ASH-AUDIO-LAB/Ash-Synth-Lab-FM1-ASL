@@ -68,6 +68,50 @@ static uint32_t edit_by_label(uint32_t e, const char *l, uint32_t fallback)   /*
             return k;
     return fallback;
 }
+static void test_engine_control_contract(void)
+{
+    static const char *const required[] = {
+        "ANALOG", "FM6", "PHASE", "LOFI", "SAMPLE", "VOICE",
+        "TRIO", "WHEEL", "GRAIN", "PHYS", "NOISE"
+    };
+    track_t *t = &trk[0];
+    uint32_t i, k, found = 0;
+    fresh(0, 0);
+    for (i = 0; i < NENGINES; i++) {
+        for (k = 0; k < NELEM(required); k++)
+            if (str_eq(ENGINES[i]->name, required[k]))
+                found++;
+    }
+    check("all eleven ASH synth engines are registered exactly once", found == NELEM(required));
+    for (i = 0; i < NELEM(required); i++) {
+        uint32_t e = NENGINES;
+        for (k = 0; k < NENGINES; k++)
+            if (str_eq(ENGINES[k]->name, required[i])) {
+                e = k;
+                break;
+            }
+        if (e == NENGINES) {
+            check("required synth engine is present", 0);
+            continue;
+        }
+        t->eng_req = (uint8_t)e;
+        t->p[P_E0] = ENGINES[e]->edit[0].def;
+        check("engine has a DSP render callback and factory controls",
+              ENGINES[e]->render != 0 && ENGINES[e]->npresets != 0);
+        for (k = 0; k < 8u; k++) {
+            const param_desc_t *d = track_desc(t, P_E0 + k);
+            char label[48];
+            snprintf(label, sizeof label, "%s E%u descriptor has a valid range", required[i], (unsigned)k + 1u);
+            check(label, d && d->label && d->min <= d->max && d->def >= d->min && d->def <= d->max);
+        }
+        for (k = 0; k < 4u; k++) {
+            char label[48];
+            snprintf(label, sizeof label, "%s KNOB %u maps to a valid parameter", required[i], (unsigned)k + 1u);
+            check(label, ENGINES[e]->knob[k] < P_COUNT);
+        }
+    }
+}
+
 static uint32_t preset_by_name(uint32_t e, const char *n)
 {
     uint32_t k;
@@ -709,6 +753,7 @@ static int demos(const char *dir)
 
 int main(int argc, char **argv)
 {
+    test_engine_control_contract();
     test_off();
     test_math();
     test_midi();
