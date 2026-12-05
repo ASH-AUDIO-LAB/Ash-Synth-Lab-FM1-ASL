@@ -36,6 +36,7 @@ FUNCS = ["analog_render", "digital_render", "digital_render_legacy", "digital_re
          "adp_render", "adp_block", "adp_post"]           # ADPCM (eng_adpcm.c, FELUCCA_ADPCM=1): voices, clock, echo
 # built only with FELUCCA_FM4=1 (DIGITAL, src/eng_digital.c; not in the default build, so not in BUDGET): absent,
 # they are skipped; present, checked against these (their budget lines until the engine was retired in 1.0)
+REQUIRED_BUDGET = {"ash_eq_sample", "ash_eq_track_block"}  # ASH EQ baselines must never silently disappear
 OPTIONAL = {"digital_render": 12, "digital_render_legacy": 333, "digital_render_custom": 558,
             "uac_tap48": 642,           # (absent from a FELUCCA_UAC_48K=0 or FELUCCA_UAC=0 build; 507 until felucca-bsp
                                         # 14610bd (#16) put each multiply-accumulate out of line, a call a tap)
@@ -167,6 +168,11 @@ def main():
                     f.write(f"{n} {r['cost']}\n")
         print(f"target: budget {budget} rewritten ({len(res)} functions)")
     fail = 0
+    if not os.environ.get("BUDGET_UPDATE"):
+        for n in sorted(REQUIRED_BUDGET):
+            if n not in base:
+                print(f"target: FAIL required baseline missing for {n} in {budget} (measure the target cost; do not guess)")
+                fail += 1
     for n in missing:
         print(f"target: FAIL {n} not found in {dis} (renamed? inlined? update FUNCS)")
         fail += 1
