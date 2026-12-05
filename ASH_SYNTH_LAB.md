@@ -22,7 +22,7 @@ Current development branch: `ash-synth-lab/next-batch` (validation PR #3 is draf
 - The sequencer footer identifies LIVE / REC / STEP and displays loop steps plus exact 4/4 bar length using all ten stored divisions. STEP note entry is preserved; ACC toggles the optional 16-step grid.
 - ENV + black key engine selection and the OCT- + OCT+ EQ shortcut are now implemented in source, with regression tests added.
 - Four fixed EQ bands (60 Hz, 250 Hz, 2.5 kHz and 10 kHz), ±12 dB, are implemented per track and on MASTER. EQ settings are stored in the PER5 device-settings record (per physical part, across projects); older PER4 settings migrate flat.
-- PRESETS > LIST now includes an ENGINE scope: factory and user presets are filtered to the selected track's engine without changing preset records or the existing settings format; legacy firmware treats the 0xFF sentinel as ALL.
+- PRESETS > LIST now includes an ENGINE scope: factory and user presets are filtered to the selected track's engine without changing preset records or the existing settings format. PER5 preserves the 0xFF sentinel across settings round trips; older firmware normalizes it to ALL.
 - The editor mock is being synchronised with the firmware preset banks.
 - The latest automated run must still confirm the new control and EQ code. No installable artifact is approved yet.
 - The firmware has not been installed or physically tested on the user's FM-1.
@@ -67,6 +67,7 @@ The pitched-track step grid is implemented as an explicit extension of Felucca's
 - Per-track isolation, including independent LIVE-note memory and footer display.
 - Exact loop length for all ten stored divisions.
 - Fixed preset-count checks for the ten static ASH banks; SAMPLE is checked as a data-driven bank.
+- ENGINE preset-browser scope: only the selected engine's factory and user presets appear, the filter follows engine changes, and its 0xFF settings sentinel survives a PER5 round trip while unknown values still normalize safely.
 - EQ numeric-boundary checks at INT32 signal limits with all four bands at maximum cut/boost.
 - Full regression coverage of the original Felucca recording and DRUM-grid behaviours.
 
