@@ -232,7 +232,7 @@ static uint32_t melodic_grid_leds(void)
             if (i < len)
                 for (j = 0; j < seq_steps(t)[i].n && j < 4u; j++)
                     if (seq_steps(t)[i].note[j] == note) { on = 1u; break; }
-            on ^= (uint32_t)(p == ph);
+            on |= (uint32_t)(p == ph);
         } else {
             on = (p == GK_PGDN || p == GK_PGUP) && len > 16u;
         }
