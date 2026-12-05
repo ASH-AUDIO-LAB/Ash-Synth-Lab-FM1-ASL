@@ -89,7 +89,7 @@ static void smp_user_scan(uint32_t k)
             smp_zone_t *z = &zt[i];
             *z = h->zone[i];
             if (z->off > h->data_len || z->n > 2u * SMP_USER_SIZE || z->off + (z->n + 1u) / 2u > h->data_len ||
-                z->idx > 88u || !z->rate || z->rate > 4u << 16 || z->ls > z->le || z->le >= z->n || z->lo > z->hi) {
+                z->idx > 88u || !z->rate || z->rate > 4u << 16 || z->ls > z->le || z->le >= z->n ||\n                z->lo > z->hi || z->hi > 127u || z->looped > 1u) {
                 nz = 0;                             /* zone outside the data or malformed: slot unusable */
                 break;
             }
