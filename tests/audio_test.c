@@ -350,6 +350,7 @@ static void ash_eq_tests(void)
 int main(void)
 {
     setvbuf(stdout, NULL, _IONBF, 0);
+    ash_eq_tests();
     usb_level();
     boot_keys();
     overload(); dma();
