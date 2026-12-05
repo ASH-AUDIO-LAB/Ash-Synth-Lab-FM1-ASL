@@ -330,6 +330,10 @@ int main(int argc, char **argv)
           invalid_zone_guard(0x7FFFu));
     check("SAMPLE: corrupt user-slot index ends the voice without an out-of-bounds read",
           invalid_zone_guard(0x8000u | (3u << 5)));
+    check("SAMPLE: reserved high bits cannot alias a valid user zone",
+          invalid_zone_guard(0x18000u));
+    check("SAMPLE: reserved low bits cannot alias a valid user zone",
+          invalid_zone_guard(0x8010u));
     printf("sample: %s\n", fails ? "FAILED" : "all checks ok");
     return fails != 0;
 }
