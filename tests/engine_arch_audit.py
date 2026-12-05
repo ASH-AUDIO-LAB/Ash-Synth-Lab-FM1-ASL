@@ -36,6 +36,8 @@ def main():
     phys_symp = read("firmware/src/phys_symp.c")
     fm6 = read("firmware/src/eng_fm6.c")
     fm6_core = read("firmware/src/fm6_core.c")
+    sample_engine = read("firmware/src/eng_sample.c")
+    drum_engine = read("firmware/src/eng_drum.c")
     engines = read("firmware/src/engines.c")
 
     # GRAIN: bounded polyphony, bounded grain count, bounded ADPCM work and
@@ -109,8 +111,8 @@ def main():
     if order is None:
         errors.append("engine registry: ENGINE_ORDER missing")
     else:
-        body = re.sub(r"/\\*[\\s\\S]*?\\*/", "", order.group(1))
-        body = re.sub(r"^\\s*#.*$", "", body, flags=re.M)
+        body = re.sub(r"(?m)^\\s*#if[\\s\\S]*?^\\s*#endif\\s*$", "", order.group(1))
+        body = re.sub(r"/\\*[\\s\\S]*?\\*/", "", body)
         values = [int(x) for x in re.findall(r"(?m)^\\s*(\\d+)\\s*,", body)]
         if values != expected_order:
             errors.append(f"engine order: expected {expected_order}, found {values}")
@@ -122,7 +124,8 @@ def main():
         "NOISE": "ASH_NOISE", "FM6": "ASH_FM6",
     }
     for label, symbol in descriptors.items():
-        match = re.search(rf"static const engine_t\\s+{symbol}\\s*=\\s*\\{{([\\s\\S]*?)\\n\\}};", engines)
+        source = sample_engine if symbol == "ENG_SAMPLE" else engines
+        match = re.search(rf"static const engine_t\\s+{symbol}\\s*=\\s*\\{{([\\s\\S]*?)\\n\\}};", source)
         if match is None:
             errors.append(f"{label}: selectable synth descriptor missing")
             continue
@@ -136,7 +139,7 @@ def main():
         edit = re.search(r"\\.edit\\s*=\\s*\\{([\\s\\S]*?)\\n\\s*\\}", desc)
         if edit is None or len(re.findall(r'^\\s*\\{', edit.group(1), re.M)) != 8:
             errors.append(f"{label}: expected exactly eight editable engine controls")
-    drum = re.search(r"static const engine_t\\s+ENG_DRUM\\s*=\\s*\\{([\\s\\S]*?)\\n\\};", engines)
+    drum = re.search(r"static const engine_t\\s+ENG_DRUM\\s*=\\s*\\{([\\s\\S]*?)\\n\\};", drum_engine)
     if drum is None or not all(re.search(rf"\\.{field}\\s*=", drum.group(1)) for field in ("name", "edit", "note_on", "render")):
         errors.append("DRUM: descriptor must retain its complete sound and control path")
 
