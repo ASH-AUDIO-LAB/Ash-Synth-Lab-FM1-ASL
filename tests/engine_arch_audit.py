@@ -40,6 +40,12 @@ def main():
     drum_engine = read("firmware/src/eng_drum.c")
     engines = read("firmware/src/engines.c")
 
+    # SAMPLE: validate the offset before subtracting it from data_len; avoid
+    # overflow in off + packed_length on malformed flash headers.
+    require(errors, sample_engine,
+            r"z->off\\s*>\\s*h->data_len[\\s\\S]*?\\(z->n\\s*\\+\\s*1u\\)\\s*/\\s*2u\\s*>\\s*h->data_len\\s*-\\s*z->off",
+            "SAMPLE: packed-zone bounds must use subtraction after validating the offset")
+
     # GRAIN: bounded polyphony, bounded grain count, bounded ADPCM work and
     # a bounded seek-index / reverse-window allocation per part.
     expected = {"GR_POLY": "3", "GR_NG": "12", "GR_SEG_LOG2": "8",
