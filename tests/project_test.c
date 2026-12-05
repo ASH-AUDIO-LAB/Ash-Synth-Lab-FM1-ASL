@@ -726,7 +726,7 @@ int main(void)
         ok &= !proj_import(&q, &st, sizeof st);
         bad += check("import refuses forged checksum-valid PHYS schema", ok);
         ok = proj_pack(&st, &a);
-        st.raw[68u + P_COUNT + 2u] = NENGINES; sum = proj_hash(st.raw, PROJ_STORE_SIZE - 4u);
+        st.raw[68u + 2u * (P_COUNT + 2u + NSTEP * 9u) + P_COUNT] = NENGINES; sum = proj_hash(st.raw, PROJ_STORE_SIZE - 4u);
         memcpy(st.raw + PROJ_STORE_SIZE - 4u, &sum, 4);
         ok &= !proj_import(&q, &st, sizeof st);
         bad += check("import refuses forged checksum-valid engine", ok);
