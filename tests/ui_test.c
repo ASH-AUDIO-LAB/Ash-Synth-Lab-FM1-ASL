@@ -1574,7 +1574,7 @@ static int test_categories(void)
     }
     {   /* ENGINE filter: factory presets and user presets follow the selected track's engine only. */
         uint32_t expected = 0, actual = 0;
-        select_engine(ENGI_LOFI);
+        select_engine(ENG_LOFI);
         apply_preset(0);
         up_store(30, "LOFI ONLY");
         ok = up_used(30) && up_engine(30) == ENGI_LOFI;
@@ -1592,7 +1592,7 @@ static int test_categories(void)
             actual++;
         }
         bad += check("  LIST ENGINE: ANALOG shows only ANALOG factory sounds and its own user presets", ok && actual == expected);
-        select_engine(ENGI_LOFI);
+        select_engine(ENG_LOFI);
         apply_preset(0);
         preset_pos(&total);
         expected = ENGINES[ENGI_LOFI]->npresets;
