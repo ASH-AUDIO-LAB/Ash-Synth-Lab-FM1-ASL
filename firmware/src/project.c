@@ -490,6 +490,9 @@ static int proj_import_any(project_t *q, const void *b, int n);
 static int proj_engines_ok(const project_t *q)
 {
     uint32_t t;
+    /* A valid checksum does not make runtime selectors safe. */
+    if (q->sel >= NTRK || (q->parts != 0u && q->parts != NPART) || q->phys > PROJ_PHYS)
+        return 0;
     for (t = 0; t < NTRK; t++)
         if (q->t[t].engine >= NENGINES)
             return 0;
