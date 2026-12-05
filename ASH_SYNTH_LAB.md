@@ -91,12 +91,12 @@ This is an audit of existing mappings plus a regression test, not a claim that t
 
 ## Work remaining
 
-- Static curation audit now runs in the host suite for all ten fixed banks: expected counts, unique names, unique engine-parameter vectors, ADSR / FX bounds, voice-mode flags and phrase indices. SAMPLE remains data-driven and is covered by the sample/runtime checks. Still audition every bank on an FM-1 and revise any sounds that are not musically useful; static uniqueness is not an audio-quality claim.
+- Static curation audit now runs in the host suite for all ten fixed banks: expected counts, unique names, unique engine-parameter vectors, ADSR / FX bounds, voice-mode flags and phrase indices. SAMPLE remains data-driven and is covered by runtime checks for built-in zone selection, pitch and one-shot length, GRAIN/SLICE reuse, user-slot rendering identity, atomic rejection of unsupported headers or malformed zones, and successful recovery after restoring a valid slot image. Still audition every bank on an FM-1 and revise any sounds that are not musically useful; static uniqueness is not an audio-quality claim.
 
 - Run the new ENV engine-selection, OCT EQ hold-timing, EQ numeric-limit and per-track LIVE-note regression tests; the melodic-grid host test now also asserts that ACC cannot take over the DRUM grid and cannot switch ordinary LIVE keyboard mode outside STEP REC. Fix any failures and check conflicts with existing layers, quick actions and MIDI.
 - Record an explicit target CPU budget for the EQ once the target disassembly run completes; host audio tests now check all four bands' boost/cut response, flat bit-transparency, per-track and stereo-channel state isolation, master-channel state isolation, state clearing and full-scale headroom. Verify settings migration and persistence.
 - Refresh and review the render golden baseline for the 64 newly discovered preset renders. The previous completed host regression run rendered 162 cases with 0 health failures and 0 voice/routing failures, but reported 64 renders absent from `tests/golden.txt`; do not claim those sounds are golden-baseline protected until their hashes are generated and reviewed.
-- Extend regression coverage for bank boundaries, simultaneous key presses, preset recall and backwards compatibility.
+- Extend regression coverage for bank boundaries, simultaneous key presses, preset recall and backwards compatibility. New host cases now verify malformed restored note patterns (rest/tie/ratchet sanitisation) and DRUM-grid accent masking, plus SAMPLE user-slot invalidation and recovery. These tests are added but still need a fresh CI run.
 - Synchronise the web editor/mock and documentation with ASH SYNTH LAB / ASH AUDIO LAB.
 
 ## Hardware constraints
