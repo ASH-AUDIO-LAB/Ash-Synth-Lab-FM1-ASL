@@ -101,14 +101,13 @@ static phys_slot_t *phys_slot_of(track_t *t, voice_t *v)
     return i < PHYS_POLY ? (phys_slot_t *)ENG_MEM(t - trk) + i : 0;
 }
 
-/* a clean state for model md */
-#if FELUCCA_CPU2
+/* A deterministic noise stream per part, independent of whether the
+ * renderer runs on one core or splits parts across the second core. Using
+ * rng() only in the one-core build made PHYS presets render differently
+ * depending on FELUCCA_CPU2, and broke cross-configuration golden tests. */
 _Static_assert(NTRK == 4, "phys_nz: a seed per part");
-static int32_t phys_nz[NTRK] = {0x6A09E667, 0x6A09E667, 0x6A09E667, 0x6A09E667};   /* phys_render's reset seeds */
-#define PHYS_RSEED(t) noise32(&phys_nz[(uint32_t)((t) - trk) % NTRK])   /* the part's own (not rng(), shared) */
-#else
-#define PHYS_RSEED(t) rng()                             /* (one core: as up to 1.6) */
-#endif
+static int32_t phys_nz[NTRK] = {0x6A09E667, 0x6A09E667, 0x6A09E667, 0x6A09E667};
+#define PHYS_RSEED(t) noise32(&phys_nz[(uint32_t)((t) - trk) % NTRK])
 static void phys_reset(phys_slot_t *S, uint32_t md, uint32_t seed)
 {
     uint32_t i, *w = (uint32_t *)&S->u;
