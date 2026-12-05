@@ -1396,7 +1396,6 @@ static void seq_entry(uint32_t pressed)
                     st->note[st->n++] = ch[i];
             }
         }
-        seq_set_last_note(t, (uint8_t)note);
         done = 1;
     }
     f = motion_guard();
