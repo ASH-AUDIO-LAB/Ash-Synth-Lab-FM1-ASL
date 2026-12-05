@@ -3840,7 +3840,7 @@ static int test_edit_cycle(void)
 static int test_ash_bank_inventory(void)
 {
     static const uint8_t engine[] = {0, 2, 3, 6, 7, 11, 5, 9, 12, 8};
-    static const uint8_t count[]  = {20,10,10,10,10,10,9,14,16,8};
+    static const uint8_t count[]  = {24,24,24,24,24,24,24,24,24,24};
     static const char *const name[] = {
         "ANALOG", "PHASE", "LOFI", "TRIO", "WHEEL",
         "NOISE", "VOICE", "PHYS", "FM6", "GRAIN"
