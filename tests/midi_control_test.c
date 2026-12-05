@@ -963,20 +963,20 @@ static int pc_test(void)
         ok &= f->preset == 15u && f->p[P_E7] == 2;                     /* SUB MOD */
         int16_t keep_dtun = f->p[P_E6];                                /* B-bank loads the voice, not the track macros */
         pc(1, 24); frame();                                            /* no bank: ignored */
-        bad += check("  FM6: PC 16 is ignored while B1 is absent", f->preset == 15u && f->p[P_E7] == 2);
+        bad += check("  FM6: PC 24 is ignored while B1 is absent", f->preset == 15u && f->p[P_E7] == 2);
         fm6_bank_used = 1u | 1u << 5;
         fm6_bank_read = pc_bank_read;
         pc(1, 24); frame();                                            /* B1 */
         fm6_unpack(FM6_FACTORY[2], v);
-        bad += check("  FM6: PC 16 loads B1 and preserves the preset's other parameters",
+        bad += check("  FM6: PC 24 loads B1 and preserves the preset's other parameters",
                      f->p[P_E7] == (int16_t)(FM6_OWN + 1u) && fm6_slot[1] == FM6_OWN + 1u && pc_bank_k == 0u &&
                      !memcmp(v, fm6_patch[1], FP_SIZE) && f->p[P_E6] == keep_dtun && f->preset == 15u);
         pc(1, 25); frame();                                            /* empty B2 */
         bad += check("  FM6: empty B2 is ignored", f->p[P_E7] == (int16_t)(FM6_OWN + 1u));
         pc(1, 29); frame();                                            /* B6 */
-        bad += check("  FM6: PC 21 loads B6", f->p[P_E7] == (int16_t)(FM6_OWN + 6u) && pc_bank_k == 5u);
+        bad += check("  FM6: PC 29 loads B6", f->p[P_E7] == (int16_t)(FM6_OWN + 6u) && pc_bank_k == 5u);
         pc(1, 57); frame();                                            /* past B32 */
-        bad += check("  FM6: PC 48 past B32 is ignored", f->p[P_E7] == (int16_t)(FM6_OWN + 6u));
+        bad += check("  FM6: PC 57 past B32 is ignored", f->p[P_E7] == (int16_t)(FM6_OWN + 6u));
         pc(1, 0); frame();
         bad += check("  FM6: PC 0 returns to factory slot 0", f->p[P_E7] == 0 && fm6_slot[1] == 0u && f->p[P_E6] == 0);
         fm6_bank_used = 0;
