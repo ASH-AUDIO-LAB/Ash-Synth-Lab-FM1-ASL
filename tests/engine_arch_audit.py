@@ -56,6 +56,8 @@ def main():
             "SAMPLE: decoded output must not left-shift a possibly negative voice sample")
     require(errors, sample_engine, r"s\s*>=\s*0\s*\?\s*\(s\s*/\s*q\)\s*\*\s*q\s*:",
             "SAMPLE: signed bit-depth quantization must avoid left-shifting negative samples")
+    require(errors, sample_engine, r"int32_t\s+bits\s*=\s*p\[P_E2\][\s\S]*?sh\s*=\s*bits\s*/\s*10",
+            "SAMPLE: BITS control must map to a bounded 0..12-bit quantizer shift")
 
     require(errors, grain, r"voice_amp\(y,\s*m,\s*i\)\s*\*\s*2",
             "GRAIN: output scaling must not left-shift a possibly negative voice sample")
