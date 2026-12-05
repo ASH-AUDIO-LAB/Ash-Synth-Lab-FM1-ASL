@@ -10435,6 +10435,37 @@ static int test_ash_melodic_grid(void)
     frame();
     bad += check("ASH melodic grid exits cleanly and restores normal keyboard mode", !melodic_grid_on() && song.grid == 0u);
 
+    /* The optional pitched grid must never steal the DRUM grid or ordinary LIVE keys. */
+    ui_power_on();
+    t = TSEL;
+    set_engine_of(t, ENGI_DRUM);
+    t->engine = t->eng_req;
+    open_family(FAM_SEQ);
+    song.playing = 1;
+    song.rec = 1;
+    step_record_mask = 1u;
+    frame();
+    tap_key(key_at(1, GK_ACC));
+    bad += check("ASH melodic grid: ACC on a DRUM track leaves the original DRUM grid in control",
+                 !melodic_grid_on() && song.grid != 4u);
+    song.playing = 0;
+    song.rec = 0;
+    step_record_mask = 0;
+    frame();
+
+    ui_power_on();
+    t = TSEL;
+    open_family(FAM_SEQ);
+    song.playing = 1;
+    song.rec = 0;
+    step_record_mask = 0;
+    frame();
+    tap_key(key_at(1, GK_ACC));
+    bad += check("ASH melodic grid: ACC outside STEP REC cannot change normal LIVE keyboard mode",
+                 !melodic_grid_on() && song.grid != 4u);
+    song.playing = 0;
+    frame();
+
     song.sel = 1u;
     set_engine_of(&trk[1], 0u);
     trk[1].engine = trk[1].eng_req;
