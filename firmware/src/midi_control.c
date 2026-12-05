@@ -170,7 +170,12 @@ static void __attribute__((noinline)) midi_forget_track(uint32_t track)
 {
     uint32_t ch, note;
     for (ch = 0; ch < 16u; ch++) {
-        if (!(midi_ch[ch].targets & (1u << track)))
+        uint8_t owns = midi_ch[ch].targets & (1u << track);
+        /* CC1 is also cached per channel. A channel can send expression
+         * before it owns a note, so targets alone is not enough to find it. */
+        if (midi_track(ch) == &trk[track] || owns)
+            midi_ch[ch].wheel = 0;
+        if (!owns)
             continue;
         for (note = 0; note < 128u; note++)
             if ((midi_notes[ch][note] & 0x7Fu) == track + 1u)
