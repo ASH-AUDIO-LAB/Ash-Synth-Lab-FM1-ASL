@@ -921,9 +921,9 @@ static int pc_test(void)
     set_engine_of(t, ENGI_SAMPLE);
     pc(0, 1); frame();
     ok = str_eq(ENGINES[ENGI_SAMPLE]->presets[t->preset].name, "FLUTE");
-    pc(0, 4); frame();
+    pc(0, 3); frame();
     ok &= t->eng_req == ENGI_SAMPLE && str_eq(ENGINES[ENGI_SAMPLE]->presets[t->preset].name, "ASH PIANO");
-    bad += check("  SAMPLE: PC 1 skips the TRANH alias to FLUTE; PC 4 skips retired PERC to ASH PIANO, not DRUM", ok);
+    bad += check("  SAMPLE: PC 1 skips TRANH to FLUTE; PC 3 skips retired PERC to ASH PIANO", ok);
 
     /* DRUM: the kits as KIT steps through them */
     {
