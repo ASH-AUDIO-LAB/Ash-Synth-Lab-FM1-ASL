@@ -718,15 +718,22 @@ static void cursor_set(int32_t c)
     ui.entry_open = 0;
 }
 
-static void cursor_fix(void)                           /* LEN changed: keep cursor and bank in valid range */
+static void cursor_fix(void)                           /* LEN changed: keep cursor and viewport bank in range */
 {
     uint32_t len = TSEL->p[P_SLEN] > 0 ? (uint32_t)TSEL->p[P_SLEN] : 1u;
+    uint32_t pages;
     if (len > NSTEP)
         len = NSTEP;
-    if (ui.cursor >= len)
+    if (ui.cursor >= len) {
         cursor_set((int32_t)len - 1);
-    else if (ui.bank != ui.cursor / 16u)
-        ui.bank = (uint8_t)(ui.cursor / 16u);
+        return;
+    }
+    /* The viewport may follow the playhead independently of the edit cursor.
+     * Only clamp it when LEN removes that page; cursor_set() handles actual
+     * cursor moves and selects their page. */
+    pages = (len + 15u) / 16u;
+    if (ui.bank >= pages)
+        ui.bank = (uint8_t)(pages - 1u);
 }
 
 /* COLOR's value v (the menu, the editor): a built-in palette, or CUSTOM when one is stored */
