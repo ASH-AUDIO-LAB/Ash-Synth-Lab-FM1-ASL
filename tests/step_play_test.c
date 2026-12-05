@@ -123,6 +123,33 @@ int main(void)
         bad += check("melodic grid: pressing an active step removes that note",
             t->step[16].n == 0 && t->step[16].time == ST_REST);
     }
+    /* All four melodic-grid pages are reachable; navigation wins over a
+     * simultaneous white-key press and never edits the destination page. */
+    {
+        uint32_t pgdn = 27u, pgup = 27u;
+        for (uint32_t k = 0; k < 27u; k++) {
+            if (key_black(k) && key_place(k) == GK_PGDN) pgdn = k;
+            if (key_black(k) && key_place(k) == GK_PGUP) pgup = k;
+        }
+        ui.bank = 0;
+        bad += check("melodic grid: page navigation keys are mapped", pgdn < 27u && pgup < 27u);
+        if (pgdn < 27u && pgup < 27u) {
+            melodic_grid_keys(1u << pgup);
+            bad += check("melodic grid: page 2 navigation", ui.bank == 1u && !t->step[16].n);
+            melodic_grid_keys(1u << pgup);
+            bad += check("melodic grid: page 3 navigation", ui.bank == 2u);
+            melodic_grid_keys(1u << pgup);
+            bad += check("melodic grid: page 4 navigation", ui.bank == 3u);
+            melodic_grid_keys(1u << pgup);
+            bad += check("melodic grid: page 4 upper bound", ui.bank == 3u);
+            melodic_grid_keys(1u << pgdn);
+            bad += check("melodic grid: page down navigation", ui.bank == 2u);
+            ui.bank = 1u;
+            melodic_grid_keys((1u << pgdn) | (1u << grid_key));
+            bad += check("melodic grid: page navigation has priority over simultaneous step press",
+                ui.bank == 0u && !t->step[0].n);
+        }
+    }
     step_t damaged = {0};
     uint8_t safe_note[1] = {72};
     damaged.time = ST_NOTE;
