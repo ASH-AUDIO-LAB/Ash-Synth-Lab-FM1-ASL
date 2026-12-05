@@ -1540,8 +1540,6 @@ static int test_categories(void)
     turn(EN_K4, 20);
     turn(EN_K4, -1);                                    /* ENGINE is the new last mode; step back to OTHER */
     bad += check("  .. right to OTHER and no further (no wrap)", list_mode() == LIST_ENGINE - 1u && str_eq(list_name(list_mode()), "OTHER"));
-    turn(EN_K4, 1);
-    bad += check("  LIST ENGINE: the final browser mode is explicit and labelled", list_mode() == LIST_ENGINE && str_eq(list_name(list_mode()), "ENGINE"));
 #if !FELUCCA_FM4                                           /* (DIGITAL's presets: OTHER's) */
     {
         track_t before = *TSEL;
@@ -1551,6 +1549,8 @@ static int test_categories(void)
                      msg_is("NO SOUNDS IN LIST") && !memcmp(TSEL, &before, sizeof before));
     }
 #endif
+    turn(EN_K4, 1);
+    bad += check("  LIST ENGINE: the final browser mode is explicit and labelled", list_mode() == LIST_ENGINE && str_eq(list_name(list_mode()), "ENGINE"));
     {   /* the settings: the category's byte, unknown = none; FAV clears it */
         persist_t p;
         list_set(1u + CAT_PAD);
@@ -1579,7 +1579,7 @@ static int test_categories(void)
         expected = ENGINES[0]->npresets;
         for (k = 0; k < UP_SLOTS; k++)
             if (up_used(k) && up_engine(k) == 0u) expected++;
-        ok = total == expected && ui_lcat == 0xFFu && !favorites.filter;
+        ok &= total == expected && ui_lcat == 0xFFu && !favorites.filter;
         for (i = 0; i < total; i++) {
             e = preset_at(i, &k);
             ok &= e == 0u || (e == NENGINES && up_engine(k) == 0u);
