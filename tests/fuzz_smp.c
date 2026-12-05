@@ -15,6 +15,7 @@ static int grain_partial_tail_guard(void)
 {
     smp_user_hdr_t *h;
     smp_zone_t *z;
+    gr_part_t *P;
     uint32_t i;
     reset();
     memset(host_samples[2], 0x5A, sizeof host_samples[2]);
@@ -43,6 +44,9 @@ static int grain_partial_tail_guard(void)
     trk_note_on(&trk[0], 60u, 100u);
     for (i = 0; i < 640u; i++)
         grain_block(&trk[0]);
+    P = gr_of(&trk[0]);
+    if (!P->zcnt[0] || P->zdone[0] != P->zcnt[0])
+        return 0;
     reset();
     memset(eng_mem, 0, sizeof eng_mem);
     memset(eng_mem_owner, 0, sizeof eng_mem_owner);
