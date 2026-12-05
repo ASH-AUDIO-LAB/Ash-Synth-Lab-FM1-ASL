@@ -2,7 +2,7 @@ name: Build FM-1 firmware
 
 on:
   push:
-    branches: [main]
+    branches: [main, ash-synth-lab/next-batch]
   pull_request:
     branches: [main]
   workflow_dispatch:
