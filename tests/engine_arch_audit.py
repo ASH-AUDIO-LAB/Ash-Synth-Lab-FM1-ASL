@@ -61,6 +61,8 @@ def main():
             "GRAIN: render block is not clamped to its stack accumulator")
     require(errors, grain, r"if\s*\(span\s*\+\s*3u\s*>\s*n\)",
             "GRAIN: short source zones are not fitted before grain playback")
+    require(errors, grain, r"i\s*<\s*GR_SEG\s*&&\s*pos\s*\+\s*i\s*<\s*z->n",
+            "GRAIN: final partial seek-index segment can decode beyond its sample zone")
     require(errors, grain, r"ENG_MEM_FITS\(\"GRAIN\",\s*sizeof\(gr_part_t\)\)",
             "GRAIN: part-state memory assertion missing")
     require(errors, engines, r"\.poly\s*=\s*GR_POLY[\s\S]*?\.block\s*=\s*grain_block[\s\S]*?\.mem\s*=\s*sizeof\(gr_part_t\)",
