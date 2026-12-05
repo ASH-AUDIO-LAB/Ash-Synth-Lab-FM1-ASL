@@ -137,19 +137,26 @@ static inline const smp_zone_t *smp_zone(uint32_t zi)
 
 /* voice: ph[0] position (samples), ph[1] fraction Q16, s[0] predictor, s[1] step
  * index, s[2] previous sample, s[3] current sample, s[4] zone, s[5] step Q16 */
+/* IMA ADPCM nibble update. Use sign masks instead of three data-dependent
+ * branches; exact shift/add rounding is retained from the reference decoder. */
+static inline void sample_decode_code(voice_t *v, uint32_t code)
+{
+    int32_t step = IMA_STEP[(uint32_t)v->s[1] <= 88u ? v->s[1] : 88];
+    int32_t vd = step >> 3;
+    int32_t sign;
+    vd += step & -(int32_t)((code >> 2) & 1u);
+    vd += (step >> 1) & -(int32_t)((code >> 1) & 1u);
+    vd += (step >> 2) & -(int32_t)(code & 1u);
+    sign = -(int32_t)(code >> 3);
+    v->s[0] = clamp(v->s[0] + ((vd ^ sign) - sign), -32768, 32767);
+    v->s[1] = clamp(v->s[1] + IMA_IDX[code & 7u], 0, 88);
+}
+
 static inline int32_t sample_next(const smp_zone_t *z, voice_t *v, int loop)
 {
     uint32_t pos = v->ph[0], b = SMP_DATA[z->off + (pos >> 1)];
     uint32_t code = (pos & 1u) ? (b >> 4) : (b & 15u);
-    int32_t step = IMA_STEP[(uint32_t)v->s[1] <= 88u ? v->s[1] : 88], vd = step >> 3;
-    if (code & 4u)
-        vd += step;
-    if (code & 2u)
-        vd += step >> 1;
-    if (code & 1u)
-        vd += step >> 2;
-    v->s[0] = clamp(v->s[0] + ((code & 8u) ? -vd : vd), -32768, 32767);
-    v->s[1] = clamp(v->s[1] + IMA_IDX[code & 7u], 0, 88);
+    sample_decode_code(v, code);
     pos++;
     if (pos > z->le && z->looped && loop) {
         pos = z->ls;
