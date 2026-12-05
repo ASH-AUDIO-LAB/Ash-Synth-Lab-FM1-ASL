@@ -90,12 +90,32 @@ def main():
         if edit is None:
             errors.append(f"{engine}: editable control schema missing before preset table")
             continue
-        control_count = len(re.findall(r"^\s*\{", edit.group(1), re.M))
+        field_bounds = re.findall(
+            r'^\s*\{"[^"]+",\s*\w+,\s*(-?\d+),\s*(-?\d+|[A-Z_]\\w*(?:\\s*[+-]\\s*[A-Z_0-9]+)*)',
+            edit.group(1),
+            re.M,
+        )
+        control_count = len(field_bounds)
+        if control_count != len(re.findall(r"^\s*\{", edit.group(1), re.M)):
+            errors.append(f"{engine}: could not read every editable control's numeric bounds")
         for name, params, *_ in entries:
             if len(params) != control_count:
                 errors.append(
                     f"{bank}/{name}: {len(params)} preset values for {control_count} engine controls"
                 )
+            for index, value in enumerate(params[:control_count]):
+                try:
+                    number = int(value)
+                    lower = int(field_bounds[index][0])
+                    upper_text = field_bounds[index][1]
+                    upper = int(upper_text) if re.fullmatch(r"-?\\d+", upper_text) else None
+                    if number < lower or (upper is not None and number > upper):
+                        errors.append(
+                            f"{bank}/{name}: control {index} value {number} outside "
+                            f"{lower}..{upper if upper is not None else 'dynamic'}"
+                        )
+                except (ValueError, IndexError):
+                    errors.append(f"{bank}/{name}: invalid numeric value for control {index}")
             if not name.strip():
                 errors.append(f"{bank}: empty preset name")
 
