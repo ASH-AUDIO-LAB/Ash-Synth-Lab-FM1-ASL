@@ -4,7 +4,7 @@
 # Host tests of the Felucca sources (no hardware). Run from the repo root after ./build.sh:
 #   tests/run_tests.sh
 #
-# ASH sound-bank static audit (tests/ash_sound_audit.py): expected counts, unique labels and parameter vectors,
+# ASH sound-bank static audit (tests/ash_sound_audit.py): fixed-bank counts and schemas plus the data-driven SAMPLE generator table, unique labels and parameter vectors,
 #                   ADSR / FX bounds, voice-mode flags, phrase indices, preset-vector/control-schema alignment, numeric parameter limits (including symbolic enum values), descriptor links and engine registry wiring;
 #                   not a substitute for listening.
 # Regression suite (tests/regress.c, tests/target_budget.py; details at the top of regress.c):
