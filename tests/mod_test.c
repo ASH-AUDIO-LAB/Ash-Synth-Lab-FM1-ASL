@@ -140,6 +140,17 @@ static void test_engine_control_contract(void)
                       md->min == d->min && md->max == d->max &&
                       md->fmt == d->fmt && md->names == d->names);
             }
+            for (q = 0; q < 4u; q++) {
+                uint32_t id = ENGINES[e]->knob[q], z;
+                const param_desc_t *d = id < P_COUNT ? track_desc(t, id) : 0;
+                snprintf(label, sizeof label, "%s preset %u KNOB %u resolves in active mode",
+                         required[i], (unsigned)k + 1u, (unsigned)q + 1u);
+                check(label, d && d->label && d->max > d->min);
+                for (z = 0; z < q; z++) {
+                    snprintf(label, sizeof label, "%s physical knobs do not collide", required[i]);
+                    check(label, id != ENGINES[e]->knob[z]);
+                }
+            }
         }
             for (q = 0; q < 8u; q++)
                 t->p[P_E0 + q] = ENGINES[e]->edit[q].def;
