@@ -186,8 +186,10 @@ class CommandLineFixtures(unittest.TestCase):
     def test_missing_budget_file_warns_but_passes(self):
         self.budget.unlink()
         result = self.cli()
-        self.assert_status(result, 0)
-        self.assertEqual(result.stdout.count("no budget"), len(self.required) - len(ESTIMATOR["ONE_CORE"]))
+        self.assert_status(result, 1)
+        self.assertEqual(result.stdout.count("no budget"), len(self.required) - len(ESTIMATOR["ONE_CORE"]) - 2)
+        self.assertIn("FAIL required baseline missing for ash_eq_sample", result.stdout)
+        self.assertIn("FAIL required baseline missing for ash_eq_track_block", result.stdout)
         self.assertFalse(self.budget.exists())
 
     def test_undecoded_back_edge_fails_without_rewriting(self):
