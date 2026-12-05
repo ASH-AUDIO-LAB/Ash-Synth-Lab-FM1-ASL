@@ -611,6 +611,8 @@ static void test_midi(void)
     blocks(1);
     check("USB: ROUT SEL: CC1 on ch 7 -> the selected track (2)", trk[1].mw == 55 && trk[2].mw == 0);
     song.g[G_ROUTE] = 0;
+    blocks(1);                                  /* apply the route change before setting the unrelated part */
+    trk[1].mw = 55;                             /* another channel's controller must survive ch 1's reset */
     trk[0].at = 37; trk[0].ex_off = 19;          /* latched modulation sources */
     pkt(0xB0, 121, 0);                           /* reset all controllers */
     blocks(1);
