@@ -338,9 +338,12 @@ static void ash_eq_tests(void)
               ash_eq_track_state[0][0][0] > 0 && ash_eq_track_state[0][1][0] < 0);
         memset(ash_eq_track[0], 0, sizeof ash_eq_track[0]);
         ash_eq_track_block(&trk[0], flatbuf, 64u, 0u);
-        check("ASH EQ: returning a track to flat is transparent and clears stale filter state",
-              !memcmp(flatbuf, (int32_t[64]){[0 ... 63] = 100000000}, sizeof flatbuf) &&
-              !memcmp(ash_eq_track_state[0][0], (int32_t[4]){0}, sizeof ash_eq_track_state[0][0]));
+        ok = 1;
+        for (i = 0; i < 64u; i++)
+            ok &= flatbuf[i] == 100000000;
+        for (i = 0; i < 4u; i++)
+            ok &= ash_eq_track_state[0][0][i] == 0;
+        check("ASH EQ: returning a track to flat is transparent and clears stale filter state", ok);
     }
 }
 
