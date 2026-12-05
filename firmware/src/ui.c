@@ -824,6 +824,27 @@ static void go_home(void)
     help_start();
 }
 
+/* A track or engine can change without changing the current page (MIDI AUTO
+ * SELECT, PRESETS, quick engine select). Reconcile engine-specific pages at
+ * that boundary so the UI never keeps drawing a page hidden for the new part. */
+static void page_reconcile(void)
+{
+    uint32_t fam, i;
+    if (ui.home || page_visible(ui.page))
+        return;
+    fam = cur_page()->fam;
+    for (i = 0; i < NPAGES; i++)
+        if (PAGES[i].fam == fam && page_visible(i))
+            break;
+    if (i < NPAGES) {
+        ui.page = (uint8_t)i;
+        ui.fam_last[fam] = ui.page;
+        page_entered();
+    } else {
+        go_home();
+    }
+}
+
 /* HOME tapped (1.2): HOME -> MIXER (up to 1.1.5 GLO's first page) -> CLOCK (up to 1.1.5 GLO > GLOBAL) -> HOME; from any
  * other page HOME. HOME's pages are FAM_TRK's, in PAGES order, always from the first (none remembered). Held: the menu
  * (ui_input) */
@@ -1540,19 +1561,7 @@ static void track_defaults(track_t *t)
 static void select_engine(uint32_t e)
 {
     set_engine(e);
-    if (!ui.home && !page_visible(ui.page)) {
-        uint32_t fam = cur_page()->fam, i;
-        for (i = 0; i < NPAGES; i++)
-            if (PAGES[i].fam == fam && page_visible(i))
-                break;
-        if (i < NPAGES) {
-            ui.page = (uint8_t)i;
-            ui.fam_last[fam] = ui.page;
-            page_entered();
-        } else {
-            go_home();
-        }
-    }
+    page_reconcile();
     ui_say("ENGINE ", ENGINES[TSEL->eng_req]->name);
     ui.force = 1;
 }
@@ -1810,6 +1819,7 @@ static void track_select(uint32_t i)
     ui.bank = 0;
     follow.hold = 0;                             /* (1.6, #242: the roll follows the new track's playhead) */
     sync_reload = 1;
+    page_reconcile();
     ui.force = 1;
 }
 
