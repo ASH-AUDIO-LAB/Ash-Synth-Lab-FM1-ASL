@@ -31,7 +31,7 @@ def numbers(value):
 
 def audit_sample_generator(source, errors):
     """Validate the data-driven SAMPLE bank independently of the fixed C preset arrays."""
-    sets_match = re.search(r"^CC0_SETS\\s*=\\s*(\\[[\\s\\S]*?^\\])", source, re.M)
+    sets_match = re.search(r"^CC0_SETS\\s*=\\s*(\\[[^\\n]*\\])", source, re.M)
     profiles_match = re.search(r"^\\s*ash\\s*=\\s*(\\[[\\s\\S]*?^\\s*\\])", source, re.M)
     if sets_match is None or profiles_match is None:
         errors.append("SAMPLE: generator set list or ASH profile table missing")
