@@ -1231,6 +1231,8 @@ static uint32_t chain_prepare(void)
     uint32_t i, k, j, used = 0;
     if (transport_busy())
         return 2;
+    if (seq_step_recording())
+        return 3;                         /* STEP REC edits the live pattern, not SONG's prepared copies */
     if (!chain_valid(&chain_config) || !chain_config.count)
         return 1;
     for (i = 0; i < chain_config.count; i++)            /* the slots the lanes play (not the silent ones) */
@@ -1239,7 +1241,7 @@ static uint32_t chain_prepare(void)
             if (s >= 4u || ((used >> s) & 1u))
                 continue;
             if (!project_used(s))
-                return 3u + s;
+                return 4u + s;
             used |= 1u << s;
         }
     chain.config = chain_config;
