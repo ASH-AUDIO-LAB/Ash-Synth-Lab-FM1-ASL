@@ -37,6 +37,10 @@ def main():
     fm6 = read("firmware/src/eng_fm6.c")
     fm6_core = read("firmware/src/fm6_core.c")
     sample_engine = read("firmware/src/eng_sample.c")
+    formant = read("firmware/src/eng_formant.c")
+    drum = read("firmware/src/eng_drum.c")
+    slice_engine = read("firmware/src/eng_slice.c")
+    adpcm = read("firmware/src/eng_adpcm.c")
     drum_engine = read("firmware/src/eng_drum.c")
     engines = read("firmware/src/engines.c")
 
@@ -55,6 +59,17 @@ def main():
 
     require(errors, grain, r"voice_amp\(y,\s*m,\s*i\)\s*\*\s*2",
             "GRAIN: output scaling must not left-shift a possibly negative voice sample")
+
+    require(errors, formant, r"\\(x\\s*\\*\\s*64\\)",
+            "FORMANT: signed resonator input must not use a negative left shift")
+    require(errors, formant, r"voice_amp\\(s,\\s*m,\\s*i\\)\\s*\\*\\s*2",
+            "FORMANT: output scaling must not left-shift a possibly negative sample")
+    require(errors, drum, r"voice_amp\\(soft_knee\\([\\s\\S]*?\\)\\s*,\\s*m,\\s*i\\)\\s*\\*\\s*2",
+            "DRUM: output scaling must not left-shift a possibly negative sample")
+    require(errors, slice_engine, r"voice_amp\\(v->s\\[7\\],\\s*m,\\s*i\\)\\s*\\*\\s*2",
+            "SLICE: output scaling must not left-shift a possibly negative sample")
+    require(errors, adpcm, r"voice_amp\\(s,\\s*m,\\s*i\\)\\s*\\*\\s*\\(1\\s*<<\\s*ADP_VOL_SH\\)",
+            "ADPCM: output scaling must not left-shift a possibly negative sample")
 
     # GRAIN: bounded polyphony, bounded grain count, bounded ADPCM work and
     # a bounded seek-index / reverse-window allocation per part.
