@@ -208,10 +208,10 @@ def main():
         registry_body = registry.group(1)
         for bank in EXPECTED:
             engine = bank.replace("_PRESETS", "")
-            refs = re.findall(rf"\b&{engine}\b", registry_body)
+            refs = re.findall(rf"&{engine}\b", registry_body)
             if len(refs) != 1:
                 errors.append(f"{engine}: expected exactly one engine registry entry, found {len(refs)}")
-        sample_refs = re.findall(r"\b&ENG_SAMPLE\b", registry_body)
+        sample_refs = re.findall(r"&ENG_SAMPLE\b", registry_body)
         if len(sample_refs) != 1:
             errors.append(f"ENG_SAMPLE: expected exactly one registry entry, found {len(sample_refs)}")
 
