@@ -78,20 +78,20 @@ def main():
     for bank in EXPECTED:
         engine = bank.replace("_PRESETS", "")
         descriptor = re.search(
-            rf"static const engine_t {engine}\\s*=\\s*\\{{([\\s\\S]*?)\\n\\}};",
+            rf"static const engine_t {engine}\s*=\s*\{{([\s\S]*?)\n\}};",
             source,
         )
         if descriptor is None:
             errors.append(f"{engine}: engine descriptor missing")
             continue
         body = descriptor.group(1)
-        if not re.search(rf"\\.presets\\s*=\\s*{bank}\\b", body):
+        if not re.search(rf"\.presets\s*=\s*{bank}\b", body):
             errors.append(f"{engine}: descriptor does not reference {bank}")
-        if not re.search(rf"\\.npresets\\s*=\\s*NELEM\\({bank}\\)", body):
+        if not re.search(rf"\.npresets\s*=\s*NELEM\({bank}\)", body):
             errors.append(f"{engine}: preset count is not tied to NELEM({bank})")
 
     registry = re.search(
-        r"static const engine_t \\*const ENGINES\\[NENGINES\\]\\s*=\\s*\\{([\\s\\S]*?)\\n\\};",
+        r"static const engine_t \*const ENGINES\[NENGINES\]\s*=\s*\{([\s\S]*?)\n\};",
         source,
     )
     if registry is None:
@@ -100,10 +100,10 @@ def main():
         registry_body = registry.group(1)
         for bank in EXPECTED:
             engine = bank.replace("_PRESETS", "")
-            refs = re.findall(rf"\\b&{engine}\\b", registry_body)
+            refs = re.findall(rf"\b&{engine}\b", registry_body)
             if len(refs) != 1:
                 errors.append(f"{engine}: expected exactly one engine registry entry, found {len(refs)}")
-        sample_refs = re.findall(r"\\b&ENG_SAMPLE\\b", registry_body)
+        sample_refs = re.findall(r"\b&ENG_SAMPLE\b", registry_body)
         if len(sample_refs) != 1:
             errors.append(f"ENG_SAMPLE: expected exactly one registry entry, found {len(sample_refs)}")
 
