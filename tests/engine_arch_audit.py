@@ -149,9 +149,9 @@ def main():
     if order is None:
         errors.append("engine registry: ENGINE_ORDER missing")
     else:
-        body = re.sub(r"(?m)^\s*#if[\s\S]*?^\s*#endif\s*$", "", order.group(1))
+        body = re.sub(r"(?ms)^\s*#if\b.*?^\s*#endif\s*$", "", order.group(1))
         body = re.sub(r"/\*[\s\S]*?\*/", "", body)
-        values = [int(x) for x in re.findall(r"(?m)^\s*(\d+)\s*,", body)]
+        values = [int(x) for x in re.findall(r"\b\d+\b", body)]
         if values != expected_order:
             errors.append(f"engine order: expected {expected_order}, found {values}")
 
