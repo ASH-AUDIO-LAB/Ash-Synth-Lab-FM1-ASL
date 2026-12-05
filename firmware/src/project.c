@@ -284,8 +284,8 @@ static void proj_trk_from_v2(proj_trk_t *d, const proj_trk_v2_t *s)
 static void proj_drums_to_part(project_t *q)
 {
     proj_trk_t *d = &q->t[NTRK - 1u];
-    if (q->parts == NPART)
-        return;
+    if (q->parts != 0u)
+        return;                                  /* only the historical zero means the retired GM drum part */
     d->engine = ENGI_DRUM;                      /* DRUM's first kit: independent of today's power-on drum sound */
     d->preset = PROJ_DEF_KEEP;
     d->p[P_LEVEL] = (int16_t)clamp(q->g[G_DRLVL], 0, 127);   /* the drum part's level and reverb send */
