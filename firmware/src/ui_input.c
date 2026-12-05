@@ -721,16 +721,24 @@ static int live_rec_sel(void)
 static void step_rec_toggle(void)
 {
     uint32_t bit = 1u << song.sel, f;
+    uint8_t was_step = (step_record_mask & bit) != 0u;
     track_t *t = TSEL;
     if (!roll_on()) { ui_message("OPEN SEQ STEP"); return; }
     if (chain_busy()) { ui_message("STOP SONG FIRST"); return; }
+    if (seq_counting()) { ui_message("WAIT FOR COUNT-IN"); return; }
     if (fm1_in.notes || t->nheld) { ui_message("RELEASE KEYS"); return; }
     f = motion_guard();
     step_record_mask ^= (uint8_t)bit;
     song.rec |= (uint8_t)bit;
     t->rh_n = t->rskip_n = 0;
+    t->rh_ties = 0;
     ui.entry_open = 0;
     motion_unguard(f);
+    /* Leaving cursor-entry mode while stopped means LIVE REC must actually
+     * start recording; use the normal transport request so count-in/clock
+     * handling remains centralized in seq.c. */
+    if (was_step && !(song.playing || seq_counting()) && !chain_busy())
+        transport_req = 1u;
     ui.force = 1;
     ui_message(step_record_mask & bit ? "STEP REC" : "LIVE REC");
 }
