@@ -89,6 +89,32 @@ int main(void)
     bad += check("step live: STEP REC continues when transport stopped", t->step[ui.cursor ? ui.cursor-1 : 15].n && !song.playing);
     seq_start();
     bad += check("step live: PLAY retains explicit STEP REC", step_record_mask == 1 && !rec_on(t));
+
+    /* ASH melodic grid: the 16 white keys edit the last LIVE note on the
+     * selected 16-step page; black page keys remain navigation only. */
+    seq_stop();
+    t->p[P_SLEN] = 64;
+    memset(t->step, 0, sizeof t->step);
+    seq_set_last_note(t, 72);
+    ui.bank = 1;
+    uint32_t grid_key = 27;
+    for (uint32_t k = 0; k < 27u; k++)
+        if (!key_black(k) && key_place(k) == 0u) { grid_key = k; break; }
+    bad += check("melodic grid: test finds first white step key", grid_key < 27u);
+    if (grid_key < 27u) {
+        melodic_grid_keys(1u << grid_key);
+        bad += check("melodic grid: page 2 writes last LIVE note at step 16",
+            t->step[16].n == 1 && t->step[16].note[0] == 72 && ui.cursor == 16);
+        melodic_grid_keys(1u << grid_key);
+        bad += check("melodic grid: pressing an active step removes that note",
+            t->step[16].n == 0 && t->step[16].time == ST_REST);
+    }
+    step_t damaged = {0};
+    uint8_t safe_note[1] = {72};
+    damaged.time = ST_NOTE;
+    damaged.n = 255u;
+    step_toggle(t, &damaged, safe_note, 1u);
+    bad += check("melodic grid: malformed note count is bounded to four", damaged.n <= 4u);
     puts(bad ? "STEP PLAY FAILED" : "step play test passed");
     return bad != 0;
 }
