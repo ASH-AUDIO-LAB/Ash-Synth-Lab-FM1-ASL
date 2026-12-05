@@ -22,6 +22,7 @@ Current development branch: `ash-synth-lab/next-batch` (validation PR #3 is draf
 - The sequencer footer identifies LIVE / REC / STEP and displays loop steps plus exact 4/4 bar length using all ten stored divisions. STEP note entry is preserved; ACC toggles the optional 16-step grid.
 - ENV + black key engine selection and the OCT- + OCT+ EQ shortcut are now implemented in source, with regression tests added.
 - Four fixed EQ bands (60 Hz, 250 Hz, 2.5 kHz and 10 kHz), ±12 dB, are implemented per track and on MASTER. EQ settings are stored in the PER5 device-settings record (per physical part, across projects); older PER4 settings migrate flat.
+- PRESETS > LIST now includes an ENGINE scope: factory and user presets are filtered to the selected track's engine without changing preset records or the existing settings format; legacy firmware treats the 0xFF sentinel as ALL.
 - The editor mock is being synchronised with the firmware preset banks.
 - The latest automated run must still confirm the new control and EQ code. No installable artifact is approved yet.
 - The firmware has not been installed or physically tested on the user's FM-1.
@@ -90,9 +91,8 @@ This is an audit of existing mappings plus a regression test, not a claim that t
 
 - Audit and curate all eleven ASH banks: fixed-bank preset counts now have regression checks; still review each preset for validity, distinctness and musical usefulness. SAMPLE remains data-driven and must use only available samples.
 - Validate every preset value against engine parameter ranges and category-table lengths.
-- Finish engine-scoped preset browsing while preserving factory presets, user presets, project compatibility and the editor protocol.
 - Run the new ENV engine-selection, OCT EQ hold-timing, EQ numeric-limit and per-track LIVE-note regression tests; fix any failures and check conflicts with existing layers, quick actions and MIDI.
-- Measure the new EQ's combined target CPU cost and record an explicit budget; host tests now check all four bands' boost/cut response, flat bit-transparency, stereo-state isolation, state clearing and full-scale headroom. Verify settings migration and persistence.
+- Record an explicit target CPU budget for the EQ once the target disassembly run completes; host audio tests now check all four bands' boost/cut response, flat bit-transparency, stereo-state isolation, state clearing and full-scale headroom. Verify settings migration and persistence.
 - Extend regression coverage for bank boundaries, simultaneous key presses, preset recall and backwards compatibility.
 - Synchronise the web editor/mock and documentation with ASH SYNTH LAB / ASH AUDIO LAB.
 
