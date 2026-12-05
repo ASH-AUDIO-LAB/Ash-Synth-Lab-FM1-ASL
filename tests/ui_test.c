@@ -1451,12 +1451,12 @@ static int test_categories(void)
     /* ASH SYNTH LAB: pin the intended bank sizes so a generated/header change cannot silently
      * truncate a family or expose a mismatched preset table. Original presets stay first. */
     bad += check("ASH banks: all eleven families retain their planned preset counts",
-                 ENGINES[0]->npresets == 20u && ENGINES[2]->npresets == 10u &&
-                 ENGINES[3]->npresets == 10u && ENGINES[4]->npresets == SMP_NPRESETS &&
-                 ENGINES[5]->npresets == 9u && ENGINES[6]->npresets == 10u &&
-                 ENGINES[7]->npresets == 10u && ENGINES[8]->npresets == 8u &&
-                 ENGINES[9]->npresets == 14u && ENGINES[11]->npresets == 10u &&
-                 ENGINES[12]->npresets == 16u);
+                 ENGINES[0]->npresets == 24u && ENGINES[2]->npresets == 24u &&
+                 ENGINES[3]->npresets == 24u && ENGINES[4]->npresets == SMP_NPRESETS &&
+                 ENGINES[5]->npresets == 24u && ENGINES[6]->npresets == 24u &&
+                 ENGINES[7]->npresets == 24u && ENGINES[8]->npresets == 24u &&
+                 ENGINES[9]->npresets == 24u && ENGINES[11]->npresets == 24u &&
+                 ENGINES[12]->npresets == 24u);
     /* ASH SYNTH LAB: validate the complete shared preset payload, not just EDIT controls. */
     ok = 1;
     {
@@ -1505,7 +1505,13 @@ static int test_categories(void)
                  preset_cat(4u, 5u) == CAT_KEYS && preset_cat(4u, 6u) == CAT_KEYS &&
                  preset_cat(4u, 7u) == CAT_FX && preset_cat(4u, 8u) == CAT_PAD &&
                  preset_cat(4u, 9u) == CAT_PAD && preset_cat(4u, 10u) == CAT_LEAD &&
-                 preset_cat(4u, 11u) == CAT_FX && preset_cat(4u, 12u) == CAT_DRUM);
+                 preset_cat(4u, 11u) == CAT_FX && preset_cat(4u, 12u) == CAT_DRUM &&
+                 preset_cat(4u, 13u) == CAT_BASS && preset_cat(4u, 14u) == CAT_PAD &&
+                 preset_cat(4u, 15u) == CAT_BASS && preset_cat(4u, 16u) == CAT_FX &&
+                 preset_cat(4u, 17u) == CAT_BASS && preset_cat(4u, 18u) == CAT_BASS &&
+                 preset_cat(4u, 19u) == CAT_KEYS && preset_cat(4u, 20u) == CAT_FX &&
+                 preset_cat(4u, 21u) == CAT_LEAD && preset_cat(4u, 22u) == CAT_LEAD &&
+                 preset_cat(4u, 23u) == CAT_FX);
 #if FELUCCA_ADPCM
     {   /* 1.8: ADPCM (engine 14, no row of its own) keeps its favourites in settings byte [15][13], through a round trip */
         persist_t p;
