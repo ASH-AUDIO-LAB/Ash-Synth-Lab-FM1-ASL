@@ -215,7 +215,7 @@ static void sample_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, cons
         }
     } else {
         uint32_t slot = (zi >> 5) & 3u, zone = zi & 31u;
-        if (slot >= SMP_USER_SLOTS || zone >= 16u || zone >= usr_nz[slot]) {
+        if ((zi & 0x7F90u) || slot >= SMP_USER_SLOTS || zone >= 16u || zone >= usr_nz[slot]) {
             v->active = 0;
             return;
         }
