@@ -854,6 +854,10 @@ static void keyboard_block(void)
                 kb_note[k] = (uint8_t)kb_map(&trk[kb_trk[k]], k);
             if (kb_note[k] == KB_SILENT)
                 continue;
+            /* The ASH melodic grid uses the last note actually played live,
+             * not the last note typed into the cursor while STEP REC is active. */
+            if (!((step_record_mask >> kb_trk[k]) & 1u) && !drum_track(&trk[kb_trk[k]]))
+                seq_set_last_note(&trk[kb_trk[k]], kb_note[k]);
             key_on(k, &trk[kb_trk[k]]);
 #ifdef FM1_INPUT_LAT
             kb_lat(k);
