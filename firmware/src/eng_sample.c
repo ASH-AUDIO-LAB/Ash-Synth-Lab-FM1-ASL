@@ -196,16 +196,34 @@ static void sample_note_on(track_t *t, voice_t *v)
 static void sample_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, const vmod_t *m)
 {
     const int16_t *p = t->p;
-    const smp_zone_t *z = smp_zone((uint32_t)v->s[4]);
-    uint32_t i, frac = v->ph[1];
-    int32_t d16 = clamp(m->pitch16 + p[P_E1] * 16 - z->root16, -1536, 576);   /* <= 3 octaves up: bounded decode load */
-    uint32_t r = pow2_q16(d16), stepq = (r >> 8) * (z->rate >> 8);   /* Q16 samples per output */
-    int32_t bits = p[P_E2], lp = 4000 + ((clamp((p[P_E4] << 8) + m->cutoff, 0, 127 << 8) * 28767) >> 15);
-    int32_t drv = p[P_E6], sh = bits / 10;
+    uint32_t zi = (uint32_t)v->s[4], i, frac = v->ph[1];
+    const smp_zone_t *z;
+    int32_t lp = 4000 + ((clamp((p[P_E4] << 8) + m->cutoff, 0, 127 << 8) * 28767) >> 15);
+    int32_t bits = p[P_E2], drv = p[P_E6], sh = bits / 10, d16;
+    uint32_t r, stepq;
     if (v->s[6] == 2) {                               /* no sample data: the sine at the note's pitch + TUNE */
         smp_sine(out, n, m, p[P_E1] * 16, lp, &v->ph[0], &v->s[7]);
         return;
     }
+    /* A voice normally receives its zone in sample_note_on. Validate the stored index before
+     * dereferencing it: an interrupted/corrupt state or a future slot-layout change must end the
+     * voice cleanly rather than reading beyond SMP_ZONES / usr_zone. */
+    if (zi < 0x8000u) {
+        if (zi >= NELEM(SMP_ZONES)) {
+            v->active = 0;
+            return;
+        }
+    } else {
+        uint32_t slot = (zi >> 5) & 3u, zone = zi & 31u;
+        if (slot >= SMP_USER_SLOTS || zone >= 16u || zone >= usr_nz[slot]) {
+            v->active = 0;
+            return;
+        }
+    }
+    z = smp_zone(zi);
+    d16 = clamp(m->pitch16 + p[P_E1] * 16 - z->root16, -1536, 576);   /* <= 3 octaves up: bounded decode load */
+    r = pow2_q16(d16);
+    stepq = (r >> 8) * (z->rate >> 8);   /* Q16 samples per output */
     if (v->s[6] || !z->n) {
         v->active = 0;
         return;
