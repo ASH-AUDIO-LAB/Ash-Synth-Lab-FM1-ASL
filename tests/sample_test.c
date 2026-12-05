@@ -172,6 +172,26 @@ static int pitch_ok(const char *what, uint32_t note)
     return ok;
 }
 
+/* A stale/corrupt per-voice zone must end safely before any zone-table dereference. */
+static int invalid_zone_guard(uint32_t zi)
+{
+    track_t *t = &trk[0];
+    voice_t *v;
+    int32_t o[2 * CTL];
+    host_tracks_init();
+    host_preset(t, ENGI_SAMPLE, 0);
+    t->p[P_E0] = 0;
+    t->p[P_ATK] = 0;
+    t->p[P_SUS] = 127;
+    trk_note_on(t, 60, 100);
+    v = voice_of(t, 60);
+    if (!v)
+        return 0;
+    v->s[4] = (int32_t)zi;
+    mix_block(o, CTL);
+    return !v->active;
+}
+
 int main(int argc, char **argv)
 {
     static const uint8_t NOTES[] = {36, 45, 48, 55, 59, 60, 64, 69, 72, 79, 84, 96};
@@ -306,6 +326,10 @@ int main(int argc, char **argv)
         render(ENGI_SAMPLE, (int16_t)SMP_NSETS, 60, 0, &zone);
         check("USR1: recovered slot selects its middle-C zone again", zone == 0x8000 + 2);
     }
+    check("SAMPLE: corrupt built-in zone index ends the voice without an out-of-bounds read",
+          invalid_zone_guard(0x7FFFu));
+    check("SAMPLE: corrupt user-slot index ends the voice without an out-of-bounds read",
+          invalid_zone_guard(0x8000u | (3u << 5)));
     printf("sample: %s\n", fails ? "FAILED" : "all checks ok");
     return fails != 0;
 }
