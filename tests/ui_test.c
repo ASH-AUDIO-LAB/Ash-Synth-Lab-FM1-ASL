@@ -10430,6 +10430,7 @@ static int test_ash_melodic_grid(void)
                  ui.bank == 0u && t->step[0].n == 0u);
 
     t->p[P_SLEN] = 48;
+    cursor_set(16);                                      /* begin this three-page case on page 2 */
     tap_key(key_at(1, GK_PGUP));
     bad += check("ASH melodic grid: 48-step loop exposes page 3", ui.bank == 2u);
     tap_key(key_at(0, 0));
