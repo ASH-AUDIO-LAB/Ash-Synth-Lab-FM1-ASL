@@ -129,6 +129,20 @@ int main(void)
     damaged.n = 255u;
     step_toggle(t, &damaged, safe_note, 1u);
     bad += check("melodic grid: malformed note count is bounded to four", damaged.n <= 4u);
+    /* The reset primitive is complete even without a preceding transport stop. */
+    step_record_mask = 1u;
+    song.rec = 1u;
+    for (uint32_t k = 0; k < NTRK; k++) {
+        trk[k].rh_n = 2u;
+        trk[k].rskip_n = 3u;
+        trk[k].rh_ties = 1u;
+    }
+    seq_record_modes_reset();
+    bad += check("record reset: clears arming and all four held-note buffers on its own",
+        !step_record_mask && !song.rec &&
+        !trk[0].rh_n && !trk[1].rh_n && !trk[2].rh_n && !trk[3].rh_n &&
+        !trk[0].rskip_n && !trk[1].rskip_n && !trk[2].rskip_n && !trk[3].rskip_n &&
+        !trk[0].rh_ties && !trk[1].rh_ties && !trk[2].rh_ties && !trk[3].rh_ties);
     /* Loading/creating a project must not inherit the previous project's REC arms. */
     step_record_mask = 1u;
     song.rec = 1u;
