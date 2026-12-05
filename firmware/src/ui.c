@@ -491,12 +491,12 @@ static void chain_play_ui(void)
     uint32_t rc = chain_prepare();
     if (!rc) {
         ui.force = 1;
-    } else if (rc >= 3u) {
+    } else if (rc >= 4u) {
         char b[8] = "A EMPTY";
-        b[0] = (char)('A' + rc - 3u);
+        b[0] = (char)('A' + rc - 4u);
         ui_say("PATTERN ", b);
     } else {
-        ui_message(rc == 1u ? "ADD A SECTION" : "STOP FIRST");
+        ui_message(rc == 1u ? "ADD A SECTION" : rc == 3u ? "EXIT STEP REC" : "STOP FIRST");
     }
 }
 
