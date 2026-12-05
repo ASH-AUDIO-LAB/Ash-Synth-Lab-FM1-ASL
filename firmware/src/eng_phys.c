@@ -233,13 +233,6 @@ static const preset_t PHYS_PRESETS[] = {
     /* SYMP: {MODEL, CHRD, BRIT, DAMP, SYMP, ACC, BUZZ, EXC} */
     {"DRONE STRING", {PM_SYMP, 127, 80, 88, 64, 100, 92, 0}, {0, 100, 127, 90}, 0, 0, FX(0, 10, 20, 50), PAT(3)},
     {"HARP", {PM_SYMP, 8, 62, 74, 60, 90, 0, 0}, {0, 100, 127, 80}, 0, 0, FX(0, 20, 20, 60), PAT(3)},
-    /* ASH SYNTH LAB: tuned resonators and percussive ritual textures. */
-    {"BASALT", {PM_MODAL, 98, 42, 92, 18, 112, 0, 18}, {0, 72, 127, 52}, 0, 0, FX(0, 4, 8, 16), PAT(2)},
-    {"IRON BOWL", {PM_MODAL, 70, 116, 112, 8, 96, 0, 10}, {0, 88, 127, 82}, 0, 0, FX(0, 18, 12, 44), PAT(7)},
-    {"DARK MEMB", {PM_MEMB, 76, 36, 84, 54, 116, 8, 42}, {0, 38, 100, 42}, 0, 0, FX(0, 0, 8, 14), PAT(6)},
-    {"LOW TOM", {PM_MEMB, 12, 28, 72, 26, 120, 24, 58}, {0, 20, 92, 32}, 0, 0, FX(0, 0, 4, 10), PAT(2)},
-    {"SHAMAN BOW", {PM_STRING, 82, 58, 108, 36, 92, 78, 8}, {28, 76, 120, 88}, 0, 0, FX(0, 32, 18, 64), PAT(5)},
-    {"NIGHT STRING", {PM_SYMP, 96, 46, 104, 72, 86, 48, 4}, {36, 68, 118, 94}, 0, 0, FX(0, 24, 20, 76), PAT(3)},
 };
 
 static const engine_t ENG_PHYS = {
