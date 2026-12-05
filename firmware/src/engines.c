@@ -75,6 +75,7 @@ static const preset_t ASH_ANALOG_PRESETS[] = {
     {"SHAMAN PAD", {2, 20, 64, 0, 55, 24, 0, 48}, {70, 90, 105, 85}, 15, 0, FX(0, 58, 26, 70), PAT(5)},
     {"GRIT SUB", {6, 5, 90, 0, 45, 85, 55, 48}, {0, 42, 28, 20}, 52, 1, FX(30, 0, 18, 8), PAT(2)},
     {"GLASS PLK", {3, 10, 48, 0, 80, 20, 8, 64}, {0, 80, 0, 45}, 0, 0, FX(0, 22, 38, 28), PAT(3)},
+    {"BASALT", {0, 4, 88, 0, 42, 92, 48, 56}, {0, 44, 32, 18}, 36, 1, FX(18, 0, 24, 8), PAT(2)},
 };
 
 /* Same ANALOG synthesis engine and controls, with the combined Felucca + ASH preset list. */
@@ -114,6 +115,7 @@ static const preset_t ASH_TRIO_PRESETS[] = {
     {"DARK STB", {13, 0, 12, 4, 1, 88, 44, 64}, {0, 32, 0, 28}, 18, 0, FX(8, 18, 42, 24), PAT(6)},
     {"IRON", {9, 12, 0, 8, 0, 70, 66, 64}, {0, 58, 25, 18}, 35, 1, FX(30, 0, 12, 5), PAT(4)},
     {"RITUAL", {13, 0, -12, 10, 1, 92, 34, 64}, {2, 78, 20, 60}, 12, 0, FX(12, 28, 34, 50), PAT(7)},
+    {"PULSE TRIBE", {9, 5, -12, 7, 0, 82, 52, 60}, {0, 52, 42, 18}, 24, 1, FX(18, 4, 22, 8), PAT(2)},
 };
 static const engine_t ASH_TRIO = {
     .name = "TRIO", .page_title = {"OSC", "TONE"},
@@ -143,6 +145,7 @@ static const preset_t ASH_PHASE_PRESETS[] = {
     {"METAL", {6, 4, 96, 32, 8, 1, 18, 44}, {0, 52, 0, 35}, 0, 1, FX(22, 8, 20, 12), PAT(4)},
     {"HYPNO", {5, 7, 62, 24, 4, 0, 24, 18}, {4, 66, 30, 42}, 0, 1, FX(12, 18, 38, 24), PAT(1)},
     {"RITUAL", {7, 4, 88, 56, 16, 1, 36, 54}, {12, 72, 45, 65}, 0, 0, FX(18, 32, 42, 60), PAT(7)},
+    {"DARK VECTOR", {5, 5, 84, 28, 6, 1, 18, 38}, {0, 46, 24, 32}, 0, 1, FX(14, 8, 32, 18), PAT(4)},
 };
 static const engine_t ASH_PHASE = {
     .name = "PHASE", .page_title = {"PHS", "LINE"},
@@ -172,6 +175,7 @@ static const preset_t ASH_LOFI_PRESETS[] = {
     {"BROKEN", {3, 4, 112, 0, 30, 46, 3, 100}, {0, 38, 0, 22}, 0, 0, FX(8, 24, 44, 30), PAT(13)},
     {"TUNNEL", {1, 2, 64, 56, 18, 58, 2, 88}, {8, 62, 42, 54}, 0, 0, FX(10, 18, 36, 48), PAT(5)},
     {"GRIT", {4, 0, 28, 26, 42, 60, 1, 104}, {0, 46, 18, 18}, 0, 1, FX(26, 0, 14, 8), PAT(1)},
+    {"RUST LOOP", {4, 2, 72, 48, 30, 52, 1, 92}, {0, 54, 46, 22}, 0, 1, FX(18, 4, 26, 12), PAT(4)},
 };
 static const engine_t ASH_LOFI = {
     .name = "LOFI", .page_title = {"CHIP", "MOTN"},
@@ -204,6 +208,7 @@ static const preset_t ASH_WHEEL_PRESETS[] = {
     {"SUB CHOIR", {4, -3, 0, 1, 0, 12, 8, 0}, {0, 82, 124, 62}, 0, 0, FX(0, 34, 12, 55), PAT(5)},
     {"IRON BARS", {9, 0, 3, 2, 2, 62, 48, 1}, {0, 60, 112, 38}, 0, 0, FX(28, 4, 18, 26), PAT(4)},
     {"HYPNO KEYS", {5, 1, 0, 2, 0, 26, 18, 2}, {0, 76, 116, 52}, 0, 0, FX(5, 28, 40, 48), PAT(3)},
+    {"IRON PULSE", {9, -2, 4, 3, 2, 72, 54, 2}, {0, 66, 116, 42}, 0, 0, FX(24, 4, 22, 24), PAT(4)},
 };
 static const engine_t ASH_WHEEL = {
     .name = "WHEEL", .page_title = {"BARS", "TONE"},
@@ -234,6 +239,7 @@ static const preset_t ASH_NOISE_PRESETS[] = {
     {"RITUAL", {NZ_META, 22, 76, 58, 88, 44, 12, 0}, {18, 74, 56, 68}, 8, 0, FX(10, 26, 44, 68), PAT(5)},
     {"STATIC", {NZ_LFSR, 0, 116, 18, 127, 96, 0, 72}, {0, 58, 18, 30}, 0, 0, FX(20, 0, 20, 28), PAT(3)},
     {"TUNNEL", {NZ_ANLG, 76, 58, 110, 100, 8, 96, 0}, {12, 88, 48, 74}, 0, 0, FX(4, 20, 52, 72), PAT(5)},
+    {"SUB STATIC", {NZ_DUST, 8, 48, 22, 40, 18, 6, 12}, {0, 52, 38, 18}, 0, 0, FX(20, 0, 12, 8), PAT(2)},
 };
 static const engine_t ASH_NOISE = {
     .name = "NOISE", .page_title = {"SRC", "MOVE"},
@@ -264,6 +270,7 @@ static const preset_t ASH_VOICE_PRESETS[] = {
     {"TRIBE FORM", {48, 18, 24, 5, 96, 34, 68, 4}, {0, 76, 88, 38}, 0, 1, FX(12, 8, 28, 42), PAT(2)},
     {"METAL VOX", {72, 12, 0, 7, 112, 0, 108, 24}, {0, 54, 48, 30}, 0, 1, FX(24, 0, 32, 24), PAT(4)},
     {"SHAMAN", {8, 112, 64, -5, 58, 96, 84, 36}, {42, 92, 106, 90}, 0, 0, FX(0, 38, 48, 94), PAT(7)},
+    {"DARK UTTER", {24, 88, 42, -7, 92, 72, 88, 12}, {12, 74, 84, 42}, 0, 1, FX(16, 8, 36, 32), PAT(4)},
 };
 static const engine_t ASH_VOICE = {
     .name = "VOICE", .page_title = {"VOWL", "TONE"},
@@ -298,6 +305,7 @@ static const preset_t ASH_PHYS_PRESETS[] = {
     {"DARK PLUCK", {PM_STRING, 42, 44, 106, 26, 108, 0, 14}, {0, 92, 72, 46}, 0, 0, FX(14, 12, 38, 48), PAT(3)},
     {"TRIBE SKIN", {PM_MEMB, 96, 64, 42, 52, 118, 22, 38}, {0, 86, 116, 54}, 0, 0, FX(22, 0, 18, 38), PAT(6)},
     {"SHAMAN DRN", {PM_SYMP, 92, 72, 102, 72, 92, 64, 12}, {28, 88, 116, 88}, 0, 0, FX(0, 32, 46, 86), PAT(5)},
+    {"BASALT BELL", {PM_MODAL, 104, 112, 116, 8, 120, 0, 14}, {0, 82, 92, 58}, 0, 0, FX(20, 8, 34, 46), PAT(7)},
 };
 static const engine_t ASH_PHYS = {
     .name = "PHYS", .page_title = {"BODY", "EXCT"},
@@ -338,6 +346,7 @@ static const preset_t ASH_FM6_PRESETS[] = {
     {"METAL PLK", {0, 6, 12, 4, 4, 2, 6, 7}, {0, 0, 127, 0}, 0, 0, FX(22, 0, 24, 42), PAT(13)},
     {"SHAMAN FM", {0, 2, 10, -3, 22, -2, 36, 4}, {0, 0, 127, 0}, 0, 0, FX(0, 48, 52, 88), PAT(5)},
     {"SUB MOD", {0, 7, -16, -2, -20, 1, 0, 2}, {0, 0, 127, 0}, 0, 1, FX(4, 0, 8, 16), PAT(2)},
+    {"SUB ORBIT", {0, 6, -20, -3, -18, 2, 8, 2}, {0, 0, 127, 0}, 0, 1, FX(10, 0, 10, 18), PAT(2)},
 };
 static const engine_t ASH_FM6 = {
     .name = "FM6", .page_title = {"OPS", "PATCH"},
@@ -369,6 +378,7 @@ static const preset_t ASH_GRAIN_PRESETS[] = {
     {"DARK DUST", {3, 74, 34, 72, -12, 84, 76, 72}, {4, 76, 92, 38}, 0, 0, FX(12, 4, 30, 46), PAT(4)},
     {"TRIBE AIR", {0, 22, 68, 64, 7, 52, 48, 96}, {42, 84, 112, 84}, 0, 0, FX(0, 32, 44, 78), PAT(7)},
     {"IRON CLOUD", {3, 58, 42, 48, -5, 28, 18, 58}, {0, 72, 108, 52}, 0, 0, FX(22, 8, 24, 42), PAT(6)},
+    {"RITUAL DUST", {0, 18, 58, 46, -5, 38, 26, 84}, {24, 78, 108, 72}, 0, 0, FX(8, 18, 34, 64), PAT(7)},
 };
 static const engine_t ASH_GRAIN = {
     .name = "GRAIN", .page_title = {"GRAN", "SPRY"},
