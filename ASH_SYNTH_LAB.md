@@ -90,7 +90,7 @@ This is an audit of existing mappings plus a regression test, not a claim that t
 
 ## Work remaining
 
-- Audit and curate all eleven ASH banks: fixed-bank preset counts now have regression checks; still review each preset for validity, distinctness and musical usefulness. SAMPLE remains data-driven and must use only available samples.
+- Static curation audit now runs in the host suite for all ten fixed banks: expected counts, unique names, unique engine-parameter vectors, ADSR / FX bounds, voice-mode flags and phrase indices. SAMPLE remains data-driven and is covered by the sample/runtime checks. Still audition every bank on an FM-1 and revise any sounds that are not musically useful; static uniqueness is not an audio-quality claim.
 
 - Run the new ENV engine-selection, OCT EQ hold-timing, EQ numeric-limit and per-track LIVE-note regression tests; the melodic-grid host test now also asserts that ACC cannot take over the DRUM grid and cannot switch ordinary LIVE keyboard mode outside STEP REC. Fix any failures and check conflicts with existing layers, quick actions and MIDI.
 - Record an explicit target CPU budget for the EQ once the target disassembly run completes; host audio tests now check all four bands' boost/cut response, flat bit-transparency, per-track and stereo-channel state isolation, master-channel state isolation, state clearing and full-scale headroom. Verify settings migration and persistence.
