@@ -1361,8 +1361,17 @@ static void seq_entry(uint32_t pressed)
 {
     track_t *t = TSEL;
     uint32_t cursor = ui.cursor, f;
-    step_t next = t->step[cursor], *st = &next;     /* prepare off-line, publish one coherent step */
+    step_t next, *st = &next;
     uint32_t k, add = (ui_prefs2 & (PREF_CHORD_ADD >> 16)) != 0u, done = 0;
+    /* The cursor normally stays inside LEN (cursor_fix), but STEP REC can
+     * also be reached while pages, patterns or tracks are being reconciled.
+     * Never form a step pointer until both the project and hardware limits
+     * have been checked. */
+    if (cursor >= NSTEP || cursor >= (uint32_t)t->p[P_SLEN]) {
+        ui.entry_open = 0;
+        return;
+    }
+    memcpy(&next, &t->step[cursor], sizeof next);     /* prepare off-line, publish one coherent step */
     for (k = 0; k < 27u; k++) {
         uint8_t ch[CHORD_MAX];
         int32_t r;
