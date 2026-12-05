@@ -68,6 +68,8 @@ static uint32_t edit_by_label(uint32_t e, const char *l, uint32_t fallback)   /*
             return k;
     return fallback;
 }
+static void fresh(uint32_t e, uint32_t pi);
+
 static void test_engine_control_contract(void)
 {
     static const char *const required[] = {
