@@ -181,6 +181,10 @@ static void __attribute__((noinline)) midi_forget_track(uint32_t track)
     midi_owners[track] = 0;
     mchord_forget(track);
     midi_bend_q8[track] = midi_bend_target[track] = 0;
+    /* A preset/engine panic invalidates the old performance state as well
+     * as its note ownership. Do not carry external expression into the new
+     * sound after its voices have been silenced. */
+    mod_midi(&trk[track], 0xB0u, 121u, 0u);
 }
 
 static void midi_silence_track(uint32_t track)
