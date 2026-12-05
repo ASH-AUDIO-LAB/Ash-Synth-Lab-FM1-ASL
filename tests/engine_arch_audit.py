@@ -46,6 +46,13 @@ def main():
             r"z->off\s*>\s*h->data_len[\s\S]*?\(z->n\s*\+\s*1u\)\s*/\s*2u\s*>\s*h->data_len\s*-\s*z->off",
             "SAMPLE: packed-zone bounds must use subtraction after validating the offset")
 
+    require(errors, sample_engine, r"voice_amp\(s,\s*m,\s*i\)\s*\*\s*2",
+            "SAMPLE: sine fallback must not left-shift a possibly negative voice sample")
+    require(errors, sample_engine, r"voice_amp\(v->s\[7\],\s*m,\s*i\)\s*\*\s*2",
+            "SAMPLE: decoded output must not left-shift a possibly negative voice sample")
+    require(errors, sample_engine, r"s\s*>=\s*0\s*\?\s*\(s\s*/\s*q\)\s*\*\s*q\s*:",
+            "SAMPLE: signed bit-depth quantization must avoid left-shifting negative samples")
+
     # GRAIN: bounded polyphony, bounded grain count, bounded ADPCM work and
     # a bounded seek-index / reverse-window allocation per part.
     expected = {"GR_POLY": "3", "GR_NG": "12", "GR_SEG_LOG2": "8",
