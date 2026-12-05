@@ -262,6 +262,32 @@ int main(int argc, char **argv)
                  same, (uint32_t)sizeof NOTES);
         check(m, same == sizeof NOTES);
     }
+    /* 4: a user slot is accepted atomically and can recover after a bad header or zone.
+     * Keep a copy of the known-good legacy piano image: these are boot/upload rescans, not audio edits. */
+    {
+        smp_user_hdr_t saved = *(const smp_user_hdr_t *)host_slots;
+        uint32_t k;
+        ((smp_user_hdr_t *)host_slots)->version = 2u;
+        smp_user_scan(0);
+        check("USR1: unsupported header version rejects the whole slot",
+              !usr_nz[0] && smp_set_missing(SMP_NSETS) && !usr_zone[0][0].n && !usr_zone[0][15].n);
+        *(smp_user_hdr_t *)host_slots = saved;
+        ((smp_user_hdr_t *)host_slots)->zone[2].off = saved.data_len + 1u;
+        smp_user_scan(0);
+        {
+            int empty = !usr_nz[0] && smp_set_missing(SMP_NSETS);
+            for (k = 0; k < 16u; k++)
+                empty &= !usr_zone[0][k].n;
+            check("USR1: one out-of-range zone rejects all zones (no partially trusted bank)", empty);
+        }
+        *(smp_user_hdr_t *)host_slots = saved;
+        smp_user_scan(0);
+        check("USR1: restoring a valid header/data image recovers all five zones",
+              usr_nz[0] == 5u && usr_zone[0][0].n == 16537u && usr_zone[0][4].n == 16537u &&
+              !smp_set_missing(SMP_NSETS));
+        render(ENGI_SAMPLE, (int16_t)SMP_NSETS, 60, 0, &zone);
+        check("USR1: recovered slot selects its middle-C zone again", zone == 0x8000 + 2);
+    }
     printf("sample: %s\n", fails ? "FAILED" : "all checks ok");
     return fails != 0;
 }
