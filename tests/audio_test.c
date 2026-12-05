@@ -351,6 +351,7 @@ static void ash_eq_tests(void)
         memset(ash_eq_track[0], 0, sizeof ash_eq_track[0]);
         memset(ash_eq_track[1], 0, sizeof ash_eq_track[1]);
         memset(ash_eq_track_state, 0, sizeof ash_eq_track_state);
+        for (i = 0; i < 64u; i++) flatbuf[i] = 100000000;
         ash_eq_track_block(&trk[0], flatbuf, 64u, 0u);
         ok = 1;
         for (i = 0; i < 64u; i++)
