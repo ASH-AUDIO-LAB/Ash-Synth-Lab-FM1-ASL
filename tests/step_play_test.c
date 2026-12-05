@@ -148,6 +148,18 @@ int main(void)
             melodic_grid_keys((1u << pgdn) | (1u << grid_key));
             bad += check("melodic grid: page navigation has priority over simultaneous step press",
                 ui.bank == 0u && !t->step[0].n);
+            /* Three pages are the awkward modulo case: decrementing page 1
+             * must wrap to page 3, not overflow through unsigned arithmetic. */
+            t->p[P_SLEN] = 48;
+            ui.bank = 0u;
+            cursor_set(7);
+            melodic_grid_keys(1u << pgdn);
+            bad += check("melodic grid: three-page decrement wraps to page 3",
+                ui.bank == 2u && ui.cursor == 39u);
+            melodic_grid_keys(1u << pgup);
+            bad += check("melodic grid: three-page increment returns to page 1",
+                ui.bank == 0u && ui.cursor == 7u);
+            t->p[P_SLEN] = 64;
         }
     }
     step_t damaged = {0};
