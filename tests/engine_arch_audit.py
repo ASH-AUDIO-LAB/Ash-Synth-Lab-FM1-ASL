@@ -43,7 +43,7 @@ def main():
     # SAMPLE: validate the offset before subtracting it from data_len; avoid
     # overflow in off + packed_length on malformed flash headers.
     require(errors, sample_engine,
-            r"z->off\\s*>\\s*h->data_len[\\s\\S]*?\\(z->n\\s*\\+\\s*1u\\)\\s*/\\s*2u\\s*>\\s*h->data_len\\s*-\\s*z->off",
+            r"z->off\s*>\s*h->data_len[\s\S]*?\(z->n\s*\+\s*1u\)\s*/\s*2u\s*>\s*h->data_len\s*-\s*z->off",
             "SAMPLE: packed-zone bounds must use subtraction after validating the offset")
 
     # GRAIN: bounded polyphony, bounded grain count, bounded ADPCM work and
