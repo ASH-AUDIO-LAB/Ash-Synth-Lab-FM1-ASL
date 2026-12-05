@@ -110,6 +110,10 @@ def main():
             "FM6: engine descriptor lost polyphony / block / done / memory wiring")
     require(errors, fm6_core, r"FM6_N",
             "FM6: core render quantum definition missing")
+    require(errors, fm6, r"lvl\s*\*\s*65536",
+            "FM6: signed level macro must use multiplication, not left-shift a negative value")
+    if re.search(r"lvl\s*<<\s*16", fm6):
+        errors.append("FM6: negative MLVL can reach an undefined signed left shift")
 
     # All eleven selectable synths remain reachable at their stable indices.
     # DRUM is the twelfth visible sound engine, not a pitched synth.
