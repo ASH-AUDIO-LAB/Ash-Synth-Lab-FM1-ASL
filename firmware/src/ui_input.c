@@ -1302,6 +1302,9 @@ static uint32_t oct_taps(uint32_t pressed, int here)
 static void step_toggle(const track_t *t, step_t *st, const uint8_t *ch, uint32_t n)
 {
     uint32_t i, j, k;
+    /* A damaged/imported step must never make the four-note editor walk past note[]. */
+    if (st->n > 4u)
+        st->n = 4u;
     if (st->time != ST_NOTE) {
         st->n = 0;
         st->time = ST_NOTE;
