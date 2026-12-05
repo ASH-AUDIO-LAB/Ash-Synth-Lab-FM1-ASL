@@ -53,6 +53,12 @@ uint8_t seq_last_note(const track_t *t) { return last_note[(uint32_t)(t - trk) %
 void seq_set_last_note(const track_t *t, uint8_t note) { last_note[(uint32_t)(t - trk) % NTRK] = note; }
 static volatile uint8_t transport_req;   /* 1 start, 2 stop, 3 restart (from the UI) */
 static volatile uint8_t step_record_mask; /* transient per-track STEP REC; never live-write at the playhead */
+/* Recording arms are performance state, not project data: never carry them into a newly loaded song. */
+void seq_record_modes_reset(void)
+{
+    step_record_mask = 0;
+    song.rec = 0;
+}
 static volatile uint8_t panic_req;       /* bit per track: release every sounding note (preset / engine change) */
 static volatile uint8_t clock_lost;      /* 1.8: an external clock (G_CLOCK 1 USB, 2 TRS) stopped coming: the play
                                           * stopped (the UI says so) */
