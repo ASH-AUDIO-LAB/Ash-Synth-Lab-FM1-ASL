@@ -250,35 +250,49 @@ static uint32_t melodic_grid_glow(void)
     }
     return m;
 }
-/* White keys toggle the last LIVE note at one of 16 steps. */
+/* White keys toggle the last LIVE note at one of 16 steps. Page navigation
+ * has priority over step edits: pressing a page key and a white key together
+ * must never edit a step on the newly selected page by accident. */
 static void melodic_grid_keys(uint32_t pressed)
 {
     uint32_t k, len = (uint32_t)TSEL->p[P_SLEN], note = seq_last_note(TSEL);
+    uint32_t page_dn = 0, page_up = 0;
     for (k = 0; k < 27u; k++) {
         uint32_t p = key_place(k);
-        if (!((pressed >> k) & 1u))
+        if (!key_black(k) || !((pressed >> k) & 1u))
             continue;
-        if (!key_black(k)) {
-            uint32_t i = ui.bank * 16u + p;
-            uint8_t ch[1];
-            step_t next;
-            if (chain_busy()) { ui_message("STOP TO EDIT"); continue; }
-            if (i >= len)
-                continue;
-            ch[0] = (uint8_t)note;
-            memcpy(&next, &TSEL->step[i], sizeof next);
-            step_undo_take(TSEL, 0x2000u | (note & 0x7Fu));
-            step_toggle(TSEL, &next, ch, 1u);
-            {
-                uint32_t guard = motion_guard();
-                memcpy(&TSEL->step[i], &next, sizeof next);
-                motion_unguard(guard);
-            }
-            motion_undo_done(TSEL);
-            cursor_set((int32_t)i);
-        } else if (p == GK_PGUP || p == GK_PGDN) {
-            page_go(p == GK_PGUP ? 1 : -1);
-        }
+        page_dn |= p == GK_PGDN;
+        page_up |= p == GK_PGUP;
+    }
+    if (page_dn || page_up) {
+        if (page_dn != page_up)
+            page_go(page_up ? 1 : -1);
+        return;
+    }
+    if (chain_busy()) {
+        if (pressed)
+            ui_message("STOP TO EDIT");
+        return;
+    }
+    for (k = 0; k < 27u; k++) {
+        uint32_t p = key_place(k), i;
+        uint8_t ch[1];
+        step_t next;
+        uint32_t guard;
+        if (!((pressed >> k) & 1u) || key_black(k))
+            continue;
+        i = ui.bank * 16u + p;
+        if (i >= len)
+            continue;
+        ch[0] = (uint8_t)note;
+        memcpy(&next, &seq_steps(TSEL)[i], sizeof next);
+        step_undo_take(TSEL, 0x2000u | (note & 0x7Fu));
+        step_toggle(TSEL, &next, ch, 1u);
+        guard = motion_guard();
+        memcpy(&seq_steps(TSEL)[i], &next, sizeof next);
+        motion_unguard(guard);
+        motion_undo_done(TSEL);
+        cursor_set((int32_t)i);
     }
 }
 
