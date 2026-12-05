@@ -68,6 +68,20 @@ static int sustain_test(void)
     bad += check("drum note-offs do not accumulate pedal-held owners", !midi_notes[3][36] && !midi_owners[3]);
     queued(0x90, 67, 100, 1); queued(0xB0, 64, 127, 1); queued(0x80, 67, 0, 1); queued(0xB0, 120, 0, 1);
     bad += check("All Sound Off ignores pedal and discards all track ownership", !midi_notes[0][67] && !midi_owners[0] && !t->nheld && !gate_note(t, 67));
+
+    /* Under SEL, several MIDI channels can own the same part. CC120 on one
+     * channel must invalidate every old owner/pedal before a new note arrives. */
+    midi_test_reset(); song.g[G_ROUTE] = 1; song.sel = 0; events_block(CTL);
+    queued(0x90, 69, 100, 1); queued(0x94, 69, 100, 2);
+    queued(0xB4, 64, 127, 2); queued(0x84, 69, 0, 1);
+    bad += check("SEL: two channels own one part before All Sound Off",
+        midi_owners[0] == 2u && gate_note(t, 69) && (midi_notes[4][69] & MIDI_PEDAL_NOTE));
+    queued(0xB0, 120, 0, 1);
+    bad += check("SEL: CC120 on one channel forgets every channel owner and pedal for that part",
+        !midi_owners[0] && !midi_notes[0][69] && !midi_notes[4][69] && !gate_note(t, 69));
+    queued(0x94, 69, 100, 1); queued(0xB4, 64, 0, 1);
+    bad += check("SEL: stale pedal-up after CC120 cannot cut a later note on another channel",
+        midi_owners[0] == 1u && midi_notes[4][69] && gate_note(t, 69));
     return bad;
 }
 static int ownership_test(void)
