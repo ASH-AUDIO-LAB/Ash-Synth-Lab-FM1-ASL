@@ -361,6 +361,43 @@ static void test_math(void)
               str_eq(mod_dst_name(t, MD_E1 + 6), "BUZZ"));
     }
 
+    /* The other mode-dependent engine controls must use the same descriptors in
+     * the matrix as EDIT: ANALOG oscillator modes, LOFI chip modes and NOISE sources. */
+    {
+        uint32_t e = eng_by_name("ANALOG");
+        fresh(e, 0);
+        t->p[P_E0] = AW_SYNC;
+        check("ANALOG SYNC exposes its DTN control name to modulation",
+              str_eq(mod_engine_desc(t, P_E1)->label, "SYNC") &&
+              str_eq(mod_dst_name(t, MD_E1), "SYNC"));
+        t->p[P_E0] = AW_SUB;
+        check("ANALOG SUB exposes its oscillator MIX control name",
+              str_eq(mod_engine_desc(t, P_E2)->label, "SUB"));
+
+        e = eng_by_name("LOFI");
+        fresh(e, 0);
+        t->p[P_E1] = RW_WRAM;
+        check("LOFI WRAM exposes the WAV# table selector",
+              str_eq(mod_engine_desc(t, P_E2)->label, "WAV#") &&
+              mod_engine_desc(t, P_E2)->names != 0);
+        t->p[P_E0] = CHIP_STEP;
+        check("LOFI STEP exposes its stepped-envelope DCY control",
+              str_eq(mod_engine_desc(t, P_E3)->label, "DCY") &&
+              mod_engine_desc(t, P_E3)->names != 0);
+
+        e = eng_by_name("NOISE");
+        fresh(e, 0);
+        t->p[P_E0] = NZ_LFSR;
+        check("NOISE LFSR exposes LEN and CLK controls",
+              str_eq(mod_engine_desc(t, P_E5)->label, "LEN") &&
+              str_eq(mod_engine_desc(t, P_E7)->label, "CLK") &&
+              str_eq(mod_engine_desc(t, P_E5)->names[0], "L23"));
+        t->p[P_E0] = NZ_META;
+        check("NOISE META exposes its own register-length names",
+              str_eq(mod_engine_desc(t, P_E5)->names[0], "127") &&
+              str_eq(mod_dst_name(t, MD_E6), "LEN"));
+    }
+
     /* per-voice sources on a per-block destination: the latest note-on */
     fresh(0, 0);
     slot(t, 0, MS_VEL, MD_PAN, 63);
