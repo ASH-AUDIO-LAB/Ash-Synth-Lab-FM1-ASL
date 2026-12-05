@@ -271,6 +271,9 @@ int main(int argc, char **argv)
         smp_user_scan(0);
         check("USR1: unsupported header version rejects the whole slot",
               !usr_nz[0] && smp_set_missing(SMP_NSETS) && !usr_zone[0][0].n && !usr_zone[0][15].n);
+        render(ENGI_SAMPLE, (int16_t)SMP_NSETS, 60, 0, &zone);
+        check("USR1: missing-slot fallback remains audible and pitched", rms(FS / 5u, FS / 4u) > 100.0 &&
+              pitch_ok("missing-slot sine fallback", 60));
         *(smp_user_hdr_t *)host_slots = saved;
         ((smp_user_hdr_t *)host_slots)->zone[2].off = saved.data_len + 1u;
         smp_user_scan(0);
