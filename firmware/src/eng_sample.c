@@ -193,6 +193,18 @@ static void sample_note_on(track_t *t, voice_t *v)
         v->s[6] = 2;             /* 2 = no sample data: the sine (smp_sine; ph[0] its phase) */
 }
 
+/* Floor-quantise signed PCM to a 2^sh step without division in the audio loop.
+ * SAMPLE input is signed 16-bit audio; sh is 0..12 (BITS / 10). */
+static int32_t sample_quantize(int32_t s, uint32_t sh)
+{
+    if (sh) {
+        uint32_t mask = (1u << sh) - 1u;
+        s = s >= 0 ? (int32_t)((uint32_t)s & ~mask)
+                   : -(int32_t)(((uint32_t)(-s) + mask) & ~mask);
+    }
+    return s;
+}
+
 static void sample_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, const vmod_t *m)
 {
     const int16_t *p = t->p;
@@ -248,12 +260,7 @@ static void sample_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, cons
             v->s[3] = sample_next(z, v, p[P_E3]);
         }
         s = v->s[2] + (((v->s[3] - v->s[2]) * (int32_t)(frac >> 1)) >> 15);
-        if (sh) {                                     /* BITS: floor to a multiple of 2^sh, no per-sample divide */
-            uint32_t mask = (1u << sh) - 1u;
-            /* Preserve floor quantisation for negative samples without division or signed left shift. */
-            s = s >= 0 ? (int32_t)((uint32_t)s & ~mask)
-                       : -(int32_t)(((uint32_t)(-s) + mask) & ~mask);
-        }
+        s = sample_quantize(s, (uint32_t)sh);
         if (drv)
             s = softclip(s + (((s >> 2) * (drv * 150)) >> 11));   /* = s * drv * 600 / 32768, no overflow */
         v->s[7] += mulq15(s - v->s[7], lp);           /* gentle tone control (CUT) */
