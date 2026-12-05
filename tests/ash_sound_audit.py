@@ -91,7 +91,7 @@ def main():
             errors.append(f"{engine}: editable control schema missing before preset table")
             continue
         field_bounds = re.findall(
-            r'^\s*\{"[^"]+",\s*\w+,\s*(-?\d+),\s*(-?\d+|[A-Z_]\w*(?:\s*[+-]\s*[A-Z_0-9]+)*)',
+            r'^\s*\{"[^"]+",\s*(\w+),\s*(-?\d+),\s*(-?\d+|[A-Z_]\w*(?:\s*[+-]\s*[A-Z_0-9]+)*)',
             edit.group(1),
             re.M,
         )
@@ -106,16 +106,21 @@ def main():
             for index, value in enumerate(params[:control_count]):
                 try:
                     number = int(value)
-                    lower = int(field_bounds[index][0])
-                    upper_text = field_bounds[index][1]
+                    field_type, lower_text, upper_text = field_bounds[index]
+                    lower = int(lower_text)
                     upper = int(upper_text) if re.fullmatch(r"-?\d+", upper_text) else None
                     if number < lower or (upper is not None and number > upper):
                         errors.append(
                             f"{bank}/{name}: control {index} value {number} outside "
                             f"{lower}..{upper if upper is not None else 'dynamic'}"
                         )
-                except (ValueError, IndexError):
-                    errors.append(f"{bank}/{name}: invalid numeric value for control {index}")
+                except ValueError:
+                    # Some enum presets intentionally store symbolic constants (e.g. NZ_DUST,
+                    # PM_MODAL) rather than numeric enum ordinals.
+                    if index >= control_count or field_bounds[index][0] != "F_ENUM" or not re.fullmatch(r"[A-Z][A-Z0-9_]*", value):
+                        errors.append(f"{bank}/{name}: invalid value for control {index}")
+                except IndexError:
+                    errors.append(f"{bank}/{name}: missing control bounds for {index}")
             if not name.strip():
                 errors.append(f"{bank}: empty preset name")
 
