@@ -1538,6 +1538,7 @@ static int test_categories(void)
     }
     bad += check("  the PRESETS knob steps through basses only (every engine), and round", ok && preset_pos(&total) == total - 1u);
     turn(EN_K4, 20);
+    turn(EN_K4, -1);                                    /* ENGINE is the new last mode; step back to OTHER */
     bad += check("  .. right to OTHER and no further (no wrap)", list_mode() == LIST_ENGINE - 1u && str_eq(list_name(list_mode()), "OTHER"));
     turn(EN_K4, 1);
     bad += check("  LIST ENGINE: the final browser mode is explicit and labelled", list_mode() == LIST_ENGINE && str_eq(list_name(list_mode()), "ENGINE"));
@@ -1570,6 +1571,7 @@ static int test_categories(void)
         select_engine(ENGI_LOFI);
         apply_preset(0);
         up_store(30, "LOFI ONLY");
+        ok = up_used(30) && up_engine(30) == ENGI_LOFI;
         select_engine(0);
         apply_preset(0);
         list_set(LIST_ENGINE);
