@@ -1579,6 +1579,7 @@ static uint32_t preset_all_at(uint32_t n, uint32_t *k)
  * ui_lcat lives in the same unused settings byte as the categories; 0xFF means ENGINE. Older firmware treats
  * that unknown value as ALL, so the existing PER format and factory/user preset records stay unchanged. */
 #define ui_lcat (favorites.factory[15][11])
+static uint32_t up_engine(uint32_t k);                 /* upreset.c: user presets follow their owning engine */
 #define LIST_ENGINE (1u + CAT_N)
 #define LIST_N (2u + CAT_N)                              /* ALL FAV BASS LEAD PAD PLUCK KEYS DRUM FX OTHER ENGINE */
 static uint32_t list_mode(void)
