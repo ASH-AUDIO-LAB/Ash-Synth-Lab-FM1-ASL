@@ -133,7 +133,7 @@ int main(void)
         up_rec_t note = r, grid = r;
         note.note[0] = 0xFFu; note.flags[0] = 0xFBu; /* malformed note + flags, but not a tie */
         note.note[1] = 65u;   note.flags[1] = 0xFFu; /* tie wins over note and other flags */
-        note.note[2] = 0u;    note.flags[2] = 0xFFu; /* rest cannot retain flags */
+        note.note[2] = 0u;    note.flags[2] = 0xFBu; /* malformed flags without the tie bit: a rest */
         grid.ver = UP_VER_GRID;
         grid.engine = ENGI_DRUM;
         grid.note[0] = 0x03u; grid.flags[0] = 0xFFu;
