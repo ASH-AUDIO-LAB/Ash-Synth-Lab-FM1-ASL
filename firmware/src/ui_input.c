@@ -693,6 +693,7 @@ static int rec_tap(void)                                /* 1: the arming changed
     step_record_mask &= (uint8_t)~bit;
     song.rec ^= bit;
     TSEL->rh_n = TSEL->rskip_n = 0;
+    TSEL->rh_ties = 0;
     ui.entry_open = 0;
     motion_unguard(f);
     ui.force = 1;                                     /* also refresh the status on MENU / ABOUT */
