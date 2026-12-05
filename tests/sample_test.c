@@ -309,6 +309,11 @@ int main(int argc, char **argv)
             check("USR1: one out-of-range zone rejects all zones (no partially trusted bank)", empty);
         }
         *(smp_user_hdr_t *)host_slots = saved;
+        ((smp_user_hdr_t *)host_slots)->zone[2].off = UINT32_MAX;
+        smp_user_scan(0);
+        check("USR1: maximum corrupt zone offset rejects the entire slot before address rebasing",
+              !usr_nz[0] && smp_set_missing(SMP_NSETS) && !usr_zone[0][0].n && !usr_zone[0][15].n);
+        *(smp_user_hdr_t *)host_slots = saved;
         ((smp_user_hdr_t *)host_slots)->zone[0].hi = 128u;
         smp_user_scan(0);
         check("USR1: a key range above MIDI note 127 rejects the whole slot",
