@@ -94,6 +94,7 @@ This is an audit of existing mappings plus a regression test, not a claim that t
 
 - Run the new ENV engine-selection, OCT EQ hold-timing, EQ numeric-limit and per-track LIVE-note regression tests; the melodic-grid host test now also asserts that ACC cannot take over the DRUM grid and cannot switch ordinary LIVE keyboard mode outside STEP REC. Fix any failures and check conflicts with existing layers, quick actions and MIDI.
 - Record an explicit target CPU budget for the EQ once the target disassembly run completes; host audio tests now check all four bands' boost/cut response, flat bit-transparency, per-track and stereo-channel state isolation, master-channel state isolation, state clearing and full-scale headroom. Verify settings migration and persistence.
+- Refresh and review the render golden baseline for the 64 newly discovered preset renders. The previous completed host regression run rendered 162 cases with 0 health failures and 0 voice/routing failures, but reported 64 renders absent from `tests/golden.txt`; do not claim those sounds are golden-baseline protected until their hashes are generated and reviewed.
 - Extend regression coverage for bank boundaries, simultaneous key presses, preset recall and backwards compatibility.
 - Synchronise the web editor/mock and documentation with ASH SYNTH LAB / ASH AUDIO LAB.
 
