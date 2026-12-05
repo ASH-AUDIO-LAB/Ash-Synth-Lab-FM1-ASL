@@ -54,7 +54,7 @@ def main():
             "SAMPLE: sine fallback must not left-shift a possibly negative voice sample")
     require(errors, sample_engine, r"voice_amp\(v->s\[7\],\s*m,\s*i\)\s*\*\s*2",
             "SAMPLE: decoded output must not left-shift a possibly negative voice sample")
-    require(errors, sample_engine, r"s\s*>=\s*0\s*\?\s*\(\(uint32_t\)s\s*&\s*~mask\)[\s\S]*?\(\(uint32_t\)\(-s\)\s*\+\s*mask\)\s*&\s*~mask",
+    require(errors, sample_engine, r"s\s*>=\s*0\s*\?\s*\(int32_t\)\(\(uint32_t\)s\s*&\s*~mask\)\s*:\s*-\(int32_t\)\(\(\(uint32_t\)\(-s\)\s*\+\s*mask\)\s*&\s*~mask\)",
             "SAMPLE: signed bit-depth quantization must avoid left-shifting negative samples")
     require(errors, sample_engine, r"int32_t\s+bits\s*=\s*p\[P_E2\][\s\S]*?sh\s*=\s*bits\s*/\s*10",
             "SAMPLE: BITS control must map to a bounded 0..12-bit quantizer shift")
