@@ -449,16 +449,18 @@ static int route_track_test(void)
     midi_test_reset(); song.g[G_ROUTE] = ROUTE_TRACK; trk[0].p[P_VOICE] = V_POLY; events_block(CTL);
     tch(0, 9);
     queued(0x99, 60, 100, 1); queued(0xB9, 64, 127, 1); queued(0x99, 62, 100, 1); queued(0x89, 62, 0, 1);
-    queued(0xE9, 127, 127, 1);
-    ok = gate_note(&trk[0], 60) && gate_note(&trk[0], 62) && midi_bend_target[0] == 512;
+    queued(0xE9, 127, 127, 1); queued(0xB9, 1, 91, 1); queued(0xB9, 11, 23, 1); queued(0xD9, 88, 0, 1);
+    ok = gate_note(&trk[0], 60) && gate_note(&trk[0], 62) && midi_bend_target[0] == 512 &&
+         trk[0].mw == 91 && trk[0].ex_off == 104 && trk[0].at == 88;
     tch(0, 10);
     ok &= !gate_note(&trk[0], 60) && !gate_note(&trk[0], 62) && !midi_owners[0] && !midi_ch[9].pedal && !midi_ch[9].bend &&
-          !midi_bend_target[0];
+          !midi_bend_target[0] && !trk[0].mw && !trk[0].ex_off && !trk[0].at;
     queued(0x9A, 64, 100, 1); queued(0x99, 65, 100, 1);
     ok &= gate_note(&trk[0], 64) && !gate_note(&trk[0], 65);
+    queued(0xB9, 1, 75, 1); queued(0xB9, 11, 35, 1); queued(0xD9, 44, 0, 1);
     queued(0x8A, 64, 0, 1);
     ok &= !any_gate();
-    bad += check("TRACK: T1 10 -> 11 lets go of channel 10 (pedal-held too, bend reset); 11 plays, 10 is ignored", ok);
+    bad += check("TRACK: T1 10 -> 11 releases old notes, bend and latched CC1/CC11/aftertouch; 11 plays, 10 is ignored", ok);
     /* TRACK <-> a block */
     midi_test_reset(); song.g[G_ROUTE] = ROUTE_TRACK; events_block(CTL);
     tch(1, 10);
