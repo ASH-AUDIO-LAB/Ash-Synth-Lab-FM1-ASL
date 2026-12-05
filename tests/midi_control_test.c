@@ -45,10 +45,16 @@ static int controls_test(void)
     bad += check("bend is smoothed toward the target in the real voice renderer", midi_bend_q8[0] > before && midi_bend_q8[0] < midi_bend_target[0]);
     for (uint32_t i = 0; i < 64; i++) track_render(t, out, CTL);
     bad += check("bend smoothing reaches the exact target without changing saved pitch", midi_bend_q8[0] == 3200 && t->p[P_TRANS] == 0 && t->v[0].note == 60);
-    queued(0xB0, 121, 0, 1);
-    bad += check("Reset Controllers centres bend and preserves RPN sensitivity", !midi_bend_target[0] && midi_ch[0].semis == 12 && gate_note(t, 60));
     queued(0xB0, 1, 87, 1); queued(0xB0, 11, 23, 1); queued(0xD0, 90, 0, 1);
-    bad += check("existing modwheel/expression/aftertouch stay routed to the track", t->mw == 87 && t->ex_off == 104 && t->at == 90);
+    bad += check("modwheel, expression and aftertouch latch on their destination track",
+                 t->mw == 87 && t->ex_off == 104 && t->at == 90 && midi_ch[0].wheel == 87);
+    queued(0xB0, 121, 0, 1);
+    bad += check("Reset Controllers clears bend, CC1, CC11, aftertouch and wheel, preserves RPN sensitivity and held notes",
+                 !midi_bend_target[0] && !t->mw && !t->ex_off && !t->at && !midi_ch[0].wheel &&
+                 midi_ch[0].semis == 12 && midi_ch[0].cents == 50 && gate_note(t, 60));
+    queued(0xB0, 1, 87, 1); queued(0xB0, 11, 23, 1); queued(0xD0, 90, 0, 1);
+    bad += check("modwheel/expression/aftertouch can be used again after Reset Controllers",
+                 t->mw == 87 && t->ex_off == 104 && t->at == 90);
     queued(0xE3, 127, 127, 1);
     bad += check("drum track ignores pitch bend", !midi_bend_target[3]);
     return bad;
