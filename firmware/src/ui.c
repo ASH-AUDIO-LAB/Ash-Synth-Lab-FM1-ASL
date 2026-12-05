@@ -707,15 +707,26 @@ static void grid_acc(track_t *t, uint32_t i, uint32_t l, uint32_t on)
 static void cursor_set(int32_t c)
 {
     int32_t len = TSEL->p[P_SLEN] > 0 ? TSEL->p[P_SLEN] : 1;
-    ui.cursor = (uint8_t)((c % len + len) % len);
+    if (len > (int32_t)NSTEP)
+        len = (int32_t)NSTEP;
+    if (c < 0)
+        c = ((c % len) + len) % len;
+    else
+        c %= len;
+    ui.cursor = (uint8_t)c;
     ui.bank = (uint8_t)(ui.cursor / 16u);
     ui.entry_open = 0;
 }
 
-static void cursor_fix(void)                           /* LEN got shorter: onto the last step */
+static void cursor_fix(void)                           /* LEN changed: keep cursor and bank in valid range */
 {
-    if (ui.cursor >= (uint32_t)TSEL->p[P_SLEN])
-        cursor_set(TSEL->p[P_SLEN] - 1);
+    uint32_t len = TSEL->p[P_SLEN] > 0 ? (uint32_t)TSEL->p[P_SLEN] : 1u;
+    if (len > NSTEP)
+        len = NSTEP;
+    if (ui.cursor >= len)
+        cursor_set((int32_t)len - 1);
+    else if (ui.bank != ui.cursor / 16u)
+        ui.bank = (uint8_t)(ui.cursor / 16u);
 }
 
 /* COLOR's value v (the menu, the editor): a built-in palette, or CUSTOM when one is stored */
