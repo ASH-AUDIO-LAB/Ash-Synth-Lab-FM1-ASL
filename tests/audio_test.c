@@ -345,6 +345,7 @@ static void ash_eq_tests(void)
             ok &= ash_eq_track_state[0][0][i] == 0;
         check("ASH EQ: returning a track to flat is transparent and clears stale filter state", ok);
     }
+    memset(ash_eq_track_state, 0, sizeof ash_eq_track_state);
 }
 
 int main(void)
