@@ -1319,5 +1319,5 @@ int main(int argc, char **argv)
     if (!gupd && (g_changed || g_gone))
         printf("regress: the sound changed. If that is intended: GOLDEN_UPDATE=1 sh tests/run_tests.sh, "
                "then review and commit tests/golden.txt\n");
-    return (!gupd && (g_changed || g_gone)) || h_fail || k_fail || (!cupd && c_fail) || crash;
+    return (!gupd && (g_changed || g_gone || g_new)) || h_fail || k_fail || (!cupd && c_fail) || crash;
 }
