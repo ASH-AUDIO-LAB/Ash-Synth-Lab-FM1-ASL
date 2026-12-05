@@ -91,7 +91,7 @@ def main():
             errors.append(f"{engine}: editable control schema missing before preset table")
             continue
         field_bounds = re.findall(
-            r'^\s*\{"[^"]+",\s*\w+,\s*(-?\d+),\s*(-?\d+|[A-Z_]\\w*(?:\\s*[+-]\\s*[A-Z_0-9]+)*)',
+            r'^\s*\{"[^"]+",\s*\w+,\s*(-?\d+),\s*(-?\d+|[A-Z_]\w*(?:\s*[+-]\s*[A-Z_0-9]+)*)',
             edit.group(1),
             re.M,
         )
@@ -108,7 +108,7 @@ def main():
                     number = int(value)
                     lower = int(field_bounds[index][0])
                     upper_text = field_bounds[index][1]
-                    upper = int(upper_text) if re.fullmatch(r"-?\\d+", upper_text) else None
+                    upper = int(upper_text) if re.fullmatch(r"-?\d+", upper_text) else None
                     if number < lower or (upper is not None and number > upper):
                         errors.append(
                             f"{bank}/{name}: control {index} value {number} outside "
