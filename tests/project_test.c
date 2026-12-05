@@ -685,6 +685,32 @@ int main(void)
         bad += check("FUN4 with a SAMPLE PERC track: DRUM's kit, the same", ok);
 #undef PERC_OK
     }
+    {   /* Checksum-valid records can still contain invalid runtime selectors. */
+        static project_t a;
+        static project_store_t st;
+        uint32_t k;
+        memset(&a, 0, sizeof a);
+        a.magic = PROJ_MAGIC; a.size = sizeof a; a.parts = NPART; a.phys = PROJ_PHYS;
+        chain_defaults(&a.chain);
+        for (t = 0; t < NTRK; t++) {
+            a.t[t].engine = ENGI_ANALOG;
+            for (k = 0; k < P_COUNT; k++) a.t[t].p[k] = param_desc_of(ENGI_ANALOG, k)->def;
+            memcpy(a.fm6[t], FM6_INIT, FM6_PACKED);
+            for (k = 0; k < NSTEP; k++) a.t[t].step[k].time = ST_REST;
+        }
+        a.sum = proj_sum(&a);
+        ok = proj_pack(&st, &a) && proj_import(&q, &st, sizeof st);
+        bad += check("valid current project selectors accepted", ok);
+        a.sel = NTRK; a.sum = proj_sum(&a);
+        ok = proj_pack(&st, &a) && !proj_import(&q, &st, sizeof st);
+        bad += check("checksum-valid project with selected track out of range refused", ok);
+        a.sel = 0; a.parts = NPART + 1u; a.sum = proj_sum(&a);
+        ok = proj_pack(&st, &a) && !proj_import(&q, &st, sizeof st);
+        bad += check("checksum-valid project with invalid part count refused", ok);
+        a.parts = NPART; a.phys = PROJ_PHYS + 1u; a.sum = proj_sum(&a);
+        ok = proj_pack(&st, &a) && !proj_import(&q, &st, sizeof st);
+        bad += check("checksum-valid project with unknown PHYS schema refused", ok);
+    }
     printf("%s\n", bad ? "PROJECT FORMAT TEST FAILED" : "project format test passed");
     return bad != 0;
 }
