@@ -101,9 +101,11 @@ static int ownership_test(void)
     queued(0x94, 65, 100, 1); song.sel = 1; queued(0x84, 65, 0, 1);
     bad += check("note-off follows its note-on across selected-track changes", !gate_note(&trk[0], 65) && !midi_notes[4][65]);
     song.sel = 0; queued(0x94, 67, 100, 1); queued(0xB4, 64, 127, 1); queued(0x84, 67, 0, 1);
+    queued(0xB0, 1, 81, 1); queued(0xB0, 11, 19, 1); queued(0xD0, 73, 0, 1);
     panic_req |= 1u; events_block(CTL);
     queued(0x90, 67, 100, 1); queued(0xB4, 64, 0, 1);
-    bad += check("preset panic forgets old pedal owners so later pedal-up preserves new notes", !midi_notes[4][67] && gate_note(&trk[0], 67));
+    bad += check("preset panic forgets old pedal owners and clears CC1/CC11/aftertouch before new notes",
+                 !midi_notes[4][67] && gate_note(&trk[0], 67) && !trk[0].mw && !trk[0].ex_off && !trk[0].at);
     queued(0xB0, 1, 91, 1); queued(0xB0, 11, 17, 1); queued(0xD0, 88, 0, 1);
     for (uint32_t i = 0; i <= MQ; i++) midi_enqueue(0x09u | 0x90u << 8 | 70u << 16 | 100u << 24, 1);
     events_block(CTL);
