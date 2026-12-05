@@ -239,6 +239,17 @@ int main(void)
                favorites.filter == original.favorites.filter);
 #endif
     }
+    {   /* ASH SYNTH LAB: 0xFF is the ENGINE browser scope; other unknown category bytes still normalize to ALL. */
+        persist_t q;
+        p = original;
+        p.favorites.factory[15][11] = 0xFFu;
+        assert(settings_import(&p, sizeof p) == 1 && favorites.factory[15][11] == 0xFFu);
+        settings_export(&q);
+        assert(q.favorites.factory[15][11] == 0xFFu);
+        p = original;
+        p.favorites.factory[15][11] = 9u;
+        assert(settings_import(&p, sizeof p) == 1 && favorites.factory[15][11] == 0u);
+    }
     assert(settings_import(&p, 3) == 0 && settings_import(&p, -1) == 0);
     assert(settings_import(&p, sizeof p - 1) == 0);
     puts("Settings: PER1/PER2/PER3 migration, palette ids, calibration, HOLD, LEDS, CLICK / COUNT-IN, the FX key map, MIDI LEARN's map and independent feature preservation passed.");
