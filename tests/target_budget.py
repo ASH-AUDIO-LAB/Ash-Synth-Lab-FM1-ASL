@@ -54,7 +54,8 @@ dis = sys.argv[1] if len(sys.argv) > 1 else "build/felucca.dis"
 budget = sys.argv[2] if len(sys.argv) > 2 else "tests/target_budget.txt"
 LABEL = re.compile(r"^([A-Za-z_][A-Za-z_0-9.]*):$")
 INSN = re.compile(r"^\s*([0-9a-f]+):\s+((?:[0-9a-f]{2} )+)\s*(.*)$")
-TARGET = re.compile(r"goto -?\d+ <[^>]*: ([0-9a-f]+) >")
+TARGET = re.compile(r"\bif(?:s)?\b.*?\bgoto -?\d+ <[^>]*: ([0-9a-f]+) >")
+RETURN = re.compile(r"(?:\{pc(?:,\s*[^}]*)?\}\s*=|\brts\b|\bret\b)")
 ADDRESS = re.compile(r"^\s*[0-9a-f]+:")
 UNDECODED = re.compile(r"^(?:\.\w+|\(bad\)|unknown\b|unknown_instruction\b)", re.I)
 
@@ -114,8 +115,26 @@ def cost(insns):
     heads = {}
     for a, t in insns:
         m = TARGET.search(t)
-        if m and lo <= int(m.group(1), 16) < a:
-            h = int(m.group(1), 16)
+        if not m:
+            continue
+        h = int(m.group(1), 16)
+        if not lo <= h < a:
+            continue
+        # A compiler may branch backwards to a shared function epilogue. That is
+        # not a loop: the target block returns before control can reach the branch.
+        # Only inspect the straight-line target block; stop at any intervening branch.
+        epilogue = False
+        for b, u in insns:
+            if b < h:
+                continue
+            if b >= a:
+                break
+            if RETURN.search(u):
+                epilogue = True
+                break
+            if re.search(r"\bif(?:s)?\b|\bgoto\b", u):
+                break
+        if not epilogue:
             heads[h] = max(heads.get(h, a), a)
     loops = spans(heads)
     n = divs = calls = 0
