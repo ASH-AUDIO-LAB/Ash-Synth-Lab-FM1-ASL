@@ -326,12 +326,40 @@ static void test_math(void)
     t->mw = 127;
     mod_begin(t);
     check("MODW -> E2 -32: half its range down (TRIO INT2 -24..24: -24)",
-          t->p[P_E0 + 1] == (((((127 * 258) * -32) >> 6) * (ENGINES[e_trio]->edit[1].max - ENGINES[e_trio]->edit[1].min)) >> 15) &&
+          t->p[P_E0 + 1] == (((((127 * 258) * -32) >> 6) * (mod_engine_desc(t, P_E1)->max - mod_engine_desc(t, P_E1)->min)) >> 15) &&
           t->p[P_E0 + 1] < -10);
     mod_end(t);
     check("the engine parameters restored", t->p[P_E0 + k_pw] == 100 && t->p[P_E0 + 1] == 0);
     check("DST names: E1..E8 by the engine's labels", str_eq(mod_dst_name(t, MD_E1 + (int32_t)k_pw), "PW") &&
                                                           str_eq(mod_dst_name(t, MD_CUT), "CUT"));
+
+    /* PHYS changes the meaning (and descriptor) of E1, E5 and E7 with MODEL. Both
+     * the matrix math and its displayed destination names must follow the sounding model. */
+    {
+        uint32_t e_phys = eng_by_name("PHYS");
+        fresh(e_phys, 0);
+        t->p[P_E0] = PM_MODAL;
+        check("PHYS MODAL exposes STRC / BOW descriptors",
+              str_eq(mod_engine_desc(t, P_E1)->label, "STRC") &&
+              str_eq(mod_engine_desc(t, P_E6)->label, "BOW") &&
+              str_eq(mod_dst_name(t, MD_E1), "STRC"));
+        t->p[P_E0] = PM_STRING;
+        check("PHYS STRING keeps STRC / BOW descriptors",
+              str_eq(mod_engine_desc(t, P_E1)->label, "STRC") &&
+              str_eq(mod_engine_desc(t, P_E6)->label, "BOW"));
+        t->p[P_E0] = PM_MEMB;
+        check("PHYS MEMB remaps E1 / E7 to HARM / BEND",
+              str_eq(mod_engine_desc(t, P_E1)->label, "HARM") &&
+              str_eq(mod_engine_desc(t, P_E6)->label, "BEND") &&
+              str_eq(mod_dst_name(t, MD_E1), "HARM"));
+        t->p[P_E0] = PM_SYMP;
+        check("PHYS SYMP remaps E1 / E5 / E7 to CHRD / SYMP / BUZZ",
+              str_eq(mod_engine_desc(t, P_E1)->label, "CHRD") &&
+              str_eq(mod_engine_desc(t, P_E4)->label, "SYMP") &&
+              str_eq(mod_engine_desc(t, P_E6)->label, "BUZZ") &&
+              str_eq(mod_dst_name(t, MD_E1 + 4), "SYMP") &&
+              str_eq(mod_dst_name(t, MD_E1 + 6), "BUZZ"));
+    }
 
     /* per-voice sources on a per-block destination: the latest note-on */
     fresh(0, 0);
