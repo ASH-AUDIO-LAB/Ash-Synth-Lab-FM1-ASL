@@ -192,6 +192,23 @@ static int invalid_zone_guard(uint32_t zi)
     return !v->active;
 }
 
+/* Exhaustively compare the production bitwise quantiser with mathematical floor
+ * quantisation for every signed 16-bit PCM value and every supported BITS shift. */
+static int quantizer_exhaustive(void)
+{
+    int32_t x;
+    uint32_t sh;
+    for (sh = 0; sh <= 12u; sh++) {
+        int32_t q = (int32_t)(1u << sh);
+        for (x = -32768; x < 32768; x++) {
+            int32_t want = x >= 0 ? (x / q) * q : -(((-x + q - 1) / q) * q);
+            if (sample_quantize(x, sh) != want)
+                return 0;
+        }
+    }
+    return 1;
+}
+
 int main(int argc, char **argv)
 {
     static const uint8_t NOTES[] = {36, 45, 48, 55, 59, 60, 64, 69, 72, 79, 84, 96};
@@ -203,6 +220,9 @@ int main(int argc, char **argv)
         printf("usage: sample_test PIANO_HD_PREFIX [DEMO_DIR]\n");
         return 2;
     }
+
+    check("SAMPLE BITS: bitwise quantiser matches floor reference for all signed 16-bit PCM values and shifts 0..12",
+          quantizer_exhaustive());
 
     /* 1: PIANO, the 5 zones of 1.0 .. 1.1.5 */
     {
