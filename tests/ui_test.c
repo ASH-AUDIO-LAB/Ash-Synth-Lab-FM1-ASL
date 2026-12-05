@@ -1537,6 +1537,7 @@ static int test_categories(void)
         e = preset_all_at(pos, &k);
         n += e < NENGINES && preset_cat(e, k) == CAT_BASS;
     }
+    pos = preset_pos(&total);
     bad += check("  KNOB 4: ALL, FAV, then BASS: the list holds the factory basses only, the sound not loaded",
                  list_mode() == 2u && str_eq(list_name(list_mode()), "BASS") && !favorites.filter && ui_lcat == CAT_BASS &&
                  total == n && n >= 6u && pos == total && TSEL->eng_req == 0u && TSEL->preset == 0u);
