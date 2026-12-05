@@ -90,6 +90,20 @@ int main(void)
     seq_start();
     bad += check("step live: PLAY retains explicit STEP REC", step_record_mask == 1 && !rec_on(t));
 
+    /* Leaving STEP REC while stopped must transition into actual LIVE REC,
+     * not merely change the label or leave the transport idle. */
+    seq_stop();
+    mode_gesture();
+    bad += check("step live: STEP to LIVE requests transport from stop",
+        !song.playing && !step_record_mask && song.rec == 1 && transport_req == 1);
+    cin_bars = 0;
+    events_block(64);
+    bad += check("step live: STEP to LIVE starts and records at the playhead",
+        song.playing && !step_record_mask && rec_on(t) && !transport_req);
+    press(B_REC);
+    bad += check("step live: REC disarms after STEP to LIVE transition",
+        song.playing && !song.rec && !step_record_mask && !rec_on(t));
+
     /* ASH melodic grid: the 16 white keys edit the last LIVE note on the
      * selected 16-step page; black page keys remain navigation only. */
     seq_stop();
