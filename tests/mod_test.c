@@ -77,7 +77,7 @@ static void test_engine_control_contract(void)
         "TRIO", "WHEEL", "GRAIN", "PHYS", "NOISE"
     };
     track_t *t = &trk[0];
-    uint32_t i, k, found = 0;
+    uint32_t i, k, q, found = 0;
     fresh(0, 0);
     for (i = 0; i < NENGINES; i++) {
         for (k = 0; k < NELEM(required); k++)
@@ -525,7 +525,7 @@ static void test_math(void)
         check("NOISE META exposes its own register-length names in EDIT and MOD",
               str_eq(track_desc(t, P_E5)->names[0], "127") &&
               str_eq(mod_engine_desc(t, P_E5)->names[0], "127") &&
-              str_eq(mod_dst_name(t, MD_E6), "LEN"));
+              str_eq(mod_dst_name(t, MD_E1 + 5), "LEN"));
     }
 
     /* per-voice sources on a per-block destination: the latest note-on */
