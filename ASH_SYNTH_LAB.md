@@ -92,7 +92,7 @@ This is an audit of existing mappings plus a regression test, not a claim that t
 - Validate every preset value against engine parameter ranges and category-table lengths.
 - Finish engine-scoped preset browsing while preserving factory presets, user presets, project compatibility and the editor protocol.
 - Run the new ENV engine-selection, OCT EQ hold-timing, EQ numeric-limit and per-track LIVE-note regression tests; fix any failures and check conflicts with existing layers, quick actions and MIDI.
-- Measure the new EQ's combined CPU cost, check its response at all four bands, and verify settings migration and persistence.
+- Measure the new EQ's combined target CPU cost and record an explicit budget; host tests now check all four bands' boost/cut response, flat bit-transparency, stereo-state isolation, state clearing and full-scale headroom. Verify settings migration and persistence.
 - Extend regression coverage for bank boundaries, simultaneous key presses, preset recall and backwards compatibility.
 - Synchronise the web editor/mock and documentation with ASH SYNTH LAB / ASH AUDIO LAB.
 
