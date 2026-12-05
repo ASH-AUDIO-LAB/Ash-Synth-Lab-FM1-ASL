@@ -31,8 +31,8 @@ def numbers(value):
 
 def audit_sample_generator(source, errors):
     """Validate the data-driven SAMPLE bank independently of the fixed C preset arrays."""
-    sets_match = re.search(r"^CC0_SETS\\s*=\\s*(\\[[^\\n]*\\])", source, re.M)
-    profiles_match = re.search(r"^\\s*ash\\s*=\\s*(\\[[\\s\\S]*?^\\s*\\])", source, re.M)
+    sets_match = re.search(r"^CC0_SETS\s*=\s*(\[[^\n]*\])", source, re.M)
+    profiles_match = re.search(r"^\s*ash\s*=\s*(\[[\s\S]*?^\s*\])", source, re.M)
     if sets_match is None or profiles_match is None:
         errors.append("SAMPLE: generator set list or ASH profile table missing")
         return
@@ -72,7 +72,7 @@ def audit_sample_generator(source, errors):
             errors.append(f"SAMPLE/{name}: duplicate synthesis parameter profile")
         signatures.add(signature)
 
-    if not re.search(r"SMP_NPRESETS \\{browsable_base \\+ 10\\}", source):
+    if not re.search(r"SMP_NPRESETS \{browsable_base \+ 10\}", source):
         errors.append("SAMPLE: generated preset count is not tied to the ten ASH profiles")
     if len(sample_sets) <= 3 or sample_sets[0][0] != "PIANO" or sample_sets[2][0] != "FLUTE" or sample_sets[3][0] != "SAX":
         errors.append("SAMPLE: ASH profile source indices no longer map to PIANO / FLUTE / SAX")
