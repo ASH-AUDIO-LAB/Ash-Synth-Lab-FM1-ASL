@@ -53,7 +53,7 @@ int main(int argc, char **argv)
     static int32_t o[CTL * 2 + 16];
     uint32_t iters = argc > 1 ? (uint32_t)atoi(argv[1]) : 20000u, i, j, k, valid = 0;
     if (argc > 2) rs = (uint32_t)atoi(argv[2]) | 1u;
-    if (!grain_partial_tail_guard()) { fprintf(stderr, "fuzz_smp: GRAIN partial-tail setup failed\\n"); return 1; }
+    if (!grain_partial_tail_guard()) { fprintf(stderr, "fuzz_smp: GRAIN partial-tail setup failed\n"); return 1; }
     reset();
     for (i = 0; i < iters; i++) {
         k = rnd() % SMP_USER_SLOTS;
