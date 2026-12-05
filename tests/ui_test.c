@@ -1592,7 +1592,7 @@ static int test_categories(void)
         expected = ENGINES[ENGI_LOFI]->npresets;
         for (k = 0; k < UP_SLOTS; k++)
             if (up_used(k) && up_engine(k) == ENGI_LOFI) expected++;
-        ok = total == expected;
+        ok &= total == expected;
         for (i = 0; i < total; i++) {
             e = preset_at(i, &k);
             ok &= e == ENGI_LOFI || (e == NENGINES && up_engine(k) == ENGI_LOFI);
