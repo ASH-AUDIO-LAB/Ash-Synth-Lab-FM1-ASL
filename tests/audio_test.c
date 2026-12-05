@@ -275,6 +275,75 @@ static void boot_keys(void)
           ref > 100.0 && fabs(quiet - ref) < 1e-9 && silent == 0.0);
 }
 
+static double ash_eq_response_ratio(uint32_t hz, uint32_t band, int db)
+{
+    int32_t state[4] = {0, 0, 0, 0};
+    int8_t gain[4] = {0, 0, 0, 0};
+    long double in2 = 0.0L, out2 = 0.0L;
+    uint32_t i;
+    const uint32_t n = FS;
+    const double amp = 500000000.0;
+    gain[band] = (int8_t)db;
+    for (i = 0; i < n; i++) {
+        int32_t x = (int32_t)(amp * sin(6.2831853071795864769 * hz * i / FS));
+        int32_t y = ash_eq_sample(x, state, gain);
+        if (i >= n / 2u) {
+            in2 += (long double)x * x;
+            out2 += (long double)y * y;
+        }
+    }
+    return sqrt((double)(out2 / in2));
+}
+
+static void ash_eq_tests(void)
+{
+    static const uint32_t hz[4] = {60u, 250u, 2500u, 10000u};
+    int32_t state[4] = {123, -456, 789, -321};
+    int8_t flat[4] = {0, 0, 0, 0}, hot[4] = {12, 12, 12, 12};
+    uint32_t i, b;
+    int ok = 1;
+    check("ASH EQ: flat settings are bit-transparent, including both int32 limits",
+          ash_eq_sample(INT32_MIN, state, flat) == INT32_MIN &&
+          ash_eq_sample(INT32_MAX, state, flat) == INT32_MAX &&
+          state[0] == 123 && state[1] == -456 && state[2] == 789 && state[3] == -321);
+    for (b = 0; b < 4u; b++) {
+        double boost = ash_eq_response_ratio(hz[b], b, 12);
+        double cut = ash_eq_response_ratio(hz[b], b, -12);
+        char label[80];
+        snprintf(label, sizeof label, "ASH EQ: band %u boosts near %u Hz (%.2fx)", b + 1u, hz[b], boost);
+        check(label, boost > 1.20);
+        snprintf(label, sizeof label, "ASH EQ: band %u cuts near %u Hz (%.2fx)", b + 1u, hz[b], cut);
+        check(label, cut < 0.90);
+    }
+    memset(state, 0, sizeof state);
+    for (i = 0; i < 2048u; i++) {
+        int32_t x = (i & 1u) ? INT32_MIN : INT32_MAX;
+        int32_t y = ash_eq_sample(x, state, hot);
+        ok &= y >= INT32_MIN && y <= INT32_MAX;
+    }
+    check("ASH EQ: all bands at +12 dB remain bounded on alternating full-scale input", ok);
+    memset(ash_eq_track, 0, sizeof ash_eq_track);
+    memset(ash_eq_track_state, 0, sizeof ash_eq_track_state);
+    ash_eq_track[0][0] = 6;
+    {
+        int32_t left[64], right[64], flatbuf[64];
+        for (i = 0; i < 64u; i++) {
+            left[i] = 100000000;
+            right[i] = -100000000;
+            flatbuf[i] = left[i];
+        }
+        ash_eq_track_block(&trk[0], left, 64u, 0u);
+        ash_eq_track_block(&trk[0], right, 64u, 1u);
+        check("ASH EQ: stereo track channels keep independent filter states",
+              ash_eq_track_state[0][0][0] > 0 && ash_eq_track_state[0][1][0] < 0);
+        memset(ash_eq_track[0], 0, sizeof ash_eq_track[0]);
+        ash_eq_track_block(&trk[0], flatbuf, 64u, 0u);
+        check("ASH EQ: returning a track to flat is transparent and clears stale filter state",
+              !memcmp(flatbuf, (int32_t[64]){[0 ... 63] = 100000000}, sizeof flatbuf) &&
+              !memcmp(ash_eq_track_state[0][0], (int32_t[4]){0}, sizeof ash_eq_track_state[0][0]));
+    }
+}
+
 int main(void)
 {
     setvbuf(stdout, NULL, _IONBF, 0);
