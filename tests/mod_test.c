@@ -131,6 +131,9 @@ static void test_engine_control_contract(void)
                          required[i], (unsigned)k + 1u, (unsigned)q + 1u);
                 check(label, d && d->label && d->min <= d->max &&
                       d->def >= d->min && d->def <= d->max);
+                snprintf(label, sizeof label, "%s preset %u E%u fits active-mode range",
+                         required[i], (unsigned)k + 1u, (unsigned)q + 1u);
+                check(label, d && pr->e[q] >= d->min && pr->e[q] <= d->max);
                 snprintf(label, sizeof label, "%s preset %u E%u EDIT/MOD descriptor parity",
                          required[i], (unsigned)k + 1u, (unsigned)q + 1u);
                 check(label, md && d && str_eq(md->label, d->label) &&
