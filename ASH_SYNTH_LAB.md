@@ -66,7 +66,7 @@ The pitched-track step grid is implemented as an explicit extension of Felucca's
 - Navigation through pages 2, 3 and 4 for 32-, 48- and 64-step patterns, including page wrap.
 - Per-track isolation, including independent LIVE-note memory and footer display.
 - Exact loop length for all ten stored divisions.
-- Fixed preset-count checks for the ten static ASH banks; SAMPLE is checked as a data-driven bank.
+- Fixed preset-count checks for the ten static ASH banks; SAMPLE is checked as a data-driven bank. Host regression also walks every ASH preset's engine parameter ranges, ADSR, FX sends, filter-envelope and voice-mode values, verifies FM6 factory-patch references, checks GRAIN/SAMPLE sample sources and checks category-table lengths.
 - ENGINE preset-browser scope: only the selected engine's factory and user presets appear, the filter follows engine changes, and its 0xFF settings sentinel survives a PER5 round trip while unknown values still normalize safely.
 - EQ numeric-boundary checks at INT32 signal limits with all four bands at maximum cut/boost.
 - Full regression coverage of the original Felucca recording and DRUM-grid behaviours.
@@ -91,7 +91,7 @@ This is an audit of existing mappings plus a regression test, not a claim that t
 ## Work remaining
 
 - Audit and curate all eleven ASH banks: fixed-bank preset counts now have regression checks; still review each preset for validity, distinctness and musical usefulness. SAMPLE remains data-driven and must use only available samples.
-- Validate every preset value against engine parameter ranges and category-table lengths.
+
 - Run the new ENV engine-selection, OCT EQ hold-timing, EQ numeric-limit and per-track LIVE-note regression tests; fix any failures and check conflicts with existing layers, quick actions and MIDI.
 - Record an explicit target CPU budget for the EQ once the target disassembly run completes; host audio tests now check all four bands' boost/cut response, flat bit-transparency, per-track and stereo-channel state isolation, master-channel state isolation, state clearing and full-scale headroom. Verify settings migration and persistence.
 - Extend regression coverage for bank boundaries, simultaneous key presses, preset recall and backwards compatibility.
