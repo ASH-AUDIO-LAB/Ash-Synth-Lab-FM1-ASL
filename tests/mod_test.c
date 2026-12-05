@@ -99,7 +99,12 @@ static void test_engine_control_contract(void)
         t->eng_req = (uint8_t)e;
         t->p[P_E0] = ENGINES[e]->edit[0].def;
         check("engine has a DSP render callback and factory controls",
-              ENGINES[e]->render != 0 && ENGINES[e]->npresets != 0);
+              ENGINES[e]->render != 0 && ENGINES[e]->presets != 0 && ENGINES[e]->npresets != 0);
+        for (k = 0; k < ENGINES[e]->npresets; k++) {
+            char label[48];
+            snprintf(label, sizeof label, "%s preset %u has a name", required[i], (unsigned)k + 1u);
+            check(label, ENGINES[e]->presets[k].name && ENGINES[e]->presets[k].name[0]);
+        }
         for (k = 0; k < 8u; k++) {
             const param_desc_t *d = track_desc(t, P_E0 + k);
             char label[48];
@@ -107,9 +112,15 @@ static void test_engine_control_contract(void)
             check(label, d && d->label && d->min <= d->max && d->def >= d->min && d->def <= d->max);
         }
         for (k = 0; k < 4u; k++) {
+            uint32_t id = ENGINES[e]->knob[k];
+            const param_desc_t *d = id < P_COUNT ? track_desc(t, id) : 0;
             char label[48];
-            snprintf(label, sizeof label, "%s KNOB %u maps to a valid parameter", required[i], (unsigned)k + 1u);
-            check(label, ENGINES[e]->knob[k] < P_COUNT);
+            snprintf(label, sizeof label, "%s KNOB %u maps to an editable parameter", required[i], (unsigned)k + 1u);
+            check(label, d && d->label && d->max > d->min);
+            if (d) {
+                snprintf(label, sizeof label, "%s KNOB %u default is inside its range", required[i], (unsigned)k + 1u);
+                check(label, d->def >= d->min && d->def <= d->max);
+            }
         }
     }
 }
