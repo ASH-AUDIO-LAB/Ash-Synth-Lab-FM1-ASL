@@ -56,8 +56,16 @@ static volatile uint8_t step_record_mask; /* transient per-track STEP REC; never
 /* Recording arms are performance state, not project data: never carry them into a newly loaded song. */
 void seq_record_modes_reset(void)
 {
+    uint32_t i;
     step_record_mask = 0;
     song.rec = 0;
+    /* These buffers belong to the armed recording gesture, not to the song.
+     * Keep the reset self-contained even when called without seq_stop(). */
+    for (i = 0; i < NTRK; i++) {
+        trk[i].rh_n = 0;
+        trk[i].rskip_n = 0;
+        trk[i].rh_ties = 0;
+    }
 }
 static volatile uint8_t panic_req;       /* bit per track: release every sounding note (preset / engine change) */
 static volatile uint8_t clock_lost;      /* 1.8: an external clock (G_CLOCK 1 USB, 2 TRS) stopped coming: the play
