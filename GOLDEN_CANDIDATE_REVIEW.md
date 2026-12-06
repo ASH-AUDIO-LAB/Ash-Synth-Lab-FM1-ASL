@@ -28,3 +28,8 @@ The old BSP RNG is a shared global xorshift stream, while the new PHYS implement
 - Review the candidate before deciding whether the two deterministic PHYS changes are acceptable.
 - Confirm health, voices, routing, sanitizers, CPU budget and target disassembly checks pass.
 - Keep the install artifact separate from hardware approval. No FM-1 flashing is authorized by this review; a verified complete backup and recovery path are still required.
+
+
+## Candidate generation gate
+
+The strict regression gate now treats previously unlisted renders as failures; they are not silently ignored. A candidate-generation CI run may populate a temporary `tests/golden.txt` in the runner and publish it as an artifact, but that artifact is review material only and does not change the checked-in baseline. Do not copy it into the repository until all 296 renders have been inspected and the two PHYS differences have been approved. The paired-decoder equivalence test in `tests/sample_test.c` is currently a standalone simulation and does not execute a paired path in `sample_render`; it must not be used as evidence that such an optimization is active.
