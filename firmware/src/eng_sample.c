@@ -252,17 +252,17 @@ static void sample_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, cons
     for (i = 0; i < n; i++) {
         int32_t s;
         frac += stepq;
-        /* High-pitch advance: decode two consecutive nibbles per loop trip.
-         * Keep the scalar tail for odd advances and the final one-shot samples;
-         * sample_next still owns loop-point predictor/index restoration. */
-        while (frac >= 131072u && v->ph[0] < z->n && z->n - v->ph[0] >= 2u) {
-            frac -= 131072u;
-            v->s[2] = v->s[3];
-            v->s[3] = sample_next(z, v, p[P_E3]);
-            v->s[2] = v->s[3];
-            v->s[3] = sample_next(z, v, p[P_E3]);
-        }
+        /* Advance in pairs at high pitch, using the same scalar tail for odd
+         * advances and one-shot ends. Keep loop restoration in sample_next. */
         while (frac >= 65536u) {
+            if (frac >= 131072u && v->ph[0] < z->n && z->n - v->ph[0] >= 2u) {
+                frac -= 131072u;
+                v->s[2] = v->s[3];
+                v->s[3] = sample_next(z, v, p[P_E3]);
+                v->s[2] = v->s[3];
+                v->s[3] = sample_next(z, v, p[P_E3]);
+                continue;
+            }
             frac -= 65536u;
             v->s[2] = v->s[3];
             if (v->ph[0] >= z->n) {                   /* one-shot reached its end */
