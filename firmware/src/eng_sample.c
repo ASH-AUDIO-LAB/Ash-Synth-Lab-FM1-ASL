@@ -243,6 +243,8 @@ static void sample_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, cons
     d16 = clamp(m->pitch16 + p[P_E1] * 16 - z->root16, -1536, 576);   /* <= 3 octaves up: bounded decode load */
     r = pow2_q16(d16);
     stepq = (r >> 8) * (z->rate >> 8);   /* Q16 samples per output */
+    if (stepq > 131072u)
+        stepq = 131072u;                 /* cap at 2 source samples per output: bounded render work */
     if (v->s[6] || !z->n) {
         v->active = 0;
         return;
@@ -252,29 +254,36 @@ static void sample_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, cons
     for (i = 0; i < n; i++) {
         int32_t s;
         frac += stepq;
-        /* Advance in pairs at high pitch, using the same scalar tail for odd
-         * advances and one-shot ends. Keep loop restoration in sample_next. */
-        while (frac >= 65536u) {
-            if (frac >= 131072u && v->ph[0] < z->n && z->n - v->ph[0] >= 2u) {
-                frac -= 131072u;
-                v->s[2] = v->s[3];
-                v->s[3] = sample_next(z, v, p[P_E3]);
-                v->s[2] = v->s[3];
-                v->s[3] = sample_next(z, v, p[P_E3]);
-                continue;
-            }
+        /* stepq is capped at two source samples per output, so no variable inner loop. */
+        if (frac >= 131072u && v->ph[0] < z->n && z->n - v->ph[0] >= 2u) {
+            frac -= 131072u;
+            v->s[2] = v->s[3];
+            v->s[3] = sample_next(z, v, p[P_E3]);
+            v->s[2] = v->s[3];
+            v->s[3] = sample_next(z, v, p[P_E3]);
+        } else if (frac >= 65536u) {
             frac -= 65536u;
             v->s[2] = v->s[3];
             if (v->ph[0] >= z->n) {                   /* one-shot reached its end */
                 v->s[6] = 1;
                 v->s[3] = 0;
-                if (frac >= 65536u) {                /* past the last sample-to-zero interval */
+                if (frac >= 65536u) {
                     v->s[2] = 0;
                     frac &= 65535u;
                 }
-                break;
+            } else {
+                v->s[3] = sample_next(z, v, p[P_E3]);
+                if (frac >= 65536u) {                /* second advance: stepq <= 2 samples */
+                    frac -= 65536u;
+                    v->s[2] = v->s[3];
+                    if (v->ph[0] >= z->n) {
+                        v->s[6] = 1;
+                        v->s[3] = 0;
+                    } else {
+                        v->s[3] = sample_next(z, v, p[P_E3]);
+                    }
+                }
             }
-            v->s[3] = sample_next(z, v, p[P_E3]);
         }
         s = v->s[2] + (((v->s[3] - v->s[2]) * (int32_t)(frac >> 1)) >> 15);
         s = sample_quantize(s, (uint32_t)sh);
