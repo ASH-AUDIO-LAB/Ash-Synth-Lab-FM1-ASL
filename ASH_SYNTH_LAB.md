@@ -20,7 +20,7 @@ Current development branch: `ash-synth-lab/next-batch`. PR #5 (SAMPLE high-pitch
 
 - **Build:** CI push run #282 and PR run #283 passed on commit `d402db24`; the `FM-1_900` package and target disassembly were published. The firmware package SHA-256 is recorded in `docs/FM1_CANDIDATE_AUDIT_2026-12-07.md`.
 - **Regression:** the full host suite reported 296 golden renders, 0 changed, 0 gone, 0 health failures, 0 voice/routing failures, 0 crashes and `ALL HOST TESTS PASSED`.
-- **Golden baseline:** the committed `tests/golden.txt` has 296 unique entries and the strict golden check passed. The optional golden-candidate artifact step was skipped in runs #282/#283; no new baseline was automatically accepted.
+- **Golden baseline:** the committed `tests/golden.txt` has 296 unique entries and the strict golden check passed. Run #282 published a review-only candidate with 296 entries (98 existing + 198 newly covered); it did not commit or replace the baseline. Run #283 did not publish that optional artifact.
 - **PHYS compatibility:** the four previously changed hashes match the checked-in baseline: PLUCK, BOWED METAL, DRONE STRING and HARP. The per-part RNG seed correction is validated by the regression suite.
 - **Target CPU audit:** 64 functions were found, no required function was missing and none exceeded the +10% tolerance. `sample_render` measured 110 against 128; this static weighted estimate is not a physical FM-1 cycle measurement.
 - **SAMPLE decoder:** exhaustive single-nibble equivalence passes. The paired-advance test is a standalone simulation, not proof of a paired decoder integrated into `sample_render()`; the production path still advances via `sample_next()`.
