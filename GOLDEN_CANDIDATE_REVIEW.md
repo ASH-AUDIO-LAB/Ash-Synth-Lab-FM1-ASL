@@ -9,13 +9,17 @@ The checked-in `tests/golden.txt` is the authoritative render baseline. Do not r
 - The strict regression reported 296 golden renders, 0 changed, 0 gone, 0 health failures, 0 voice/routing failures and 0 crashes.
 - `tests/golden.txt` contains 296 unique entries: 98 previously registered entries and 198 newly added preset renders. The 198 additions are new coverage, not 198 changed hashes.
 - The four PHYS entries that previously differed now match the checked-in baseline: PLUCK `e0f744106512f7c8`, BOWED_METAL `0a1ff74a8149af40`, DRONE_STRING `809d919a2e5f66c4`, HARP `b2833b38746154a4`.
-- The optional Golden-candidate artifact publication step was skipped in runs #282/#283. The committed baseline itself was exercised by the passing strict regression; no new baseline was automatically accepted in those runs.
+- Run #282 also published a review-only `Felucca-golden-candidate` artifact containing 296 entries (98 existing + 198 newly covered). It did not commit or replace `tests/golden.txt`; run #283 did not publish the optional candidate artifact.
 
 To generate a fresh review artifact deliberately: open GitHub **Actions → Build FM-1 firmware → Run workflow**, select the branch to validate, and set `update_golden` to `true`. The workflow runs with `GOLDEN_UPDATE=1` and publishes the Golden candidate plus PHYS audio-review artifacts for review; it does not commit the candidate automatically. Review the artifact and the sound output before changing `tests/golden.txt`.
 
 ## PHYS audio review
 
-An earlier CI run (#270) published 13 WAV files. Static inspection found readable stereo, 16-bit, 44.1 kHz PCM, with no full-scale clipping or meaningful DC offset. Runs #282/#283 did not republish the PHYS demos. These checks establish file integrity only; subjective listening, timbre and musical approval remain pending.
+Run #282 published 13 WAV demos: seven preset demos and six? model/preset examples as supplied in the artifact, all 44.1 kHz, stereo PCM, 16-bit (8 seconds for preset demos, 5 seconds for model demos). Static inspection found no full-scale clipping or meaningful DC offset. The left and right channels are sample-identical, so the files are mono duplicated to stereo, not float-vs-fixed A/B comparisons. File integrity does not establish timbre or musical approval; deliberate listening remains pending.
+
+## PHYS float-reference regression (subsequent validation)
+
+The later PR #12 pins DaisySP and enables a float-reference comparison that was not exercised by the earlier passing Golden run. Its CI run reported 65 failures among 72 strict StringVoice cases; all ModalVoice cases passed and the SVF comparison passed. The added empty-ModalVoice-spectrum guard did not trigger. Treat StringVoice equivalence as an open blocker; do not widen tolerances or update Golden data to mask it.
 
 ## SAMPLE decoder and target cost
 
