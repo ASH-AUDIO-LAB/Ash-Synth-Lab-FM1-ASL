@@ -42,3 +42,17 @@ The package is a valid build artifact, not hardware certification. Do not flash 
 ## Candidate artifact refresh request (2026-12-07)
 
 A documentation-only push marked `[golden-candidate]` requests a fresh CI review artifact. The generated `tests/golden.txt` and PHYS WAVs are review outputs only; neither is accepted or committed as a new baseline by this workflow. The firmware source and install package are not changed by this documentation update.
+
+## Fresh verification — workflow run #301 (2026-12-07)
+
+Source commit: `512644766d11e34719539022dd96ce86a8293629` (documentation-only request for fresh review artifacts). Workflow run: `47807886584`.
+
+- Build, official V15/V16 recovery-package fingerprint checks, firmware regressions and all four artifact publications completed successfully. Host suite ended with `ALL HOST TESTS PASSED`.
+- Golden regression: 296 renders, 0 changed, 0 gone, 0 health failures, 0 voice/routing failures, 0 CPU entries over budget and 0 crashes. The checks ran for the normal build, a `FELUCCA_CPU2=0` build and the C1_HOST configuration; CPU was not separately measured for the threaded second-core host configuration.
+- The published 296-entry `golden.txt` is byte-identical to the tracked `tests/golden.txt` at this source commit (Git blob SHA-1 `a34c6ccde515a07df28d1c2b9a3d948815059e40`). The candidate-generation run did not introduce or commit a new Golden baseline.
+- Target pi32v2 disassembly audit: all required render-loop symbols were present. The static cost estimator reports `sample_render` 110/128; review notes remain for `lofi_render` 129/123 (+4.9%), `grain_block` 140/137 (+2.2%) and `slicer_track` 557/556 (+0.2%). These are within the configured +10% tolerance, not exact equality with the nominal budgets. This is a static weighted instruction-loop estimate, not a physical cycle measurement.
+- PHYS host test: 5,760 stability renders across four models and parameter/pitch corners passed; the six-second-per-model torture render passed; 9 preset demos and 4 model demos were produced. The optional DaisySP float-reference comparison was skipped because DaisySP was not installed. That cross-implementation check remains outstanding.
+- The 13 WAVs were inspected as PCM stereo, 16-bit, 44.1 kHz; no full-scale samples were present and DC offsets were negligible. This is static signal QA only; subjective listening approval is still outstanding.
+- The installable package remains 610,286 bytes, identity `FM-1_900`, SHA-256 `358d8d9341f5075e0d9ee452d66c1bbf17cbac8a245b9541f97c2c0488619d22`. The target disassembly remains SHA-256 `14f5c012b887734ba2ccc230697bbb73fd8c25e268822a231ee7d036bac68ff1`.
+
+The installer tests are simulated host-side tests. No physical USB-MIDI update, full-flash backup, JEDEC identification, restore test or FM-1 boot/audio test has been performed. This run does not authorize flashing. Preserve the Golden baseline and keep the hardware gate closed until the matching unit has a verified full backup and a validated recovery path.
