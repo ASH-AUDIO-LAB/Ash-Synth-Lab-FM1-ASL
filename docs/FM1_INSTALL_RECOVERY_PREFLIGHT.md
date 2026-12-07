@@ -19,13 +19,13 @@ A successful host test, package hash check, or CI build is **not** evidence that
 
 ## Before any installation
 
-1. Confirm that the device is running normally and is recognised over a direct USB data cable.
-2. Use the upstream [M-Flasher project](https://github.com/jvitkauskas/m-flasher) and follow its current instructions for BACKUP FULL FLASH and SAVE FULL BACKUP.
-3. Preserve both backup files produced by the tool (the flash image and its accompanying metadata). Keep the original untouched.
-4. Check that the files exist, have plausible non-zero sizes, can be read back, and are copied to a second storage location.
-5. Record the device identity, physical hardware revision if known, and flash JEDEC ID using a documented, read-only method. Do not guess the ID from the firmware source.
+1. Close M-UPGRADE and any other application using the FM-1's MIDI ports. Connect the powered-on unit directly with a USB data cable, not through a hub.
+2. Start the upstream [M-Flasher project](https://github.com/jvitkauskas/m-flasher) and follow its [step-by-step guide](https://jvitkauskas.github.io/m-apps/flasher/guide/). On a normally running stock unit, use its **DOWNLOAD MODE** action; do not improvise key combinations or bootloader changes.
+3. Click **BACKUP FULL FLASH**, then **SAVE FULL BACKUP**. The guide says this saves the complete 1 MiB flash image and its accompanying `.json` metadata file. This is the read-only backup operation.
+4. Preserve both files unchanged. Verify the `.bin` is exactly 1,048,576 bytes, the `.json` is present and readable, and the backup is visible after closing/reopening the folder. Copy both files to a second storage location.
+5. Record the device identity, physical hardware revision if known, and the flash JEDEC ID reported by the tool. FM-1 units sold from late 2026 may use `0xB36014`; earlier units use `0x856014`. Do not infer the ID from the firmware source.
 6. Keep the exact official stock package(s) intended for recovery and verify their published SHA-256 values before relying on them.
-7. Read the recovery instructions for the exact release and hardware revision before proceeding.
+7. Read the recovery instructions for the exact release and hardware revision before proceeding. A backup being successfully saved does not by itself prove that restoration has been tested.
 
 **Do not install an additional bootloader as a precaution.** In particular, do not accept a prompt to install an M-Flasher bootloader when the task is only to make a backup.
 
@@ -52,5 +52,6 @@ Until then, the safe action is to keep the current working firmware installed.
 ## References
 
 - [M-Flasher source and releases](https://github.com/jvitkauskas/m-flasher)
+- [M-Flasher usage and backup guide](https://jvitkauskas.github.io/m-apps/flasher/guide/)
 - [Felucca build instructions](../BUILDING.md)
 - [ASH SYNTH LAB implementation and release criteria](../ASH_SYNTH_LAB.md)
