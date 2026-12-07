@@ -23,11 +23,11 @@ A successful host test, package hash check, or CI build is **not** evidence that
 2. Start the upstream [M-Flasher project](https://github.com/jvitkauskas/m-flasher) and follow its [step-by-step guide](https://jvitkauskas.github.io/m-apps/flasher/guide/). On a normally running stock unit, use its **DOWNLOAD MODE** action; do not improvise key combinations or bootloader changes.
 3. Click **BACKUP FULL FLASH**, then **SAVE FULL BACKUP**. The guide says this saves the complete 1 MiB flash image and its accompanying `.json` metadata file. This is the read-only backup operation.
 4. Preserve both files unchanged. Verify the `.bin` is exactly 1,048,576 bytes, the `.json` is present and readable, and the backup is visible after closing/reopening the folder. Copy both files to a second storage location.
-5. Record the device identity, physical hardware revision if known, and the flash JEDEC ID reported by the tool. FM-1 units sold from late 2026 may use `0xB36014`; earlier units use `0x856014`. Do not infer the ID from the firmware source.
+5. Record the device identity, physical hardware revision if known, and the flash JEDEC ID reported by the tool. FM-1 units sold from late 2026 may use `0xB36014`; earlier units use `0x856014`. Do not infer the ID from the firmware source. The latest M-Flasher release notes identify both chip IDs but explicitly say an FM-1 with the new chip has not been tested; therefore a successful read/backup must not be treated as proof that a restore or firmware write is safe on that revision.
 6. Keep the exact official stock package(s) intended for recovery and verify their published SHA-256 values before relying on them.
 7. Read the recovery instructions for the exact release and hardware revision before proceeding. A backup being successfully saved does not by itself prove that restoration has been tested.
 
-**Do not install an additional bootloader as a precaution.** In particular, do not accept a prompt to install an M-Flasher bootloader when the task is only to make a backup.
+**Do not install an additional bootloader as a precaution.** In particular, decline or leave untouched any prompt to install m-bootloader when the task is only to make a backup. The M-Flasher guide recommends it for some recovery workflows, but it changes the boot area and is not required for a read-only full-flash backup. Evaluate it separately only after confirming compatibility with the exact chip revision and recovery plan.
 
 ## What is and is not currently established
 
@@ -53,5 +53,6 @@ Until then, the safe action is to keep the current working firmware installed.
 
 - [M-Flasher source and releases](https://github.com/jvitkauskas/m-flasher)
 - [M-Flasher usage and backup guide](https://jvitkauskas.github.io/m-apps/flasher/guide/)
+- [M-Flasher release notes (chip-revision test status)](https://github.com/jvitkauskas/m-flasher/releases)
 - [Felucca build instructions](../BUILDING.md)
 - [ASH SYNTH LAB implementation and release criteria](../ASH_SYNTH_LAB.md)
