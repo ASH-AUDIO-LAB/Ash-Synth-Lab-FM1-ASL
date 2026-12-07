@@ -9,7 +9,7 @@
 - Build, official recovery-package verification, host regression suite, target-disassembly publication, and firmware artifact publication completed successfully in both runs.
 - The host suite reported 296 golden renders with 0 changed and 0 gone, 0 health failures, 0 voice/routing failures, 0 crashes, and `ALL HOST TESTS PASSED`.
 - The host runner has no instruction counter, so its runtime CPU budget was not measured. The separate target disassembly budget check did run and pass.
-- Golden-candidate publication and PHYS audio-demo publication were skipped by the workflow configuration; the committed golden baseline was tested, but no new golden candidate artifact or PHYS listening approval is claimed.
+- Run #282 published a review-only Golden candidate (296 entries) and the 13-file `ASL-PHYS-audio-review` artifact. Neither artifact was committed to the source tree. Run #283 did not publish those optional artifacts; no PHYS listening approval is claimed.
 
 ## Firmware package identity
 
@@ -25,6 +25,10 @@
 | Target disassembly SHA-256 | `14f5c012b887734ba2ccc230697bbb73fd8c25e268822a231ee7d036bac68ff1` |
 
 The artifact ZIP passed its CRC check and the package identity/marker structure was independently re-read from the downloaded artifact. The package checksum matches the previously reviewed candidate artifact; this confirms reproducibility of the bytes, not correctness on physical hardware.
+
+## Subsequent PHYS reference check
+
+A later PR #12 CI run pins DaisySP and enables a float-reference comparison not exercised by the runs above. It reported 65 failing strict StringVoice cases out of 72; all ModalVoice cases passed and the SVF comparison passed. The new empty-ModalVoice-spectrum guard did not trigger. This later result does not invalidate the historical Golden hashes, but it blocks claiming full StringVoice reference equivalence until investigated and corrected.
 
 ## Target CPU budget audit
 
