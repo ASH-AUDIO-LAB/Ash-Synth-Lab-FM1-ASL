@@ -268,6 +268,14 @@ int main(int argc, char **argv)
                             snprintf(why + strlen(why), sizeof why - strlen(why), " DC %.4f;", dc);
                         size_t N = note < 40 ? 131072 : 65536;
                         auto pa = peaks(a, 441, N, model ? 50 : 40), pb = peaks(b, 441, N, 60);
+                        /* A missing float-reference spectrum means the comparison itself is invalid, not a
+                         * known fixed-point deviation. Fail every case rather than silently accepting it. */
+                        if (!model && pa.empty()) {
+                            fprintf(stderr, "phys_ref: no spectral peaks in DaisySP ModalVoice reference "
+                                            "(note %d, structure %.2f, brightness %.2f, damping %.2f)\n",
+                                    note, st, br, dm);
+                            return 2;
+                        }
                         if (model) {   /* the fundamental */
                             double fa = 0, ma = -1e9, best = 1e9;
                             for (auto &p : pa)
