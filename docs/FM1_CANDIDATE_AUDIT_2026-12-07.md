@@ -46,6 +46,8 @@ The published pi32v2 disassembly was processed with the repository's `tests/targ
 
 All other measured functions were at their existing baseline or within tolerance. The target-cost metric is a static weighted instruction-loop estimate, not a measured real-time cycle count.
 
+For SAMPLE specifically, the render loop is unrolled for up to two source-sample advances per output and is measured below its existing cost baseline. Each advance still uses the scalar `sample_next` path (inlined by the compiler); the `decoder_pair_equivalence()` test compares two sequential scalar advances with scalar progression at one-shot/loop boundaries. It does **not** establish that a separate paired-nibble decoder has been integrated.
+
 ## Explicitly not verified
 
 - No physical FM-1 has been flashed with this candidate.
