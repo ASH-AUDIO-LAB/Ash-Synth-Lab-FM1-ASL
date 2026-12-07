@@ -219,7 +219,7 @@ static void string_c8_reference_diag(void)
                 }
                 phys_fixed_render(1, hz, st, br, 0.0, 1.0, 0, ex.data(), b.data(), n);
                 phys_fixed_render(1, hz, st, br, 0.0, 1.0, 0, nullptr, c.data(), n);
-                printf("phys_ref: STRING_C8_DIAG note=%d strc=%.2f bright=%.4f float_decay=%.2f dB fixed_float_exc_decay=%.2f dB fixed_internal_exc_decay=%.2f dB\\n",
+                printf("phys_ref: STRING_C8_DIAG note=%d strc=%.2f bright=%.4f float_decay=%.2f dB fixed_float_exc_decay=%.2f dB fixed_internal_exc_decay=%.2f dB\n",
                        note, st, br, decay(a), decay(b), decay(c));
             }
 }
