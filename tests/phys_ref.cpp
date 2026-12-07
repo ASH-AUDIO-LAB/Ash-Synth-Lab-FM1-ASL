@@ -204,7 +204,7 @@ static void string_c8_reference_diag(void)
         for (double st : STRUCTURES)
             for (double br : BRIGHTNESSES) {
                 double hz = 440.0 * pow(2.0, (note - 69) / 12.0);
-                std::vector<float> a(n), b(n), ex(n);
+                std::vector<float> a(n), b(n), c(n), ex(n);
                 daisysp::StringVoice v;
                 v.Init((float)FS);
                 v.SetFreq((float)hz);
@@ -218,8 +218,9 @@ static void string_c8_reference_diag(void)
                     ex[i] = v.GetAux();
                 }
                 phys_fixed_render(1, hz, st, br, 0.0, 1.0, 0, ex.data(), b.data(), n);
-                printf("phys_ref: STRING_C8_DIAG note=%d strc=%.2f bright=%.4f float_decay=%.2f dB fixed_decay=%.2f dB\n",
-                       note, st, br, decay(a), decay(b));
+                phys_fixed_render(1, hz, st, br, 0.0, 1.0, 0, nullptr, c.data(), n);
+                printf("phys_ref: STRING_C8_DIAG note=%d strc=%.2f bright=%.4f float_decay=%.2f dB fixed_float_exc_decay=%.2f dB fixed_internal_exc_decay=%.2f dB\\n",
+                       note, st, br, decay(a), decay(b), decay(c));
             }
 }
 
