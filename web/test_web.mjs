@@ -1658,7 +1658,7 @@ class FakeFM1 {
         this.upgradeAttempts++;
         if (this.failUpgradeAt === this.upgradeAttempts) throw new Error("simulated MIDI send failure");
       }
-      if (this.waiting && this.waiting[0] === this.failFinishAddr) throw new Error("simulated finish acknowledgement failure");
+      if (this.failFinishAddr && this.waiting && this.waiting[0] === this.failFinishAddr) throw new Error("simulated finish acknowledgement failure");
       setTimeout(() => this.rx(bytes), 1);
     } };
     this.access.inputs.set(this.input.id, this.input);
