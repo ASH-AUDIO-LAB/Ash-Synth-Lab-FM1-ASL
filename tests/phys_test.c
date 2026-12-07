@@ -69,12 +69,12 @@ static void stab_render(uint32_t md, uint32_t note, const int32_t *q, uint32_t n
             px_string_blk_t B;
             px_string_block(&B, &S.u.s, f0, q[0], q[1], q[2], q[4], q[5], q[3]);
             px_string_excite(&B, &S.u.s, ax, CTL);
-            px_string_run(&B, &S.u.s, ax, y, CTL);
+            px_string_run(&B, &S.u.s, ax, y, CTL, PX_DC_R_DAISYSP);
         } else {
             px_string_blk_t B;
             px_string_block(&B, &S.u.y.s, f0, q[5] ? 0 : 16384, q[1], q[2], q[4], 0, 0);
             px_string_excite(&B, &S.u.y.s, ax, CTL);
-            px_string_run(&B, &S.u.y.s, ax, y, CTL);
+            px_string_run(&B, &S.u.y.s, ax, y, CTL, PX_DC_R_BASELINE);
             px_symp_block(&S.u.y, fs, q[1], q[2], q[3]);
             px_symp_run(&S.u.y, y, y, CTL);
         }
