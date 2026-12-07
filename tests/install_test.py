@@ -46,6 +46,12 @@ class FakeLink:
     def send(self, pkt):
         if self.lost:
             return False
+        if bytes(pkt) == I.UPGRADE:
+            self.dev.upgrade_attempts += 1
+            if self.dev.fail_upgrade_at == self.dev.upgrade_attempts:
+                return False
+        if self.dev.waiting and self.dev.waiting[0] == self.dev.fail_finish_addr:
+            return False
         self.dev.sent.append(bytes(pkt))
         self.dev.rx(bytes(pkt))
         return True
@@ -68,9 +74,11 @@ class FakeFM1:
     """a MIDI backend with one FM-1 on it"""
 
     def __init__(self, image, identity="FM-1_015", name="FM-1", unplug_after=None, after_write="FM-1_900",
-                 stall_after=None, bad_addr=None):
+                 stall_after=None, bad_addr=None, fail_upgrade_at=None, fail_finish_addr=None):
         self.image, self.unplug_after, self.after_write = image, unplug_after, after_write
         self.stall_after, self.bad_addr = stall_after, bad_addr
+        self.fail_upgrade_at, self.fail_finish_addr = fail_upgrade_at, fail_finish_addr
+        self.upgrade_attempts = 0
         self.served = self.bad = self.upgrades = 0
         self.sent, self.links, self.gen, self.lock = [], [], 0, threading.Lock()
         self.boot(identity, name)
@@ -246,6 +254,22 @@ def errors():
     ok(rc == 4 and "stopped answering" in err, "loader stops answering -> exit 4 after the idle time")
     rc, out, err = cli([p, "--yes"], FakeFM1(image, identity="ota-FM-1_900", name="Felucca Update", bad_addr=len(image)))
     ok(rc == 4 and "outside the package" in err, "read past the package -> exit 4")
+
+    dev = FakeFM1(image, fail_upgrade_at=1)
+    rc, out, err = cli([p, "--yes"], dev)
+    ok(rc == 4 and "update-start command" in err and dev.upgrades == 0,
+       "failed step-1 UPGRADE send -> exit 4, no update command received")
+    dev = FakeFM1(image, fail_upgrade_at=2)
+    rc, out, err = cli([p, "--yes"], dev)
+    ok(rc == 4 and "loader start command" in err and dev.upgrades == 1,
+       "failed step-2 UPGRADE send -> exit 4, loader receives no command")
+    dev = FakeFM1(image, fail_finish_addr=I.FINISH_CHECK)
+    rc, out, err = cli([p, "--yes"], dev)
+    ok(rc == 4 and dev.upgrades == 1, "failed FINISH_CHECK acknowledgement -> exit 4, loader is not assumed ready")
+    dev = FakeFM1(image, identity="ota-FM-1_900", name="Felucca Update",
+                  fail_finish_addr=I.FINISH_WRITE)
+    rc, out, err = cli([p, "--yes"], dev)
+    ok(rc == 4 and dev.upgrades == 1, "failed FINISH_WRITE acknowledgement -> exit 4, write is not reported complete")
 
     rc, out, err = cli([p, "--yes"], FakeFM1(image, after_write="FM-1_015"))
     ok(rc == 6 and "reports FM-1_015" in err, "another identity after the restart -> exit 6")
