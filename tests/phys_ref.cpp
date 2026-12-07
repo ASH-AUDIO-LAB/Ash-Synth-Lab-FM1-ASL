@@ -272,7 +272,7 @@ int main(int argc, char **argv)
                          * known fixed-point deviation. Fail every case rather than silently accepting it. */
                         if (!model && pa.empty()) {
                             fprintf(stderr, "phys_ref: no spectral peaks in DaisySP ModalVoice reference "
-                                            "(note %d, structure %.2f, brightness %.2f, damping %.2f)\\n",
+                                            "(note %d, structure %.2f, brightness %.2f, damping %.2f)\n",
                                     note, st, br, dm);
                             return 2;
                         }
