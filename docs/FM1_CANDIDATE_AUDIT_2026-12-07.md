@@ -7,7 +7,9 @@
 - Workflow run: [#283 — pull request](https://github.com/andonisanmamedhurtado/Felucca/actions/runs/47734255581)
 - Matching push run: [#282](https://github.com/andonisanmamedhurtado/Felucca/actions/runs/47734247836)
 - Build, official recovery-package verification, host regression suite, target-disassembly publication, and firmware artifact publication completed successfully in both runs.
-- Golden-candidate publication and PHYS audio-demo publication were skipped by the workflow configuration; no new golden baseline or listening approval is claimed.
+- The host suite reported 296 golden renders with 0 changed and 0 gone, 0 health failures, 0 voice/routing failures, 0 crashes, and `ALL HOST TESTS PASSED`.
+- The host runner has no instruction counter, so its runtime CPU budget was not measured. The separate target disassembly budget check did run and pass.
+- Golden-candidate publication and PHYS audio-demo publication were skipped by the workflow configuration; the committed golden baseline was tested, but no new golden candidate artifact or PHYS listening approval is claimed.
 
 ## Firmware package identity
 
