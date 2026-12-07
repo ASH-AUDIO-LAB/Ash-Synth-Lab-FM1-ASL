@@ -128,7 +128,7 @@ static void string_loop_diag(void)
                     int32_t q[7] = {STRC[si], BRIT[bi], DAMP[di], 0, 65535, 0, 65535};
                     st_t r;
                     stab_render(PM_STRING, NOTES[ni], q, FS * 3u / 2u, &r);
-                    printf("STRING_LOOP_DIAG note=%u strc=%d brit=%d damp=%d peak=%.4f tail=%.4f ratio=%.5f\\n",
+                    printf("STRING_LOOP_DIAG note=%u strc=%d brit=%d damp=%d peak=%.4f tail=%.4f ratio=%.5f\n",
                            NOTES[ni], STRC[si], BRIT[bi], DAMP[di], r.peak / 1048576.0,
                            r.tail / 1048576.0, r.peak ? (double)r.tail / r.peak : 0.0);
                 }
