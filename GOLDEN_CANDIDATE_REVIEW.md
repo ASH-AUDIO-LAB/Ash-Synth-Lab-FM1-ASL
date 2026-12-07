@@ -40,5 +40,5 @@ The CI artifact from run #283 identifies as `FM-1_900`, is 610,286 bytes, and ha
 
 1. Listen to the 13 PHYS demos and review all preset banks for musical quality and balance.
 2. Generate another Golden candidate only when render outputs or coverage change; review before changing the committed baseline.
-3. Complete installer MIDI send-guard validation in PR #10.
+3. Automated installer MIDI send-guard validation in PR #10 passed CI (run #290), including simulated failures for both UPGRADE sends and the FINISH_CHECK / FINISH_WRITE acknowledgements. Physical FM-1 installer behaviour remains unverified.
 4. Complete physical backup, chip identification and matching-hardware recovery validation before any experimental installation.
