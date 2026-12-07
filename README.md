@@ -26,6 +26,7 @@ Use the upstream [Felucca web installer](https://hugelton.github.io/Felucca/) on
 - [Manual and release notes](https://github.com/hugelton/Felucca/wiki/Home)
 - [Building from source](BUILDING.md)
 - [ASH SYNTH LAB implementation status](ASH_SYNTH_LAB.md)
+- [FM-1 installation and recovery preflight](docs/FM1_INSTALL_RECOVERY_PREFLIGHT.md)
 
 The firmware uses [Felucca-Engines](https://github.com/hugelton/Felucca-Engines) (MIT) and [felucca-bsp](https://github.com/hugelton/felucca-bsp) (MPL-2.0). Their licences remain applicable.
 
