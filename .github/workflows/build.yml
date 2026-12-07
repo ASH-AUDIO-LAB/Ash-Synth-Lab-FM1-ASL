@@ -2,7 +2,7 @@ name: Build FM-1 firmware
 
 on:
   push:
-    branches: [main, ash-synth-lab/next-batch, ash-sample-quantizer-tests]
+    branches: [main, ash-synth-lab/next-batch, ash-sample-quantizer-tests, audit/installer-midi-send-guards]
   pull_request:
     branches: [main, ash-synth-lab/next-batch]
   workflow_dispatch:
