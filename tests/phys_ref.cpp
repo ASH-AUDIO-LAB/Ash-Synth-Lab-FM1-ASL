@@ -217,10 +217,17 @@ static void string_c8_reference_diag(void)
                     a[i] = v.Process(false);
                     ex[i] = v.GetAux();
                 }
+                double aux_peak = 0, aux_tail = 0;
+                for (int i = 0; i < n; i++) {
+                    double x = fabs(ex[i]);
+                    aux_peak = std::max(aux_peak, x);
+                    if (i >= n - n / 6)
+                        aux_tail = std::max(aux_tail, x);
+                }
                 phys_fixed_render(1, hz, st, br, 0.0, 1.0, 0, ex.data(), b.data(), n);
                 phys_fixed_render(1, hz, st, br, 0.0, 1.0, 0, nullptr, c.data(), n);
-                printf("phys_ref: STRING_C8_DIAG note=%d strc=%.2f bright=%.4f float_decay=%.2f dB fixed_float_exc_decay=%.2f dB fixed_internal_exc_decay=%.2f dB\n",
-                       note, st, br, decay(a), decay(b), decay(c));
+                printf("phys_ref: STRING_C8_DIAG note=%d strc=%.2f bright=%.4f float_decay=%.2f dB fixed_float_exc_decay=%.2f dB fixed_internal_exc_decay=%.2f dB float_aux_peak=%.6f float_aux_tail=%.6f\n",
+                       note, st, br, decay(a), decay(b), decay(c), aux_peak, aux_tail);
             }
 }
 
