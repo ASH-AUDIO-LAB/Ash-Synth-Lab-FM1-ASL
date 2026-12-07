@@ -191,9 +191,41 @@ static int svf_cases(int *cases)
     return fails;
 }
 
+
+/* Focused float-vs-fixed check at the high-note STRING corner.
+ * Diagnostic only: reports both decay measurements; it does not alter pass/fail thresholds. */
+static void string_c8_reference_diag(void)
+{
+    static const int NOTES[] = {96, 108};
+    static const double STRUCTURES[] = {0.0, 0.25, 0.26, 0.6};
+    const int n = (int)(FS * 2u);
+    for (int note : NOTES)
+        for (double st : STRUCTURES) {
+            double hz = 440.0 * pow(2.0, (note - 69) / 12.0);
+            std::vector<float> a(n), b(n), ex(n);
+            daisysp::StringVoice v;
+            v.Init((float)FS);
+            v.SetFreq((float)hz);
+            v.SetStructure((float)st);
+            v.SetBrightness(1.0f);
+            v.SetDamping(0.0f);
+            v.SetAccent(1.0f);
+            v.Trig();
+            for (int i = 0; i < n; i++) {
+                a[i] = v.Process(false);
+                ex[i] = v.GetAux();
+            }
+            phys_fixed_render(1, hz, st, 1.0, 0.0, 1.0, 0, ex.data(), b.data(), n);
+            printf("phys_ref: STRING_C8_DIAG note=%d strc=%.2f float_decay=%.2f dB fixed_decay=%.2f dB\\n",
+                   note, st, decay(a), decay(b));
+        }
+}
+
 int main(int argc, char **argv)
 {
     const char *dir = argc > 1 ? argv[1] : 0;
+    if (getenv("STRING_C8_REF_DIAG"))
+        string_c8_reference_diag();
     static const int NOTES[] = {24, 36, 48, 60, 72, 96};
     static const double ST_M[] = {0.0, 0.27, 0.5, 0.95}, ST_S[] = {0.1, 0.25, 0.6, 0.9};
     static const double BR[] = {0.3, 0.8}, DM[] = {0.3, 0.7, 0.97};
