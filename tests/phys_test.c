@@ -112,6 +112,28 @@ static void string_accent_diag(void)
                 }
 }
 
+
+/* Diagnostic only: map effective damping and brightness at the failing high notes. */
+static void string_loop_diag(void)
+{
+    static const uint8_t NOTES[] = {96, 108};
+    static const int32_t STRC[] = {16384, 39321};
+    static const int32_t DAMP[] = {0, 8192, 16384, 32768, 49152, 65535};
+    static const int32_t BRIT[] = {32768, 65535};
+    uint32_t ni, si, di, bi;
+    for (ni = 0; ni < 2u; ni++)
+        for (si = 0; si < 2u; si++)
+            for (di = 0; di < 6u; di++)
+                for (bi = 0; bi < 2u; bi++) {
+                    int32_t q[7] = {STRC[si], BRIT[bi], DAMP[di], 0, 65535, 0, 65535};
+                    st_t r;
+                    stab_render(PM_STRING, NOTES[ni], q, FS * 3u / 2u, &r);
+                    printf("STRING_LOOP_DIAG note=%u strc=%d brit=%d damp=%d peak=%.4f tail=%.4f ratio=%.5f\\n",
+                           NOTES[ni], STRC[si], BRIT[bi], DAMP[di], r.peak / 1048576.0,
+                           r.tail / 1048576.0, r.peak ? (double)r.tail / r.peak : 0.0);
+                }
+}
+
 static void stability(void)
 {
     static const uint8_t NOTES[] = {0, 12, 24, 36, 48, 60, 72, 84, 96, 108, 120, 127};
@@ -415,8 +437,10 @@ int main(int argc, char **argv)
     }
     if (!getenv("NOCOST"))
         cost();                                         /* first: its children start from a clean state */
-    if (getenv("STRING_DIAG"))
+    if (getenv("STRING_DIAG")) {
         string_accent_diag();
+        string_loop_diag();
+    }
     stability();
     torture();
     if (argc > 1)
