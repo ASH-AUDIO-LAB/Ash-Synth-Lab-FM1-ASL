@@ -196,7 +196,7 @@ static void string_mix_diag(void)
                 int32_t q[7] = {STRC[si], 65535, 0, pi ? 65535 : 0, 65535, 0, 65535};
                 st_t r;
                 stab_render(PM_STRING, NOTES[ni], q, FS * 3u / 2u, &r);
-                printf("STRING_MIX_DIAG note=%u strc=%d pos=%d mix=%d/%d resonator=%d/%d exciter=%d/%d\\n",
+                printf("STRING_MIX_DIAG note=%u strc=%d pos=%d mix=%d/%d resonator=%d/%d exciter=%d/%d\n",
                        NOTES[ni], STRC[si], q[3], r.peak, r.tail, r.peak_y, r.tail_y, r.peak_ax, r.tail_ax);
             }
 }
