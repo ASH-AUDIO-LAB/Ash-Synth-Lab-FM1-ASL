@@ -197,28 +197,30 @@ static int svf_cases(int *cases)
 static void string_c8_reference_diag(void)
 {
     static const int NOTES[] = {96, 108};
-    static const double STRUCTURES[] = {0.0, 0.25, 0.26, 0.6};
+    static const double STRUCTURES[] = {0.25, 0.26, 0.6};
+    static const double BRIGHTNESSES[] = {0.60, 0.625, 0.65, 0.6625, 0.675, 0.6875, 0.70, 1.0};
     const int n = (int)(FS * 2u);
     for (int note : NOTES)
-        for (double st : STRUCTURES) {
-            double hz = 440.0 * pow(2.0, (note - 69) / 12.0);
-            std::vector<float> a(n), b(n), ex(n);
-            daisysp::StringVoice v;
-            v.Init((float)FS);
-            v.SetFreq((float)hz);
-            v.SetStructure((float)st);
-            v.SetBrightness(1.0f);
-            v.SetDamping(0.0f);
-            v.SetAccent(1.0f);
-            v.Trig();
-            for (int i = 0; i < n; i++) {
-                a[i] = v.Process(false);
-                ex[i] = v.GetAux();
+        for (double st : STRUCTURES)
+            for (double br : BRIGHTNESSES) {
+                double hz = 440.0 * pow(2.0, (note - 69) / 12.0);
+                std::vector<float> a(n), b(n), ex(n);
+                daisysp::StringVoice v;
+                v.Init((float)FS);
+                v.SetFreq((float)hz);
+                v.SetStructure((float)st);
+                v.SetBrightness((float)br);
+                v.SetDamping(0.0f);
+                v.SetAccent(1.0f);
+                v.Trig();
+                for (int i = 0; i < n; i++) {
+                    a[i] = v.Process(false);
+                    ex[i] = v.GetAux();
+                }
+                phys_fixed_render(1, hz, st, br, 0.0, 1.0, 0, ex.data(), b.data(), n);
+                printf("phys_ref: STRING_C8_DIAG note=%d strc=%.2f bright=%.4f float_decay=%.2f dB fixed_decay=%.2f dB\\n",
+                       note, st, br, decay(a), decay(b));
             }
-            phys_fixed_render(1, hz, st, 1.0, 0.0, 1.0, 0, ex.data(), b.data(), n);
-            printf("phys_ref: STRING_C8_DIAG note=%d strc=%.2f float_decay=%.2f dB fixed_decay=%.2f dB\n",
-                   note, st, decay(a), decay(b));
-        }
 }
 
 int main(int argc, char **argv)
