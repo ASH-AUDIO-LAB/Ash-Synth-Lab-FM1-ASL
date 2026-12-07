@@ -89,12 +89,12 @@ jobs:
         run: |
           set -euo pipefail
           # Official M-VAVE V15 mirror in M-VAVE's own FM1 Open repository (Apache-2.0).
-          curl --fail --location --retry 3 \\
-            "https://raw.githubusercontent.com/m-vave/fm1_open/4c7496daac04a95ff10d1afdcc8f9ead2dbabc41/sdk/firmware/FM-1_015.fwsc" \\
+          curl --fail --location --retry 3 \
+            "https://raw.githubusercontent.com/m-vave/fm1_open/4c7496daac04a95ff10d1afdcc8f9ead2dbabc41/sdk/firmware/FM-1_015.fwsc" \
             --output FM-1_v15.fwsc
           # Current official M-VAVE PC Firmware download (V16).
-          curl --fail --location --retry 3 \\
-            "https://yms-file-store.oss-cn-hongkong.aliyuncs.com/software/firmware/FM-1.fwsc" \\
+          curl --fail --location --retry 3 \
+            "https://yms-file-store.oss-cn-hongkong.aliyuncs.com/software/firmware/FM-1.fwsc" \
             --output FM-1_v16.fwsc
           echo "db1642b2b6fa5c2cccb11ffd13878068bb28601678d3644049f99dc40e7edb8a  FM-1_v15.fwsc" | sha256sum --check --status
           echo "d017fb65e70aca97ee29d944470c3515a74581df5c0576bf70de917c7b2b61d5  FM-1_v16.fwsc" | sha256sum --check --status
