@@ -218,7 +218,7 @@ static void string_c8_reference_diag(void)
                     ex[i] = v.GetAux();
                 }
                 phys_fixed_render(1, hz, st, br, 0.0, 1.0, 0, ex.data(), b.data(), n);
-                printf("phys_ref: STRING_C8_DIAG note=%d strc=%.2f bright=%.4f float_decay=%.2f dB fixed_decay=%.2f dB\\n",
+                printf("phys_ref: STRING_C8_DIAG note=%d strc=%.2f bright=%.4f float_decay=%.2f dB fixed_decay=%.2f dB\n",
                        note, st, br, decay(a), decay(b));
             }
 }
