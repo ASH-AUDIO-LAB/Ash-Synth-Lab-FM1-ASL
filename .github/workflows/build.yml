@@ -2,9 +2,9 @@ name: Build FM-1 firmware
 
 on:
   push:
-    branches: [main, ash-synth-lab/next-batch]
+    branches: [main, ash-synth-lab/next-batch, ash-sample-quantizer-tests]
   pull_request:
-    branches: [main]
+    branches: [main, ash-synth-lab/next-batch]
   workflow_dispatch:
     inputs:
       update_golden:
@@ -84,12 +84,28 @@ jobs:
           export AC79_SDK="$HOME/fw-AC79_AIoT_SDK"
           ./build.sh
 
+      - name: Fetch and verify official FM-1 recovery packages
+        shell: bash
+        run: |
+          set -euo pipefail
+          # Official M-VAVE V15 mirror in M-VAVE's own FM1 Open repository (Apache-2.0).
+          curl --fail --location --retry 3 \
+            "https://raw.githubusercontent.com/m-vave/fm1_open/4c7496daac04a95ff10d1afdcc8f9ead2dbabc41/sdk/firmware/FM-1_015.fwsc" \
+            --output FM-1_v15.fwsc
+          # Current official M-VAVE PC Firmware download (V16).
+          curl --fail --location --retry 3 \
+            "https://yms-file-store.oss-cn-hongkong.aliyuncs.com/software/firmware/FM-1.fwsc" \
+            --output FM-1_v16.fwsc
+          echo "db1642b2b6fa5c2cccb11ffd13878068bb28601678d3644049f99dc40e7edb8a  FM-1_v15.fwsc" | sha256sum --check --status
+          echo "d017fb65e70aca97ee29d944470c3515a74581df5c0576bf70de917c7b2b61d5  FM-1_v16.fwsc" | sha256sum --check --status
+          echo "Official V15 and V16 packages match the pinned SHA-256 fingerprints."
+
       - name: Run firmware regression tests
         env:
           JIELI_TOOLCHAIN: ${{ github.workspace }}/../.jieli/toolchain
           AC79_SDK: ${{ runner.temp }}/fw-AC79_AIoT_SDK
           VERBOSE: "1"
-          GOLDEN_UPDATE: ${{ inputs.update_golden && '1' || '0' }}
+          GOLDEN_UPDATE: ${{ ((github.event_name == 'workflow_dispatch' && inputs.update_golden) || (github.event_name == 'push' && contains(github.event.head_commit.message, '[golden-candidate]'))) && '1' || '0' }}
         run: |
           export JIELI_TOOLCHAIN="$HOME/.jieli/toolchain"
           export AC79_SDK="$HOME/fw-AC79_AIoT_SDK"
@@ -104,12 +120,21 @@ jobs:
           if-no-files-found: warn
           retention-days: 7
       - name: Publish golden candidate for review
-        if: ${{ always() && github.event_name == 'workflow_dispatch' && inputs.update_golden }}
+        if: ${{ always() && ((github.event_name == 'workflow_dispatch' && inputs.update_golden) || (github.event_name == 'push' && contains(github.event.head_commit.message, '[golden-candidate]'))) }}
         uses: actions/upload-artifact@v4
         with:
           name: Felucca-golden-candidate
           path: tests/golden.txt
           if-no-files-found: error
+          retention-days: 7
+
+      - name: Publish PHYS audio demos for listening review
+        if: ${{ always() && ((github.event_name == 'workflow_dispatch' && inputs.update_golden) || (github.event_name == 'push' && contains(github.event.head_commit.message, '[golden-candidate]'))) && hashFiles('build/phys_demo/**') != '' }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: ASL-PHYS-audio-review
+          path: build/phys_demo/
+          if-no-files-found: warn
           retention-days: 7
 
       - name: Publish installable firmware

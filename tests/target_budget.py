@@ -14,7 +14,7 @@ import os
 import re
 import sys
 
-FUNCS = ["analog_render", "digital_render", "digital_render_legacy", "digital_render_custom", "phase_render", "phase_render_f", "lofi_render", "sample_render", "formant_render",
+FUNCS = ["analog_render", "digital_render", "digital_render_legacy", "digital_render_custom", "phase_render", "phase_render_f", "lofi_render", "sample_render", "sample_next", "sample_decode_code", "formant_render",
          "trio_render", "trio_pass", "wheel_render", "wheel_block",
          "grain_render", "grain_block", "phys_render", "drum_render", "noise_render", "fm6_render", "fm6_op_run", "fm6_op_fb", "px_modal_block", "px_modal_run", "px_memb_block",
          "px_string_excite", "px_string_run", "px_symp_run",
@@ -33,7 +33,7 @@ FUNCS = ["analog_render", "digital_render", "digital_render_legacy", "digital_re
          "rev_room", "rev_spring", "rev_hall", "rev_side_mix",   # the reverb bus (fx.c): REVERB TYPE ROOM / SPRING / HALL (and its stereo)
          "track_insert", "ins_drive", "ins_swept",          # the per-track INSERT (fx.c, 1.5), while a TYPE plays
          "ash_eq_sample", "ash_eq_track_block",          # ASH SYNTH LAB: EQ sample processing and stereo track block
-         "adp_render", "adp_block", "adp_post"]           # ADPCM (eng_adpcm.c, FELUCCA_ADPCM=1): voices, clock, echo
+         "adp_render", "adp_block", "adp_post", "goto_loop_fixture"]           # ADPCM (eng_adpcm.c, FELUCCA_ADPCM=1): voices, clock, echo
 # built only with FELUCCA_FM4=1 (DIGITAL, src/eng_digital.c; not in the default build, so not in BUDGET): absent,
 # they are skipped; present, checked against these (their budget lines until the engine was retired in 1.0)
 REQUIRED_BUDGET = {"ash_eq_sample", "ash_eq_track_block"}  # ASH EQ baselines must never silently disappear
@@ -41,7 +41,8 @@ OPTIONAL = {"digital_render": 12, "digital_render_legacy": 333, "digital_render_
             "uac_tap48": 642,           # (absent from a FELUCCA_UAC_48K=0 or FELUCCA_UAC=0 build; 507 until felucca-bsp
                                         # 14610bd (#16) put each multiply-accumulate out of line, a call a tap)
             "mix_part": 1754,
-            "adp_render": 2577, "adp_block": 102, "adp_post": 309}   # (ADPCM: built only with FELUCCA_ADPCM=1)           # (bsp/chip/libc.c: the word-wise memset / memcpy, longer loops, faster; FELUCCA_CPU2=1, the default since 1.6.1: out of line, either core may run it)
+            "adp_render": 2577, "adp_block": 102, "adp_post": 309,
+            "sample_next": None, "sample_decode_code": None, "goto_loop_fixture": None}  # SAMPLE helpers are inline when the compiler chooses   # (ADPCM: built only with FELUCCA_ADPCM=1)           # (bsp/chip/libc.c: the word-wise memset / memcpy, longer loops, faster; FELUCCA_CPU2=1, the default since 1.6.1: out of line, either core may run it)
 # a FELUCCA_CPU2=0 build (no mix_part: inlined into the audio ISR, as 1.6) has the one-core ISR, checked against this
 ONE_CORE = {"fm1_alnk0_irq": 13782}
 TOL = 0.10                      # exact (no noise): small edits pass, a grown render loop does not
@@ -53,7 +54,9 @@ dis = sys.argv[1] if len(sys.argv) > 1 else "build/felucca.dis"
 budget = sys.argv[2] if len(sys.argv) > 2 else "tests/target_budget.txt"
 LABEL = re.compile(r"^([A-Za-z_][A-Za-z_0-9.]*):$")
 INSN = re.compile(r"^\s*([0-9a-f]+):\s+((?:[0-9a-f]{2} )+)\s*(.*)$")
-TARGET = re.compile(r"goto -?\d+ <[^>]*: ([0-9a-f]+) >")
+BRANCH = re.compile(r"\bgoto\s+-?\d+\s+<[^>]*:\s*([0-9a-f]+)\s*>")
+CONDITIONAL = re.compile(r"\bif(?:s)?\b")
+RETURN = re.compile(r"(?:\{pc(?:,\s*[^}]*)?\}\s*=|\brts\b|\bret\b)")
 ADDRESS = re.compile(r"^\s*[0-9a-f]+:")
 UNDECODED = re.compile(r"^(?:\.\w+|\(bad\)|unknown\b|unknown_instruction\b)", re.I)
 
@@ -111,10 +114,40 @@ def cost(insns):
     of the outer one)"""
     lo = insns[0][0]
     heads = {}
+    conditional_branches = []
     for a, t in insns:
-        m = TARGET.search(t)
-        if m and lo <= int(m.group(1), 16) < a:
-            h = int(m.group(1), 16)
+        m = BRANCH.search(t)
+        if m and CONDITIONAL.search(t):
+            conditional_branches.append((a, int(m.group(1), 16)))
+    for a, t in insns:
+        m = BRANCH.search(t)
+        if not m:
+            continue
+        h = int(m.group(1), 16)
+        if not lo <= h < a:
+            continue
+        # A compiler may branch backwards to a shared function epilogue. That is
+        # not a loop: the target block returns before control can reach the branch.
+        # Only inspect the straight-line target block; stop at any intervening branch.
+        epilogue = False
+        for b, u in insns:
+            if b < h:
+                continue
+            if b >= a:
+                break
+            if RETURN.search(u):
+                epilogue = True
+                break
+            if BRANCH.search(u):
+                break
+        if epilogue:
+            continue
+        if CONDITIONAL.search(t):
+            # Conventional loop: the conditional branch itself returns to its head.
+            heads[h] = max(heads.get(h, a), a)
+        elif any(h <= b < a and target > a for b, target in conditional_branches):
+            # Some pi32v2 loops test at the top (conditional forward exit) and
+            # use an unconditional jump at the bottom. Count the whole body too.
             heads[h] = max(heads.get(h, a), a)
     loops = spans(heads)
     n = divs = calls = 0
