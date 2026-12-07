@@ -11,6 +11,8 @@ The checked-in `tests/golden.txt` is the authoritative render baseline. Do not r
 - The four PHYS entries that previously differed now match the checked-in baseline: PLUCK `e0f744106512f7c8`, BOWED_METAL `0a1ff74a8149af40`, DRONE_STRING `809d919a2e5f66c4`, HARP `b2833b38746154a4`.
 - The optional Golden-candidate artifact publication step was skipped in runs #282/#283. The committed baseline itself was exercised by the passing strict regression; no new baseline was automatically accepted in those runs.
 
+To generate a fresh review artifact deliberately: open GitHub **Actions → Build FM-1 firmware → Run workflow**, select the branch to validate, and set `update_golden` to `true`. The workflow runs with `GOLDEN_UPDATE=1` and publishes the Golden candidate plus PHYS audio-review artifacts for review; it does not commit the candidate automatically. Review the artifact and the sound output before changing `tests/golden.txt`.
+
 ## PHYS audio review
 
 An earlier CI run (#270) published 13 WAV files. Static inspection found readable stereo, 16-bit, 44.1 kHz PCM, with no full-scale clipping or meaningful DC offset. Runs #282/#283 did not republish the PHYS demos. These checks establish file integrity only; subjective listening, timbre and musical approval remain pending.
