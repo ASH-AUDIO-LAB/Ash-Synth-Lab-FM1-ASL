@@ -15,7 +15,7 @@ To generate a fresh review artifact deliberately: open GitHub **Actions → Buil
 
 ## PHYS audio review
 
-Run #282 published 13 WAV demos: seven preset demos and six? model/preset examples as supplied in the artifact, all 44.1 kHz, stereo PCM, 16-bit (8 seconds for preset demos, 5 seconds for model demos). Static inspection found no full-scale clipping or meaningful DC offset. The left and right channels are sample-identical, so the files are mono duplicated to stereo, not float-vs-fixed A/B comparisons. File integrity does not establish timbre or musical approval; deliberate listening remains pending.
+Run #282 published 13 WAV demos: nine engine/preset demos and four model demos, all 44.1 kHz, stereo PCM, 16-bit (8 seconds for preset demos, 5 seconds for model demos). Static inspection found no full-scale clipping or meaningful DC offset. The left and right channels are sample-identical, so the files are mono duplicated to stereo, not float-vs-fixed A/B comparisons. File integrity does not establish timbre or musical approval; deliberate listening remains pending.
 
 ## PHYS float-reference regression (subsequent validation)
 
