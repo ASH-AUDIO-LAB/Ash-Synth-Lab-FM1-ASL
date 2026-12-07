@@ -49,6 +49,22 @@ An experimental build must remain marked **not approved for hardware installatio
 
 Until then, the safe action is to keep the current working firmware installed.
 
+## Post-install acceptance checklist
+
+Only use this checklist after the release gate above has been met and an installation has been explicitly approved for the exact hardware revision.
+
+- Confirm the unit starts normally and reports the expected firmware identity.
+- Check every physical control: keys, knobs, encoder, EDIT / SEQ / REC / ACC interactions and track selection.
+- Check all four parts, preset selection, favourite recall, settings persistence and a full power cycle.
+- Exercise LIVE, REC, STEP and the original DRUM-grid workflows; verify page navigation, loop length and track isolation.
+- Audition the main engines and utility paths: ANALOG, FM6, PHASE, TRIO, LOFI, GRAIN, PHYS, VOICE, WHEEL, NOISE, SAMPLE, DRUM and SLICE.
+- Check audio for dropouts, stuck notes, clipping, unexpected level jumps and channel imbalance during multi-part playback.
+- Verify USB MIDI and TRS MIDI input/output, channel routing, note-off behaviour and reconnect behaviour.
+- Check preset/project save and recall, user sample-slot upload/reload and settings migration where applicable.
+- Record the firmware checksum, device identity, flash JEDEC ID, test results and any failure before calling the build hardware-validated.
+
+Do not use the user's only FM-1 as an unverified recovery experiment. A real restore test requires a recovery route already validated on matching hardware.
+
 ## References
 
 - [M-Flasher source and releases](https://github.com/jvitkauskas/m-flasher)
