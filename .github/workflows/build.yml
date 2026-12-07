@@ -42,6 +42,20 @@ jobs:
       - name: Install build dependencies
         run: python -m pip install --upgrade pip Pillow fonttools
 
+      - name: Fetch pinned DaisySP PHYS reference
+        shell: bash
+        run: |
+          set -euo pipefail
+          DAISYSP_DIR="$GITHUB_WORKSPACE/vendor/DaisySP"
+          DAISYSP_COMMIT="a0494a3adb67f549e18dfd71a35fa656f65b38b6"
+          git clone --no-checkout https://github.com/daisyaudio/DaisySP.git "$DAISYSP_DIR"
+          git -C "$DAISYSP_DIR" checkout --detach "$DAISYSP_COMMIT"
+          test "$(git -C "$DAISYSP_DIR" rev-parse HEAD)" = "$DAISYSP_COMMIT"
+          test -f "$DAISYSP_DIR/Source/PhysicalModeling/modalvoice.cpp"
+          test -f "$DAISYSP_DIR/Source/PhysicalModeling/stringvoice.cpp"
+          echo "DaisySP PHYS reference pinned to $DAISYSP_COMMIT"
+
+
       - name: Install JieLi toolchain
         run: |
           chmod +x tools/get_toolchain.sh
@@ -106,6 +120,7 @@ jobs:
           AC79_SDK: ${{ runner.temp }}/fw-AC79_AIoT_SDK
           VERBOSE: "1"
           GOLDEN_UPDATE: ${{ ((github.event_name == 'workflow_dispatch' && inputs.update_golden) || (github.event_name == 'push' && contains(github.event.head_commit.message, '[golden-candidate]'))) && '1' || '0' }}
+          DAISYSP: ${{ github.workspace }}/vendor/DaisySP
         run: |
           export JIELI_TOOLCHAIN="$HOME/.jieli/toolchain"
           export AC79_SDK="$HOME/fw-AC79_AIoT_SDK"
