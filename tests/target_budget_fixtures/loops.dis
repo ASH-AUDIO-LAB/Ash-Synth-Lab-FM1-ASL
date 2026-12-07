@@ -78,3 +78,11 @@ mod_begin:
  b00: 00 00  call <trio_pass>
  b02: 00 00  r0 = r1 / r2
  b04: 00 00  ret
+
+goto_loop_fixture:
+ 510: 00 00  r0 = 0
+ 512: 00 00  r0 += 1
+ 514: 00 00  if r0 >= r1 goto 2 <goto_loop_fixture: 51a >
+ 516: 00 00  r2 += 1
+ 518: 00 00  goto -8 <goto_loop_fixture: 510 >
+ 51a: 00 00  ret
