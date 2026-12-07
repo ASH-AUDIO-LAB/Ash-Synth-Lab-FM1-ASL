@@ -16,16 +16,19 @@ Serum, Diva and contemporary underground techno are sonic references only. ASH p
 
 ## Verified implementation snapshot
 
-Current validation branch: `ash-sample-quantizer-tests`, PR #5 targeting `ash-synth-lab/next-batch`. The previous validation commit `f9e1399a00afb1a1dbb67b7bcc8df8fa03260794` built the FM-1 package successfully but its host regression job failed; the PR remains open and unmerged.
+Current validation branch: `ash-sample-quantizer-tests`, PR #5 targeting `ash-synth-lab/next-batch`. Latest reviewed commit: `e075c100704944dcdca2b827c02ce9314823521f`.
 
-- **Build:** the installable FM-1 firmware build completed successfully on CI run #251 (PR) and #250 (push).
-- **Regression:** the three render configurations each reported 296 renders, with four changed PHYS hashes (PLUCK, BOWED METAL, DRONE STRING and HARP), 198 renders not yet present in the old golden file, zero health failures, zero voice/routing failures, zero CPU entries over budget and zero crashes. The regression gate correctly stopped publication of the golden candidate and installer.
-- **Root cause identified:** the old one-core path seeded PHYS from the BSP xorshift32 generator, whose initial state is `0x01234567`. The per-part path used the same xorshift32 algorithm but a different initial seed, `0x6A09E667`. That changed the four noise-excited PHYS presets even when all configurations used the same per-part route.
-- **Correction prepared:** the per-part PHYS streams now start from `0x01234567`, preserving the historical first random draw while retaining independent per-part state. This is a targeted compatibility correction; it is not considered validated until the next complete CI regression confirms the hashes.
-- **Target CPU audit:** the latest disassembly step completed; zero render-loop entries were reported over budget. This is a static estimate, not a physical FM-1 cycle measurement.
-- **Golden:** the 198 new render names still require review. Do not approve or replace `tests/golden.txt` mechanically; the four existing PHYS hashes must first return to the expected baseline and the candidate names must be inspected.
-- **Installer:** no final installer artifact was published by the failed runs. The successful build step alone is not a verified final installer.
-- **Hardware:** no firmware has been flashed to the user's FM-1. Backup and recovery safety remains a separate release gate.
+- **Build:** CI push run #270 passed and published the installable FM-1 package, Golden candidate, target disassembly and PHYS audio review artifacts.
+- **Regression:** CPU2 ON, CPU2 OFF and C1_HOST each reported 296 renders, 0 changed, 0 gone, 0 health failures, 0 voice/routing failures, 0 CPU entries over budget and 0 crashes.
+- **Strict PR gate:** PR run #271 fails only because 198 new preset render names are not yet registered in `tests/golden.txt`. This is the intended strict coverage gate; it is not a mismatch in the 98 existing Golden entries.
+- **PHYS compatibility:** the four previously changed hashes now match the checked-in baseline: PLUCK, BOWED METAL, DRONE STRING and HARP. The per-part RNG seed correction is validated by the latest regression.
+- **Candidate:** 296 unique entries: 98 existing and 198 newly covered preset renders. The checked-in `tests/golden.txt` remains unchanged pending a deliberate audition/review of the new preset coverage.
+- **Target CPU audit:** target pi32v2 disassembly audit passed. `sample_render` cost is 110 against budget 128; no render-loop entry was reported over budget. Static disassembly estimates are not physical FM-1 cycle measurements.
+- **SAMPLE decoder:** exhaustive single-nibble equivalence passes. The paired-advance test is a standalone simulation, not proof of a paired decoder integrated into `sample_render()`; the production path still advances via `sample_next()`.
+- **PHYS demos:** 13 WAV files passed static integrity checks (stereo, 16-bit, 44.1 kHz; no full-scale clipping or meaningful DC offset). Subjective listening and musical approval remain pending.
+- **Installer:** a valid `FM-1_900` package was published. Build/package success is not hardware certification.
+- **Backup and recovery:** backup/restore protocol tests are host-simulated. The protocol documentation says full backup commands 65–67 have host coverage only; they have not been verified on physical hardware.
+- **Hardware:** no firmware has been flashed to the user's FM-1. Do not flash until a complete real-device backup has been captured and validated, a known-good stock recovery package is available, and the recovery procedure is checked on hardware.
 
 ## Target sound families
 
