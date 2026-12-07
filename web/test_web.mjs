@@ -1640,9 +1640,9 @@ const UPGRADE = [0xF0, 0x22, 0x24, 0x35, 0x7F, 0xF7];
 
 /* an FM-1 on WebMIDI: identity, then "device asks, host answers" reads of the image */
 class FakeFM1 {
-  constructor(image, { unplugAfter = Infinity, failUpgradeAt = 0, failFinishAddr = 0 } = {}) {
+  constructor(image, { unplugAfter = Infinity, failUpgradeAt = 0, failFinishAddr = 0, badRequest = false } = {}) {
     this.image = image; this.unplugAfter = unplugAfter; this.failUpgradeAt = failUpgradeAt;
-    this.failFinishAddr = failFinishAddr; this.upgradeAttempts = 0; this.served = 0; this.bad = 0;
+    this.failFinishAddr = failFinishAddr; this.badRequest = badRequest; this.upgradeAttempts = 0; this.served = 0; this.bad = 0;
     this.access = { inputs: new Map(), outputs: new Map() };
     this.boot("FM-1_015", "FM-1");
   }
@@ -1671,7 +1671,7 @@ class FakeFM1 {
       const body = [0, 0x59, 0x11, 0, 0, 0, ...t, ...new Array(28 - t.length).fill(0)];
       this.tx([0xF0, ...pack7(body), 0xF7]);
     } else if (eq(d, UPGRADE)) {
-      this.queue = this.identity.startsWith("ota-")
+      this.queue = this.badRequest ? [[this.image.length, 1]] : this.identity.startsWith("ota-")
         ? [...Array.from({ length: 6 }, (_, k) => [k * 512, 512]), [0xF0000000, 8]]
         : [[0, 64], [0x40, 160], [0x1000, 512], [0xE0000000, 8]];
       this.next();
@@ -1737,6 +1737,11 @@ async function updater() {
   ack2.boot("ota-FM-1_900", "Felucca Update");
   const done2 = await new Updater(ack2.access).resume(image);
   ok(done2 === false, "fm1ota.js: failed FINISH_WRITE acknowledgement -> resume is not reported complete");
+
+  const badReq = new FakeFM1(image, { badRequest: true });
+  const badErr = await new Updater(badReq.access).install(image, "FM-1_900").then(() => null, (x) => x);
+  ok(badErr && badErr.code === "badreq" && badReq.input.onmidimessage === null,
+    "fm1ota.js: invalid read request -> fails closed and detaches the MIDI listener");
 }
 
 await editorMock();
