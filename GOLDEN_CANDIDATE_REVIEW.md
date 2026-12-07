@@ -8,18 +8,17 @@ The earlier CI runs (#250 push and #251 PR) reported four changed PHYS hashes. T
 
 Commit `6b1595987e40131afff866f987a4c34c3feffe0e` changed each independent PHYS stream to the historical starting state `0x01234567`, without reverting per-part isolation.
 
-## Results after seed compatibility correction (CI run #252)
+## Latest regression results (CI run #269, commit bbfb411)
 
-- FM-1 firmware build: passed.
-- Target disassembly audit: passed; no render-loop entries over budget.
-- Regression: failed only on the strict golden-hash gate.
-- All three configurations (CPU2 ON, CPU2 OFF, C1_HOST) produced the same result: 296 renders, 2 changed, 0 gone, 198 names not yet in the baseline, 0 health failures, 0 voice/routing failures, 0 CPU entries over budget and 0 crashes.
-- `preset/PHYS/03_BOWED_METAL` restored to its old hash `0a1ff74a8149af40`.
-- `preset/PHYS/07_DRONE_STRING` restored to its old hash `809d919a2e5f66c4`.
-- `preset/PHYS/02_PLUCK` remains changed: old `e0f744106512f7c8`, current `a10c85a1dcb29874`.
-- `preset/PHYS/08_HARP` remains changed: old `b2833b38746154a4`, current `1bdd934bf1d70b64`.
+- FM-1 installable firmware build: passed.
+- Target pi32v2 disassembly budget audit: passed; no render-loop entries over budget.
+- SAMPLE ADPCM nibble decoder exhaustive equivalence: passed for all 89 step indices, 16 codes and predictor boundaries.
+- Paired high-pitch advance equivalence simulation: passed at one-shot and loop boundaries. This is a standalone simulation, not proof that the paired path is active inside sample_render.
+- All three regression configurations (CPU2 ON, CPU2 OFF, C1_HOST): 296 renders, 0 changed, 0 gone, 198 names not yet in the checked-in baseline, 0 health failures, 0 voice/routing failures, 0 CPU entries over budget and 0 crashes.
+- The two previously changed PHYS presets now match their checked-in hashes: PLUCK `e0f744106512f7c8` and HARP `b2833b38746154a4`. BOWED_METAL and DRONE_STRING also match.
+- The strict regression command exits nonzero only because the 198 new render names are not yet in tests/golden.txt. Do not treat them as accepted until a candidate artifact is reviewed.
 
-The old BSP RNG is a shared global xorshift stream, while the new PHYS implementation deliberately uses an independent stream per part so concurrent core scheduling cannot change the audio. The shared stream is also consumed by other subsystems (including LFO sample-and-hold and sequencer random modes), so matching its initial seed alone does not guarantee every later draw is identical. The two remaining hash deltas are reproducible across all three render configurations; they are not a CPU2-only mismatch. They must be reviewed as candidate audio changes, not silently accepted or treated as random instability.
+The earlier PHYS RNG compatibility concern is resolved in this run: all four named PHYS hashes match the current baseline in each configuration. The remaining Golden work is coverage review of the 198 new render names, not an unexplained audio mismatch.
 
 ## Candidate policy
 
