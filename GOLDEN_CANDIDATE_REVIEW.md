@@ -37,3 +37,8 @@ The package is a valid build artifact, not hardware certification. Do not flash 
 2. Listen to the 13 PHYS demos; the static WAV checks above do not provide subjective approval.
 3. Investigate the paired SAMPLE decoder integration separately; do not claim the paired fast path is active.
 4. Keep firmware publication separate from hardware approval. No flashing is authorized by this review.
+
+
+## Candidate artifact refresh request (2026-12-07)
+
+A documentation-only push marked `[golden-candidate]` requests a fresh CI review artifact. The generated `tests/golden.txt` and PHYS WAVs are review outputs only; neither is accepted or committed as a new baseline by this workflow. The firmware source and install package are not changed by this documentation update.
