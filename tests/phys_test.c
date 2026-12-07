@@ -167,7 +167,7 @@ static void string_bright_upper_diag(void)
                 int32_t q[7] = {STRC[si], BRIT[bi], 0, 0, 65535, 0, 65535};
                 st_t r;
                 stab_render(PM_STRING, NOTES[ni], q, FS * 3u / 2u, &r);
-                printf("STRING_BRIGHT_UPPER_DIAG note=%u strc=%d brit=%d peak=%.4f tail=%.4f ratio=%.5f\\n",
+                printf("STRING_BRIGHT_UPPER_DIAG note=%u strc=%d brit=%d peak=%.4f tail=%.4f ratio=%.5f\n",
                        NOTES[ni], STRC[si], BRIT[bi], r.peak / 1048576.0,
                        r.tail / 1048576.0, r.peak ? (double)r.tail / r.peak : 0.0);
             }
