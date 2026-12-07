@@ -153,6 +153,26 @@ static void string_cutoff_diag(void)
             }
 }
 
+
+/* Diagnostic only: extend the failing high-note brightness sweep above 50%. */
+static void string_bright_upper_diag(void)
+{
+    static const uint8_t NOTES[] = {96, 108};
+    static const int32_t STRC[] = {16384, 39321};
+    static const int32_t BRIT[] = {32768, 36864, 40960, 45056, 49152, 53248, 57344, 61440, 65535};
+    uint32_t ni, si, bi;
+    for (ni = 0; ni < 2u; ni++)
+        for (si = 0; si < 2u; si++)
+            for (bi = 0; bi < 9u; bi++) {
+                int32_t q[7] = {STRC[si], BRIT[bi], 0, 0, 65535, 0, 65535};
+                st_t r;
+                stab_render(PM_STRING, NOTES[ni], q, FS * 3u / 2u, &r);
+                printf("STRING_BRIGHT_UPPER_DIAG note=%u strc=%d brit=%d peak=%.4f tail=%.4f ratio=%.5f\\n",
+                       NOTES[ni], STRC[si], BRIT[bi], r.peak / 1048576.0,
+                       r.tail / 1048576.0, r.peak ? (double)r.tail / r.peak : 0.0);
+            }
+}
+
 static void stability(void)
 {
     static const uint8_t NOTES[] = {0, 12, 24, 36, 48, 60, 72, 84, 96, 108, 120, 127};
@@ -460,6 +480,7 @@ int main(int argc, char **argv)
         string_accent_diag();
         string_loop_diag();
         string_cutoff_diag();
+        string_bright_upper_diag();
     }
     stability();
     torture();
