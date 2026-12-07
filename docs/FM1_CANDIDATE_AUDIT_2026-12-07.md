@@ -58,7 +58,7 @@ For SAMPLE specifically, the render loop is unrolled for up to two source-sample
 
 ## Next gates
 
-1. Complete and validate the separate installer-send-guard PR (#7).
+1. PR #10's CLI and WebMIDI installer-send guards passed CI run #290, including simulated failures for both UPGRADE sends and the FINISH_CHECK / FINISH_WRITE acknowledgements. This is host-side protocol validation only; physical installer behaviour remains unverified.
 2. Review/approve the golden baseline and PHYS listening artifacts if/when explicitly generated.
 3. Obtain and independently store the physical unit's full-flash backup and record its actual flash identity.
 4. Publish release-specific recovery instructions and verify the recovery path on matching hardware before any experimental installation.
