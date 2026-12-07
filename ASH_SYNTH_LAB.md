@@ -24,8 +24,8 @@ Current development branch: `ash-synth-lab/next-batch`. PR #5 (SAMPLE high-pitch
 - **PHYS compatibility:** the four previously changed hashes match the checked-in baseline: PLUCK, BOWED METAL, DRONE STRING and HARP. The per-part RNG seed correction is validated by the regression suite.
 - **Target CPU audit:** 64 functions were found, no required function was missing and none exceeded the +10% tolerance. `sample_render` measured 110 against 128; this static weighted estimate is not a physical FM-1 cycle measurement.
 - **SAMPLE decoder:** exhaustive single-nibble equivalence passes. The paired-advance test is a standalone simulation, not proof of a paired decoder integrated into `sample_render()`; the production path still advances via `sample_next()`.
-- **PHYS demos:** 13 WAV files passed static integrity checks (stereo, 16-bit, 44.1 kHz; no full-scale clipping or meaningful DC offset). Subjective listening and musical approval remain pending.
-- **Installer:** a valid `FM-1_900` package was published. Build/package success is not hardware certification.
+- **PHYS demos:** an earlier CI run (#270) published 13 WAV files that passed static integrity checks (stereo, 16-bit, 44.1 kHz; no full-scale clipping or meaningful DC offset). Runs #282/#283 did not republish the demos. Subjective listening and musical approval remain pending.
+- **Installer:** the CLI and WebMIDI send-guard changes are in PR #10, with simulated failures covered in both test suites; its full CI run is in progress. These simulations are not physical hardware validation.
 - **Backup and recovery:** backup/restore protocol tests are host-simulated. The protocol documentation says full backup commands 65–67 have host coverage only; they have not been verified on physical hardware.
 - **Hardware:** no firmware has been flashed to the user's FM-1. Do not flash until a complete real-device backup has been captured and validated, a known-good stock recovery package is available, and the recovery procedure is checked on hardware.
 
