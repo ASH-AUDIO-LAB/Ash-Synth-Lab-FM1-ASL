@@ -676,7 +676,7 @@ static void px_string_run(const px_string_blk_t *B, px_string_t *S, const int32_
             s = px_clamp(s + ein, -20 * PX_ONE, 20 * PX_ONE);
             ein = 0;
             {   /* DcBlock (with the rounding error fed back) */
-                int64_t acc = (int64_t)1063004406 * dcy + dce;
+                int64_t acc = (int64_t)1068373115 * dcy + dce;
                 int32_t y = s - dcx + (int32_t)(acc >> 30);
                 dce = (int32_t)(acc & 0x3FFFFFFF);
                 dcx = s;
