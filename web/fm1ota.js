@@ -185,8 +185,12 @@ export class Updater {
       throw fail("lost", "Could not send the update-start command; the FM-1 was not updated.");
     }
     await sleep(2000);
-    const s1 = await this.serve(dev.link, image, 0xE0000000, 8000, (n) => step("verify", n));
-    dev.link.close();
+    let s1;
+    try {
+      s1 = await this.serve(dev.link, image, 0xE0000000, 8000, (n) => step("verify", n));
+    } finally {
+      dev.link.close();
+    }
     if (!s1.finished) throw fail(s1.lost ? "lost" : "stopped", `the device ${s1.lost ? "was disconnected" : "stopped"} after ${s1.served} requests: nothing was written`);
     step("loader");
     await sleep(3000);
@@ -211,9 +215,11 @@ export class Updater {
       throw fail("lost", "Could not send the loader start command; no firmware data was written.");
     }
     await sleep(2000);
-    const s2 = await this.serve(ota.link, image, 0xF0000000, 180000, (n) => step("write", n));
-    ota.link.close();
-    return s2;
+    try {
+      return await this.serve(ota.link, image, 0xF0000000, 180000, (n) => step("write", n));
+    } finally {
+      ota.link.close();
+    }
   }
 
   // resume: the device is already in update mode (loader) -> true when the write finished
