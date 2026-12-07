@@ -134,6 +134,25 @@ static void string_loop_diag(void)
                 }
 }
 
+/* Diagnostic only: resolve the C8 cutoff-clamp transition against C7. */
+static void string_cutoff_diag(void)
+{
+    static const uint8_t NOTES[] = {96, 108};
+    static const int32_t STRC[] = {16384, 39321};
+    static const int32_t BRIT[] = {16384, 22937, 24576, 24903, 25231, 26214, 29491, 32768};
+    uint32_t ni, si, bi;
+    for (ni = 0; ni < 2u; ni++)
+        for (si = 0; si < 2u; si++)
+            for (bi = 0; bi < 8u; bi++) {
+                int32_t q[7] = {STRC[si], BRIT[bi], 0, 0, 65535, 0, 65535};
+                st_t r;
+                stab_render(PM_STRING, NOTES[ni], q, FS * 3u / 2u, &r);
+                printf("STRING_CUTOFF_DIAG note=%u strc=%d brit=%d peak=%.4f tail=%.4f ratio=%.5f\\n",
+                       NOTES[ni], STRC[si], BRIT[bi], r.peak / 1048576.0,
+                       r.tail / 1048576.0, r.peak ? (double)r.tail / r.peak : 0.0);
+            }
+}
+
 static void stability(void)
 {
     static const uint8_t NOTES[] = {0, 12, 24, 36, 48, 60, 72, 84, 96, 108, 120, 127};
@@ -440,6 +459,7 @@ int main(int argc, char **argv)
     if (getenv("STRING_DIAG")) {
         string_accent_diag();
         string_loop_diag();
+        string_cutoff_diag();
     }
     stability();
     torture();
