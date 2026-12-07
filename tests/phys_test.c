@@ -30,7 +30,7 @@ static int fails;
 static const char *const MN[PM_COUNT] = {"MODAL", "STRING", "MEMB", "SYMP"};
 
 /* ------------------------------------------------------------ stability --- */
-typedef struct { int32_t peak; int64_t sum; uint32_t n, clamp; int32_t tail; } st_t;
+typedef struct { int32_t peak; int64_t sum; uint32_t n, clamp; int32_t tail; int32_t peak_y, tail_y, peak_ax, tail_ax; } st_t;
 
 /* one model, direct DSP calls (as eng_phys.c phys_render, without its gain): n samples of note at the params
  * (Q16 0..1: STRC BRIT DAMP POS ACC BOW EXC), struck / plucked at 0 */
@@ -80,12 +80,23 @@ static void stab_render(uint32_t md, uint32_t note, const int32_t *q, uint32_t n
         }
         for (k = 0; k < CTL; k++) {
             int32_t s = y[k] + px_m(ax[k], q[6] >> 1, 15), a = s < 0 ? -s : s;
+            int32_t ay = y[k] < 0 ? -y[k] : y[k], aa = ax[k] < 0 ? -ax[k] : ax[k];
             if (a > r->peak)
                 r->peak = a;
+            if (ay > r->peak_y)
+                r->peak_y = ay;
+            if (aa > r->peak_ax)
+                r->peak_ax = aa;
             r->sum += s;
             r->n++;
-            if (i + k >= n - n / 6u && a > r->tail)       /* the last sixth */
-                r->tail = a;
+            if (i + k >= n - n / 6u) {                   /* the last sixth */
+                if (a > r->tail)
+                    r->tail = a;
+                if (ay > r->tail_y)
+                    r->tail_y = ay;
+                if (aa > r->tail_ax)
+                    r->tail_ax = aa;
+            }
         }
     }
 }
@@ -170,6 +181,23 @@ static void string_bright_upper_diag(void)
                 printf("STRING_BRIGHT_UPPER_DIAG note=%u strc=%d brit=%d peak=%.4f tail=%.4f ratio=%.5f\n",
                        NOTES[ni], STRC[si], BRIT[bi], r.peak / 1048576.0,
                        r.tail / 1048576.0, r.peak ? (double)r.tail / r.peak : 0.0);
+            }
+}
+
+/* Diagnostic only: separate the audible STRING sum into resonator and exciter paths. */
+static void string_mix_diag(void)
+{
+    static const uint8_t NOTES[] = {96, 108};
+    static const int32_t STRC[] = {0, 16384, 17039, 39321};
+    uint32_t ni, si, pi;
+    for (ni = 0; ni < 2u; ni++)
+        for (si = 0; si < 4u; si++)
+            for (pi = 0; pi < 2u; pi++) {
+                int32_t q[7] = {STRC[si], 65535, 0, pi ? 65535 : 0, 65535, 0, 65535};
+                st_t r;
+                stab_render(PM_STRING, NOTES[ni], q, FS * 3u / 2u, &r);
+                printf("STRING_MIX_DIAG note=%u strc=%d pos=%d mix=%d/%d resonator=%d/%d exciter=%d/%d\\n",
+                       NOTES[ni], STRC[si], q[3], r.peak, r.tail, r.peak_y, r.tail_y, r.peak_ax, r.tail_ax);
             }
 }
 
@@ -481,6 +509,7 @@ int main(int argc, char **argv)
         string_loop_diag();
         string_cutoff_diag();
         string_bright_upper_diag();
+        string_mix_diag();
     }
     stability();
     torture();
