@@ -16,7 +16,7 @@ Serum, Diva and contemporary underground techno are sonic references only. ASH p
 
 ## Verified implementation snapshot
 
-Current development branch: `ash-synth-lab/next-batch`. PR #5 (SAMPLE high-pitch path, target-budget parser, PHYS RNG compatibility and the 296-entry golden baseline) was merged into it on 2026-12-07 as `458b7e80e9b67544f8b91dde7d8bc0d8297b737b`. PR #3 remains draft against `main` and requires its own passing CI before it is considered ready.
+Current development branch: `ash-synth-lab/next-batch`. PR #5 (SAMPLE high-pitch path, target-budget parser, PHYS RNG compatibility and the 296-entry golden baseline) was merged into it on 2026-12-07 as `458b7e80e9b67544f8b91dde7d8bc0d8297b737b`. PR #3 remains draft against `main`; its current head `458b7e80` passed its pull-request CI (run #47736372650). It remains draft because automated validation is not physical FM-1 validation; the backup, hardware-identification and matching-recovery gates are still open.
 
 - **Build:** CI push run #282 and PR run #283 passed on commit `d402db24`; the `FM-1_900` package and target disassembly were published. The firmware package SHA-256 is recorded in `docs/FM1_CANDIDATE_AUDIT_2026-12-07.md`.
 - **Regression:** the full host suite reported 296 golden renders, 0 changed, 0 gone, 0 health failures, 0 voice/routing failures, 0 crashes and `ALL HOST TESTS PASSED`.
