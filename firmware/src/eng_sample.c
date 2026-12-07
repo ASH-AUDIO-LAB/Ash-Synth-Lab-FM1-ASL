@@ -254,35 +254,25 @@ static void sample_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, cons
     for (i = 0; i < n; i++) {
         int32_t s;
         frac += stepq;
-        /* stepq is capped at two source samples per output, so no variable inner loop. */
-        if (frac >= 131072u && v->ph[0] < z->n && z->n - v->ph[0] >= 2u) {
-            frac -= 131072u;
-            v->s[2] = v->s[3];
-            v->s[3] = sample_next(z, v, p[P_E3]);
-            v->s[2] = v->s[3];
-            v->s[3] = sample_next(z, v, p[P_E3]);
-        } else if (frac >= 65536u) {
+        /* stepq is capped at two source samples per output: unroll both advances. */
+        if (frac >= 65536u) {
             frac -= 65536u;
             v->s[2] = v->s[3];
-            if (v->ph[0] >= z->n) {                   /* one-shot reached its end */
+            if (v->ph[0] >= z->n) {
                 v->s[6] = 1;
                 v->s[3] = 0;
-                if (frac >= 65536u) {
-                    v->s[2] = 0;
-                    frac &= 65535u;
-                }
             } else {
                 v->s[3] = sample_next(z, v, p[P_E3]);
-                if (frac >= 65536u) {                /* second advance: stepq <= 2 samples */
-                    frac -= 65536u;
-                    v->s[2] = v->s[3];
-                    if (v->ph[0] >= z->n) {
-                        v->s[6] = 1;
-                        v->s[3] = 0;
-                    } else {
-                        v->s[3] = sample_next(z, v, p[P_E3]);
-                    }
-                }
+            }
+        }
+        if (frac >= 65536u) {
+            frac -= 65536u;
+            v->s[2] = v->s[3];
+            if (v->ph[0] >= z->n) {
+                v->s[6] = 1;
+                v->s[3] = 0;
+            } else {
+                v->s[3] = sample_next(z, v, p[P_E3]);
             }
         }
         s = v->s[2] + (((v->s[3] - v->s[2]) * (int32_t)(frac >> 1)) >> 15);
