@@ -90,6 +90,28 @@ static void stab_render(uint32_t md, uint32_t note, const int32_t *q, uint32_t n
     }
 }
 
+/* Diagnostic only: map the accent dependency of the known STRING high-note hang.
+ * Does not alter pass/fail thresholds or the production DSP. */
+static void string_accent_diag(void)
+{
+    static const uint8_t NOTES[] = {96, 108};
+    static const int32_t STRC[] = {0, 16384, 17039, 39321};
+    static const int32_t ACC[] = {0, 16384, 32768, 49152, 65535};
+    uint32_t ni, si, ai, pi;
+    for (ni = 0; ni < 2u; ni++)
+        for (si = 0; si < 4u; si++)
+            for (ai = 0; ai < 5u; ai++)
+                for (pi = 0; pi < 2u; pi++) {
+                    int32_t q[7] = {STRC[si], 65535, 0, pi ? 65535 : 0,
+                                    ACC[ai], 0, 65535};
+                    st_t r;
+                    stab_render(PM_STRING, NOTES[ni], q, FS * 3u / 2u, &r);
+                    printf("STRING_DIAG note=%u strc=%d pos=%d accent=%d peak=%.4f tail=%.4f ratio=%.5f\\n",
+                           NOTES[ni], STRC[si], q[3], ACC[ai], r.peak / 1048576.0,
+                           r.tail / 1048576.0, r.peak ? (double)r.tail / r.peak : 0.0);
+                }
+}
+
 static void stability(void)
 {
     static const uint8_t NOTES[] = {0, 12, 24, 36, 48, 60, 72, 84, 96, 108, 120, 127};
@@ -393,8 +415,7 @@ int main(int argc, char **argv)
     }
     if (!getenv("NOCOST"))
         cost();                                         /* first: its children start from a clean state */
-    stability();
-    torture();
+    if (getenv("STRING_DIAG"))\n        string_accent_diag();\n    stability();\n    torture();
     if (argc > 1)
         demos(argv[1]);
     printf("phys_test: %s\n", fails ? "FAILED" : "all checks ok");
