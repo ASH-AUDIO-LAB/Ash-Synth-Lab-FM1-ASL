@@ -106,7 +106,7 @@ static void string_accent_diag(void)
                                     ACC[ai], 0, 65535};
                     st_t r;
                     stab_render(PM_STRING, NOTES[ni], q, FS * 3u / 2u, &r);
-                    printf("STRING_DIAG note=%u strc=%d pos=%d accent=%d peak=%.4f tail=%.4f ratio=%.5f\\n",
+                    printf("STRING_DIAG note=%u strc=%d pos=%d accent=%d peak=%.4f tail=%.4f ratio=%.5f\n",
                            NOTES[ni], STRC[si], q[3], ACC[ai], r.peak / 1048576.0,
                            r.tail / 1048576.0, r.peak ? (double)r.tail / r.peak : 0.0);
                 }
