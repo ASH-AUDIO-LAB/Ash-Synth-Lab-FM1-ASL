@@ -415,7 +415,10 @@ int main(int argc, char **argv)
     }
     if (!getenv("NOCOST"))
         cost();                                         /* first: its children start from a clean state */
-    if (getenv("STRING_DIAG"))\n        string_accent_diag();\n    stability();\n    torture();
+    if (getenv("STRING_DIAG"))
+        string_accent_diag();
+    stability();
+    torture();
     if (argc > 1)
         demos(argv[1]);
     printf("phys_test: %s\n", fails ? "FAILED" : "all checks ok");
