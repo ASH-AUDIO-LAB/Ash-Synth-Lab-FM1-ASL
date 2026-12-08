@@ -32,7 +32,7 @@ void phys_fixed_render(int model, double hz, double structure, double brightness
             if (exc)
                 for (k = 0; k < m; k++)
                     ax[k] = (int32_t)lrint(exc[i + k] * (1 << 20));
-            px_string_run(&B, &S.u.s, ax, y, m);
+            px_string_run(&B, &S.u.s, ax, y, m, PX_DC_R_DAISYSP);
         } else {
             px_modal_blk_t B;
             px_modal_block(&B, &S.u.m, f0, st, br, dm, ac, 0, bw);

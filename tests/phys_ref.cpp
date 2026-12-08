@@ -191,9 +191,51 @@ static int svf_cases(int *cases)
     return fails;
 }
 
+
+/* Focused float-vs-fixed check at the high-note STRING corner.
+ * Diagnostic only: reports both decay measurements; it does not alter pass/fail thresholds. */
+static void string_c8_reference_diag(void)
+{
+    static const int NOTES[] = {96, 108};
+    static const double STRUCTURES[] = {0.25, 0.26, 0.6};
+    static const double BRIGHTNESSES[] = {0.60, 0.625, 0.65, 0.6625, 0.675, 0.6875, 0.70, 1.0};
+    const int n = (int)(FS * 2u);
+    for (int note : NOTES)
+        for (double st : STRUCTURES)
+            for (double br : BRIGHTNESSES) {
+                double hz = 440.0 * pow(2.0, (note - 69) / 12.0);
+                std::vector<float> a(n), b(n), c(n), ex(n);
+                daisysp::StringVoice v;
+                v.Init((float)FS);
+                v.SetFreq((float)hz);
+                v.SetStructure((float)st);
+                v.SetBrightness((float)br);
+                v.SetDamping(0.0f);
+                v.SetAccent(1.0f);
+                v.Trig();
+                for (int i = 0; i < n; i++) {
+                    a[i] = v.Process(false);
+                    ex[i] = v.GetAux();
+                }
+                double aux_peak = 0, aux_tail = 0;
+                for (int i = 0; i < n; i++) {
+                    double x = fabs(ex[i]);
+                    aux_peak = std::max(aux_peak, x);
+                    if (i >= n - n / 6)
+                        aux_tail = std::max(aux_tail, x);
+                }
+                phys_fixed_render(1, hz, st, br, 0.0, 1.0, 0, ex.data(), b.data(), n);
+                phys_fixed_render(1, hz, st, br, 0.0, 1.0, 0, nullptr, c.data(), n);
+                printf("phys_ref: STRING_C8_DIAG note=%d strc=%.2f bright=%.4f float_decay=%.2f dB fixed_float_exc_decay=%.2f dB fixed_internal_exc_decay=%.2f dB float_aux_peak=%.6f float_aux_tail=%.6f\n",
+                       note, st, br, decay(a), decay(b), decay(c), aux_peak, aux_tail);
+            }
+}
+
 int main(int argc, char **argv)
 {
     const char *dir = argc > 1 ? argv[1] : 0;
+    if (getenv("STRING_C8_REF_DIAG"))
+        string_c8_reference_diag();
     static const int NOTES[] = {24, 36, 48, 60, 72, 96};
     static const double ST_M[] = {0.0, 0.27, 0.5, 0.95}, ST_S[] = {0.1, 0.25, 0.6, 0.9};
     static const double BR[] = {0.3, 0.8}, DM[] = {0.3, 0.7, 0.97};
@@ -268,6 +310,14 @@ int main(int argc, char **argv)
                             snprintf(why + strlen(why), sizeof why - strlen(why), " DC %.4f;", dc);
                         size_t N = note < 40 ? 131072 : 65536;
                         auto pa = peaks(a, 441, N, model ? 50 : 40), pb = peaks(b, 441, N, 60);
+                        /* A missing float-reference spectrum means the comparison itself is invalid, not a
+                         * known fixed-point deviation. Fail every case rather than silently accepting it. */
+                        if (!model && pa.empty()) {
+                            fprintf(stderr, "phys_ref: no spectral peaks in DaisySP ModalVoice reference "
+                                            "(note %d, structure %.2f, brightness %.2f, damping %.2f)\n",
+                                    note, st, br, dm);
+                            return 2;
+                        }
                         if (model) {   /* the fundamental */
                             double fa = 0, ma = -1e9, best = 1e9;
                             for (auto &p : pa)

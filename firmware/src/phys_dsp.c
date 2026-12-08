@@ -66,6 +66,8 @@
 #define PX_SLINE 128             /* dispersion all-pass line (a quarter, as DaisySP) */
 #define PX_SMASK (PX_SLINE - 1)
 #define PX_ONE (1 << 20)         /* signal 1.0 */
+#define PX_DC_R_DAISYSP 1063004406 /* 0.99, DaisySP DcBlock */
+#define PX_DC_R_BASELINE 1073498345 /* 0.999773, previous fixed-point tuning */
 
 /* ---------------------------------------------------------------- math --- */
 static inline int32_t px_m(int32_t a, int32_t b, int sh) { return (int32_t)(((int64_t)a * b) >> sh); }
@@ -631,7 +633,7 @@ static void px_string_excite(const px_string_blk_t *B, px_string_t *S, int32_t *
 }
 
 /* the string over n samples, excited by in[] (Q20): out[] */
-static void px_string_run(const px_string_blk_t *B, px_string_t *S, const int32_t *in, int32_t *out, uint32_t n)
+static void px_string_run(const px_string_blk_t *B, px_string_t *S, const int32_t *in, int32_t *out, uint32_t n, int32_t dc_r)
 {
     uint32_t i, wp = S->wp, swp = S->swp, rs = S->rng;
     uint32_t src = S->src;
@@ -676,7 +678,7 @@ static void px_string_run(const px_string_blk_t *B, px_string_t *S, const int32_
             s = px_clamp(s + ein, -20 * PX_ONE, 20 * PX_ONE);
             ein = 0;
             {   /* DcBlock (with the rounding error fed back) */
-                int64_t acc = (int64_t)1073498345 * dcy + dce;
+                int64_t acc = (int64_t)dc_r * dcy + dce;
                 int32_t y = s - dcx + (int32_t)(acc >> 30);
                 dce = (int32_t)(acc & 0x3FFFFFFF);
                 dcx = s;
