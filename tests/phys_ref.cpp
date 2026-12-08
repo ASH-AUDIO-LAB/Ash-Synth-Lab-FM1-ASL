@@ -211,9 +211,9 @@ static void string_c8_reference_diag(void)
     for (int note : NOTES)
         for (int32_t st : STABILITY_STRC)
             for (int pos : {0, 65535}) {
-                std::vector<float> mirror(n);
+                std::vector<float> mirror(stability_n);
                 phys_fixed_stability_render((uint32_t)note, st, 65535, 0, 65535, pos, 65535,
-                                            mirror.data(), n);
+                                            mirror.data(), stability_n);
                 double peak = 0, tail = 0;
                 for (int i = 0; i < stability_n; i++) {
                     double x = fabs(mirror[i]);
