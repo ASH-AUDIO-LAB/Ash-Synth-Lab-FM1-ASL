@@ -10,15 +10,15 @@
 /* model 0 modal, 1 string; one strike / pluck at sample 0 (bow > 0: sustained by Dust instead), n samples.
  * exc (string, may be 0): the exciter's output to play the string with instead of its own burst (the float
  * original's, so that the two strings get the same input) */
-void phys_fixed_render(int model, double hz, double structure, double brightness, double damping, double accent,
-                       double bow, const float *exc, float *out, int n)
+void phys_fixed_render_seed(int model, double hz, double structure, double brightness, double damping, double accent,
+                            double bow, const float *exc, float *out, int n, uint32_t seed)
 {
     static phys_slot_t S;
     int32_t y[CTL], ax[CTL];
     uint32_t f0 = (uint32_t)(hz / FS * 4294967296.0), i, k;
     int32_t st = (int32_t)(structure * 65536), br = (int32_t)(brightness * 65536), dm = (int32_t)(damping * 65536);
     int32_t ac = (int32_t)(accent * 65536), bw = (int32_t)(bow * 65536);
-    phys_reset(&S, model ? PM_STRING : PM_MODAL, 0x13579BDFu);
+    phys_reset(&S, model ? PM_STRING : PM_MODAL, seed);
     if (model)
         S.u.s.trig = 1;
     else
@@ -59,4 +59,11 @@ void phys_fixed_svf(double f, double res, double pre_drive, int band, const floa
         b = band ? s.band : s.low;
         out[i] = (float)((a + b) >> 1) / (1 << 20);
     }
+}
+
+/* Preserve the reference harness' original deterministic seed. */
+void phys_fixed_render(int model, double hz, double structure, double brightness, double damping, double accent,
+                       double bow, const float *exc, float *out, int n)
+{
+    phys_fixed_render_seed(model, hz, structure, brightness, damping, accent, bow, exc, out, n, 0x13579BDFu);
 }
