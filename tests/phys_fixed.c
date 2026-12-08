@@ -61,6 +61,29 @@ void phys_fixed_svf(double f, double res, double pre_drive, int band, const floa
     }
 }
 
+/* Exact mirror of phys_test.c's STRING stability render, including its pitch table,
+ * POS parameter and the measured resonator + exciter output. Diagnostic only. */
+void phys_fixed_stability_render(uint32_t note, int32_t structure, int32_t brightness, int32_t damping,
+                                 int32_t accent, int32_t position, int32_t exc_level, float *out, int n)
+{
+    static phys_slot_t S;
+    int32_t y[CTL], ax[CTL];
+    uint32_t f0 = pitch_inc(note * 16u > 2047u ? 2047u : note * 16u), i, k;
+    phys_reset(&S, PM_STRING, 0x2468ACEu + note);
+    S.u.s.trig = 1;
+    for (i = 0; i < (uint32_t)n; i += CTL) {
+        uint32_t m = (uint32_t)n - i < CTL ? (uint32_t)n - i : CTL;
+        px_string_blk_t B;
+        px_string_block(&B, &S.u.s, f0, structure, brightness, damping, accent, 0, position);
+        px_string_excite(&B, &S.u.s, ax, m);
+        px_string_run(&B, &S.u.s, ax, y, m, PX_DC_R_DAISYSP);
+        for (k = 0; k < m; k++) {
+            int32_t sample = y[k] + px_m(ax[k], exc_level >> 1, 15);
+            out[i + k] = (float)sample / (1 << 20);
+        }
+    }
+}
+
 /* Preserve the reference harness' original deterministic seed. */
 void phys_fixed_render(int model, double hz, double structure, double brightness, double damping, double accent,
                        double bow, const float *exc, float *out, int n)
