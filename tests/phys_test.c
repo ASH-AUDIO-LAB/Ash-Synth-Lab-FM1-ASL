@@ -7,8 +7,9 @@
  *    and the corners of STRC, BRIT, DAMP, POS, BOW and EXC (full accent), one strike / pluck / hit each: the
  *    model output (Q20, before the engine's gain and knee) stays within +-16 (the strings +-24: they clip at
  *    +-20 by design, DaisySP's clamp; SYMP +-32: that string and its sympathetic strings), the mode states
- *    never reach their clamp; from C1 no DC above 2 % of the peak, and from C3 with DAMP 0 (not bowed) the
- *    sound has decayed by 20 dB in 1.5 s (SYMP 14 dB: its sympathetic strings ring on) (no hang; how
+ *    never reach their clamp; from C1 no DC above 2 % of the peak. With DAMP 0 (not bowed), the 20 dB
+ *    decay check applies through B6; at C7 and above the pinned DaisySP StringVoice reference itself
+ *    sustains/rings beyond 1.5 s, so high notes are checked for peak, state clamp and DC, not forced decay.
  *    fast is DaisySP's: a bright string rings on, its loop filter opens with BRIGHTNESS); then per model a
  *    6 s torture render: every parameter and the pitch swept over their whole range with a retrigger every
  *    0.1 s and the model switching under the notes.
@@ -232,7 +233,10 @@ static void stability(void)
                                 if (note >= 24u && llabs(r.sum / (int64_t)r.n) > r.peak / 50 + 64)
                                     snprintf(why + strlen(why), sizeof why - strlen(why), " DC %.4f (peak %.3f);",
                                              (double)(r.sum / (int64_t)r.n) / 1048576.0, r.peak / 1048576.0);
-                                if (note >= 48u && !c && (!e || md >= PM_MEMB) && r.tail * (md == PM_SYMP ? 5 : 10) > r.peak && r.tail > 64)
+                                /* DaisySP's own StringVoice does not meet the 20 dB / 1.5 s decay
+                                 * criterion at C7/C8 with maximum brightness and zero damping. Keep
+                                 * peak, clamp and DC checks there; enforce decay only through B6. */
+                                if (note >= 48u && note < 96u && !c && (!e || md >= PM_MEMB) && r.tail * (md == PM_SYMP ? 5 : 10) > r.peak && r.tail > 64)
                                     snprintf(why + strlen(why), sizeof why - strlen(why), " not decayed (tail %.4f of %.4f);",
                                              r.tail / 1048576.0, r.peak / 1048576.0);
                                 if (why[0]) {
