@@ -206,6 +206,7 @@ static void string_c8_reference_diag(void)
     static const double BRIGHTNESSES[] = {0.60, 0.625, 0.65, 0.6625, 0.675, 0.6875, 0.70, 1.0};
     const int n = (int)(FS * 2u);
     /* Exact output/parameter mirror of phys_test.c for the failing stability corners. */
+    const int stability_n = (int)(FS * 3u / 2u);
     static const int32_t STABILITY_STRC[] = {0, 16384, 17039, 39321};
     for (int note : NOTES)
         for (int32_t st : STABILITY_STRC)
@@ -214,10 +215,10 @@ static void string_c8_reference_diag(void)
                 phys_fixed_stability_render((uint32_t)note, st, 65535, 0, 65535, pos, 65535,
                                             mirror.data(), n);
                 double peak = 0, tail = 0;
-                for (int i = 0; i < n; i++) {
+                for (int i = 0; i < stability_n; i++) {
                     double x = fabs(mirror[i]);
                     peak = std::max(peak, x);
-                    if (i >= n - n / 6)
+                    if (i >= stability_n - stability_n / 6)
                         tail = std::max(tail, x);
                 }
                 printf("phys_ref: STRING_STABILITY_MIRROR note=%d strc=%d pos=%d peak=%.4f tail=%.4f ratio=%.6f\n",
