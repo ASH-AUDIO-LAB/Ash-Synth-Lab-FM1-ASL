@@ -41,6 +41,9 @@ extern "C" void phys_fixed_render(int model, double hz, double structure, double
                                   double accent, double bow, const float *exc, float *out, int n);
 extern "C" void phys_fixed_render_seed(int model, double hz, double structure, double brightness, double damping,
                                        double accent, double bow, const float *exc, float *out, int n, uint32_t seed);
+extern "C" void phys_fixed_stability_render(uint32_t note, int32_t structure, int32_t brightness,
+                                           int32_t damping, int32_t accent, int32_t position,
+                                           int32_t exc_level, float *out, int n);
 extern "C" void phys_fixed_svf(double f, double res, double pre_drive, int band, const float *in, float *out, int n);
 
 static const double FS = 44100.0;
@@ -202,6 +205,24 @@ static void string_c8_reference_diag(void)
     static const double STRUCTURES[] = {0.25, 0.26, 0.6};
     static const double BRIGHTNESSES[] = {0.60, 0.625, 0.65, 0.6625, 0.675, 0.6875, 0.70, 1.0};
     const int n = (int)(FS * 2u);
+    /* Exact output/parameter mirror of phys_test.c for the failing stability corners. */
+    static const int32_t STABILITY_STRC[] = {0, 16384, 17039, 39321};
+    for (int note : NOTES)
+        for (int32_t st : STABILITY_STRC)
+            for (int pos : {0, 65535}) {
+                std::vector<float> mirror(n);
+                phys_fixed_stability_render((uint32_t)note, st, 65535, 0, 65535, pos, 65535,
+                                            mirror.data(), n);
+                double peak = 0, tail = 0;
+                for (int i = 0; i < n; i++) {
+                    double x = fabs(mirror[i]);
+                    peak = std::max(peak, x);
+                    if (i >= n - n / 6)
+                        tail = std::max(tail, x);
+                }
+                printf("phys_ref: STRING_STABILITY_MIRROR note=%d strc=%d pos=%d peak=%.4f tail=%.4f ratio=%.6f\n",
+                       note, st, pos, peak, tail, peak > 0 ? tail / peak : 0.0);
+            }
     for (int note : NOTES)
         for (double st : STRUCTURES)
             for (double br : BRIGHTNESSES) {
