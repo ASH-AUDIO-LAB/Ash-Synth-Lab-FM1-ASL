@@ -39,6 +39,8 @@
 
 extern "C" void phys_fixed_render(int model, double hz, double structure, double brightness, double damping,
                                   double accent, double bow, const float *exc, float *out, int n);
+extern "C" void phys_fixed_render_seed(int model, double hz, double structure, double brightness, double damping,
+                                       double accent, double bow, const float *exc, float *out, int n, uint32_t seed);
 extern "C" void phys_fixed_svf(double f, double res, double pre_drive, int band, const float *in, float *out, int n);
 
 static const double FS = 44100.0;
@@ -204,7 +206,7 @@ static void string_c8_reference_diag(void)
         for (double st : STRUCTURES)
             for (double br : BRIGHTNESSES) {
                 double hz = 440.0 * pow(2.0, (note - 69) / 12.0);
-                std::vector<float> a(n), b(n), c(n), ex(n);
+                std::vector<float> a(n), b(n), c(n), d(n), ex(n);
                 daisysp::StringVoice v;
                 v.Init((float)FS);
                 v.SetFreq((float)hz);
@@ -226,8 +228,9 @@ static void string_c8_reference_diag(void)
                 }
                 phys_fixed_render(1, hz, st, br, 0.0, 1.0, 0, ex.data(), b.data(), n);
                 phys_fixed_render(1, hz, st, br, 0.0, 1.0, 0, nullptr, c.data(), n);
-                printf("phys_ref: STRING_C8_DIAG note=%d strc=%.2f bright=%.4f float_decay=%.2f dB fixed_float_exc_decay=%.2f dB fixed_internal_exc_decay=%.2f dB float_aux_peak=%.6f float_aux_tail=%.6f\n",
-                       note, st, br, decay(a), decay(b), decay(c), aux_peak, aux_tail);
+                phys_fixed_render_seed(1, hz, st, br, 0.0, 1.0, 0, nullptr, d.data(), n, 0x2468ACEu + (uint32_t)note);
+                printf("phys_ref: STRING_C8_DIAG note=%d strc=%.2f bright=%.4f float_decay=%.2f dB fixed_float_exc_decay=%.2f dB fixed_internal_exc_decay=%.2f dB fixed_stability_seed_decay=%.2f dB float_aux_peak=%.6f float_aux_tail=%.6f\n",
+                       note, st, br, decay(a), decay(b), decay(c), decay(d), aux_peak, aux_tail);
             }
 }
 
