@@ -564,6 +564,11 @@ static int proj_import_old(project_t *q, const void *b, int n)
             }
             if (bytes == sizeof *v6) q->chain = c6; else chain_defaults(&q->chain);
             q->sum = proj_sum(q); proj_drums_to_part(q); proj_phys(q);
+            /* G_DRLVL / G_DRREV were inert in every project written before Filter Delay.
+             * Preserve the old drum values above for the legacy part conversion, then initialise
+             * the new effect to its safe defaults (OFF, feedback 60). */
+            q->g[G_DRLVL] = GP[G_DRLVL].def;
+            q->g[G_DRREV] = GP[G_DRREV].def;
             return 1;
         }
     }
@@ -571,6 +576,10 @@ static int proj_import_old(project_t *q, const void *b, int n)
         proj_from_v2(q, (const project_v2_t *)b, n) || proj_from_v1(q, (const project_v1_t *)b, n)) {
         proj_phys(q);                          /* (formats 1..3 had no PHYS track: only the byte) */
         proj_grid(q);                          /* (after it: a PHYS DRUM track is DRUM now) */
+        /* The two legacy drum globals have been consumed by proj_drums_to_part where applicable.
+         * In all older formats they were otherwise inert; do not unexpectedly enable Filter Delay. */
+        q->g[G_DRLVL] = GP[G_DRLVL].def;
+        q->g[G_DRREV] = GP[G_DRREV].def;
         return 1;
     }
     return 0;
