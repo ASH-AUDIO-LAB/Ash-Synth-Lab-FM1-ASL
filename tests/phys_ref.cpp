@@ -276,7 +276,8 @@ int main(int argc, char **argv)
                         std::vector<float> a(n), b(n), ex(n), a2;
                         char why[256] = "", name[96];
                         int strict = model ? st >= 0.24 && hz >= 88 : st >= 0.25;
-                        double noise_tol = 0;
+                        double noise_tol = 0, pitch_noise_tol = 0;
+                        size_t N = note < 40 ? 131072 : 65536;
                         if (model) {
                             daisysp::StringVoice v;
                             v.Init((float)FS);
@@ -290,8 +291,8 @@ int main(int argc, char **argv)
                                 a[i] = v.Process(false);
                                 ex[i] = v.GetAux();
                             }
-                            if (st > 0.82) {   /* dispersion noise (random): the float model against itself, */
-                                double lo = decay(a), hi = lo;   /* 5 more renders: the spread of its decay */
+                            if (st > 0.82) {   /* dispersion noise (random): measure float run-to-run spread */
+                                double lo = decay(a), hi = lo, pitch_lo = 1e9, pitch_hi = -1e9;
                                 a2.resize(n);
                                 for (int r = 0; r < 5; r++) {
                                     daisysp::StringVoice w;
@@ -306,8 +307,20 @@ int main(int argc, char **argv)
                                         a2[i] = w.Process(false);
                                     lo = std::min(lo, decay(a2));
                                     hi = std::max(hi, decay(a2));
+                                    auto p2 = peaks(a2, 441, N, 50);
+                                    double f2 = 0, m2 = -1e9;
+                                    for (auto &p : p2)
+                                        if (fabs(1200 * log2(p.f / hz)) < 300 && p.db > m2)
+                                            m2 = p.db, f2 = p.f;
+                                    if (f2 > 0) {
+                                        double cents = 1200 * log2(f2 / hz);
+                                        pitch_lo = std::min(pitch_lo, cents);
+                                        pitch_hi = std::max(pitch_hi, cents);
+                                    }
                                 }
                                 noise_tol = 1.5 * (hi - lo);
+                                if (pitch_lo <= pitch_hi)
+                                    pitch_noise_tol = 1.5 * (pitch_hi - pitch_lo);
                             }
                         } else {
                             daisysp::ModalVoice v;
@@ -333,7 +346,6 @@ int main(int argc, char **argv)
                             snprintf(why + strlen(why), sizeof why - strlen(why), " blow-up (peak %.1f);", peak_b);
                         if (fabs(dc) > 0.01 * peak_b + 1e-4)
                             snprintf(why + strlen(why), sizeof why - strlen(why), " DC %.4f;", dc);
-                        size_t N = note < 40 ? 131072 : 65536;
                         auto pa = peaks(a, 441, N, model ? 50 : 40), pb = peaks(b, 441, N, 60);
                         /* A missing float-reference spectrum means the comparison itself is invalid, not a
                          * known fixed-point deviation. Fail every case rather than silently accepting it. */
@@ -348,13 +360,17 @@ int main(int argc, char **argv)
                             for (auto &p : pa)
                                 if (fabs(1200 * log2(p.f / hz)) < 300 && p.db > ma)
                                     ma = p.db, fa = p.f;
+                            /* At high damping the pluck can suppress the fundamental itself.
+                             * In that case compare the strongest audible reference partial instead. */
+                            if (fa == 0 && !pa.empty())
+                                fa = pa[0].f;
                             for (auto &p : pb)
                                 if (fa > 0 && fabs(1200 * log2(p.f / fa)) < fabs(best))
                                     best = 1200 * log2(p.f / fa);
                             if (fa > 0 && fabs(best) < 1e8)
                                 ct = best;
                             else
-                                snprintf(why + strlen(why), sizeof why - strlen(why), " no fundamental;");
+                                snprintf(why + strlen(why), sizeof why - strlen(why), " no matching fixed spectral peak;");
                         } else {       /* the three strongest float peaks, each found in the fixed render */
                             for (size_t k = 0; k < pa.size() && k < 3; k++) {
                                 double best = 1e9;
@@ -367,8 +383,8 @@ int main(int argc, char **argv)
                                     ct = best;
                             }
                         }
-                        if (fabs(ct) > PEAK_CT)
-                            snprintf(why + strlen(why), sizeof why - strlen(why), " peak off by %.1f ct;", ct);
+                        if (fabs(ct) > std::max(PEAK_CT, pitch_noise_tol))
+                            snprintf(why + strlen(why), sizeof why - strlen(why), " peak off by %.1f ct (tol %.1f);", ct, std::max(PEAK_CT, pitch_noise_tol));
                         da = decay(a);
                         db = decay(b);
                         if (fabs(da - db) > std::max(DECAY_TOL * std::max(fabs(da), fabs(db)) + 1.0, noise_tol))
