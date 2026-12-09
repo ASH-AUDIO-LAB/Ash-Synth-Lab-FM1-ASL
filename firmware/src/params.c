@@ -228,9 +228,7 @@ static const param_desc_t GP[G_COUNT] = {
     [G_INITSND] = PE("INIT", N_GO, 0),
     /* the reverb's model on the REVERB page: the id of the old GM drum channel (G_DRCH, inert since 1.0) */
     [G_RTYPE] = PE("TYPE", N_RTYPE, 2),         /* HALL at power-on since 1.2 (ROOM before; projects keep theirs) */
-    /* inert: they set the GM drum part (level, reverb send), which is gone (drums are the DRUM engine
-     * on any part). On no page; kept so the ids and G_COUNT, which the project format and the
-     * editor protocol depend on, do not move */
+    /* Legacy GM drum globals, repurposed for the independent Filter Delay. IDs stay fixed for project compatibility. */
     [G_DRLVL] = PE("TIME", N_FDTIME, 0),       /* FILTER DELAY: OFF / 1/16 / 1/8 / dotted 1/8 */
     [G_DRREV] = PD("FDBK", F_PCT, 0, 100, 60), /* FILTER DELAY feedback; legacy drum globals migrated below */
 };
