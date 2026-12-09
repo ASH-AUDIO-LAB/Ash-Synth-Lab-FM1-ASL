@@ -291,6 +291,10 @@ static void proj_drums_to_part(project_t *q)
     d->p[P_LEVEL] = (int16_t)clamp(q->g[G_DRLVL], 0, 127);   /* the drum part's level and reverb send */
     d->p[P_REV] = (int16_t)clamp(q->g[G_DRREV], 0, 127);
     q->parts = NPART;
+    /* These two legacy drum globals now control the independent FILTER DLY.
+     * Preserve the old drum values above, then give imported projects safe defaults. */
+    q->g[G_DRLVL] = GP[G_DRLVL].def;
+    q->g[G_DRREV] = GP[G_DRREV].def;
     q->sum = proj_sum(q);
 }
 
