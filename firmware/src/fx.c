@@ -93,6 +93,7 @@ static struct {
     uint32_t dly_w, cho_w, cho_ph;
     uint32_t fdly_w, fdly_fill;
     int32_t dly_lp, fdly_lp;
+    uint16_t fdly_len;
     uint8_t fdly_time;
     uint16_t comb_i[4], ap_i[2];
     int32_t comb_lp[4];
@@ -695,8 +696,9 @@ static void fx_buses(const int32_t *cho_in, const int32_t *dly_in, const int32_t
         /* Independent Filter Delay: averaged input and one feedback/filter update
          * per pair of 44.1 kHz samples. The original dly_buf path above is untouched. */
         if (!(i & 1u)) {
-            if (fx.fdly_time != fdt) {
+            if (fx.fdly_time != fdt || fx.fdly_len != fdlen) {
                 fx.fdly_time = (uint8_t)fdt;
+                fx.fdly_len = (uint16_t)fdlen;
                 fx.fdly_w = fx.fdly_fill = 0;
                 fx.fdly_lp = 0;
             }
