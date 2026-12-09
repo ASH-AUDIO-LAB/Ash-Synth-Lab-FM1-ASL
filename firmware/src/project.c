@@ -569,6 +569,7 @@ static int proj_import_old(project_t *q, const void *b, int n)
              * the new effect to its safe defaults (OFF, feedback 60). */
             q->g[G_DRLVL] = GP[G_DRLVL].def;
             q->g[G_DRREV] = GP[G_DRREV].def;
+            q->sum = proj_sum(q);
             return 1;
         }
     }
@@ -580,6 +581,7 @@ static int proj_import_old(project_t *q, const void *b, int n)
          * In all older formats they were otherwise inert; do not unexpectedly enable Filter Delay. */
         q->g[G_DRLVL] = GP[G_DRLVL].def;
         q->g[G_DRREV] = GP[G_DRREV].def;
+        q->sum = proj_sum(q);
         return 1;
     }
     return 0;
