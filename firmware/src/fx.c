@@ -707,11 +707,11 @@ static void fx_buses(const int32_t *cho_in, const int32_t *dly_in, const int32_t
                     fdly_buf[(fx.fdly_w - fdlen) & (FDLY_LEN - 1u)] : 0;
                 fx.fdly_lp += mulq15(z - fx.fdly_lp, 16000); /* fixed dark low-pass in the feedback loop */
                 fdly_buf[fx.fdly_w & (FDLY_LEN - 1u)] =
-                    (int16_t)clamp(((dly_in[i] + dly_in[i + 1u]) >> 2) + mulq15(fx.fdly_lp, fdfb),
-                                   -32768, 32767);
+                    (int16_t)clamp((dly_in[i] >> 2) + (dly_in[i + 1u] >> 2) +
+                                   mulq15(fx.fdly_lp, fdfb), -32768, 32767);
                 fx.fdly_w++;
                 if (fx.fdly_fill < fdlen) fx.fdly_fill++;
-                fdy = mulq15(z << 1, 13107);      /* fixed 40% wet; independent of original Delay MIX */
+                fdy = mulq15(z * 2, 13107);       /* fixed 40% wet; independent of original Delay MIX */
             } else {
                 fx.fdly_fill = 0;
                 fdy = 0;
