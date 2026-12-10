@@ -128,6 +128,20 @@ jobs:
           export AC79_SDK="$HOME/fw-AC79_AIoT_SDK"
           sh tests/run_tests.sh
 
+      - name: Publish UI validation reports
+        if: ${{ always() && (hashFiles('build/ui_new/report.txt') != '' || hashFiles('build/ui_fm4/report.txt') != '') }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: ASL-ui-validation-reports
+          path: |
+            build/ui_new/report.txt
+            build/ui_new/align.txt
+            build/ui_new/text_audit.tsv
+            build/ui_fm4/report.txt
+            build/ui_fm4/align.txt
+            build/ui_fm4/text_audit.tsv
+          if-no-files-found: ignore
+          retention-days: 7
       - name: Publish target disassembly for budget audit
         if: ${{ always() && hashFiles('build/felucca.dis') != '' }}
         uses: actions/upload-artifact@v4
