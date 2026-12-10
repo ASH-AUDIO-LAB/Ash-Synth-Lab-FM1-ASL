@@ -71,3 +71,7 @@ Source commit: `a46816e920d12a011d66bf71c446d999667d191e`. Workflow run: `485894
 - Installable artifact: `Felucca-FM1-fwsc`, artifact ID `16426428269`, ZIP size 568,073 bytes, SHA-256 `6b1692bdcb70be5e7df519643674211af8e84ed332280a8366d07c6b502bf616`. This digest is for the ZIP artifact, not the inner `.fwsc`.
 - PHYS audio review artifact: `ASL-PHYS-audio-review`, artifact ID `16424994085`, ZIP size 7,415,197 bytes; expires 2026-12-17. Subjective listening approval remains outstanding.
 - The installable package is still a build artifact, not hardware certification. The physical FM-1 backup/restore and boot/audio gates described above remain outstanding. Keep this PR draft and unmerged.
+
+## Review artifact refresh requested — 2026-12-10
+
+A documentation-only commit marked `[golden-candidate]` requests a fresh Golden candidate and PHYS listening-review artifact from CI. This is a request to generate review material only: it does not approve or commit a new Golden baseline, approve the two changed PHYS presets, or authorize flashing the FM-1.
