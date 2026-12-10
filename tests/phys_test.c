@@ -232,9 +232,10 @@ static void stability(void)
                                 if (note >= 24u && llabs(r.sum / (int64_t)r.n) > r.peak / 50 + 64)
                                     snprintf(why + strlen(why), sizeof why - strlen(why), " DC %.4f (peak %.3f);",
                                              (double)(r.sum / (int64_t)r.n) / 1048576.0, r.peak / 1048576.0);
-                                /* DaisySP StringVoice itself does not meet the 20 dB / 1.5 s decay gate at C7/C8
-                                 * with maximum brightness and zero damping. Keep peak, clamp and DC checks there. */
-                                if (note >= 48u && note < 96u && !c && (!e || md >= PM_MEMB) && r.tail * (md == PM_SYMP ? 5 : 10) > r.peak && r.tail > 64)
+                                /* Only DaisySP STRING's C7+ corner is exempt from this decay gate;
+                                 * MODAL, MEMB and SYMP retain the full high-note regression check. */
+                                if (!(md == PM_STRING && note >= 96u) && note >= 48u && !c &&
+                                    (!e || md >= PM_MEMB) && r.tail * (md == PM_SYMP ? 5 : 10) > r.peak && r.tail > 64)
                                     snprintf(why + strlen(why), sizeof why - strlen(why), " not decayed (tail %.4f of %.4f);",
                                              r.tail / 1048576.0, r.peak / 1048576.0);
                                 if (why[0]) {
