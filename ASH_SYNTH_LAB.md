@@ -6,33 +6,29 @@
 - Brand: **ASH AUDIO LAB**
 - Artist / sound-design identity: **ASH** (`@ash_techno`)
 - Firmware base: Felucca by Leo Kuroshita / Hügelton Instruments
+- Musical direction: dark hypnotic techno, hardgroove, tribal rhythm, deep bass, metallic stabs and evolving textures.
 
 ## Goal
 
-Deliver a stable, complete ASH SYNTH LAB firmware for the M-VAVE FM-1. The FM-1 is now in hand; the remaining release gate is a safe, backed-up physical installation and live hardware verification. No document or host test is a substitute for that physical check.
+Deliver one complete, stable ASH firmware build before the user's FM-1 arrives. Development should be grouped into coherent blocks, integrated, then compiled and regression-tested together. A physical FM-1 is still required for final hardware validation.
 
-## Current verified snapshot — 2026-12-10
+Serum, Diva and contemporary underground techno are sonic references only. ASH presets must be original designs; do not copy proprietary code, samples or protected presets.
 
-- **Active branch:** `ash-synth-lab/filter-delay`; PR #18 remains draft and unmerged.
-- **Latest completed full CI:** run #364, commit `a46816e920d12a011d66bf71c446d999667d191e`, successful build and regression suite. The latest test-only changes add direct Filter Delay coverage and a dedicated DARK PLUCK audition render; the follow-up CI is required to validate those additions.
-- **Golden:** 296 tracked render entries. Two intentional PHYS hash changes versus the base branch remain under review: `02_PLUCK` and `11_DARK_PLUCK`. The PHYS audio generator now renders both `pluck.wav` and `dark_pluck.wav`; no subjective approval is implied.
-- **PHYS reference:** the previous completed run reported 5,760 stability renders and 298 DaisySP comparison cases, 0 failed and 108 informational. High-note STRING decay diagnostics remain informational; no unsupported production change is justified by stochastic reference spread.
-- **Filter Delay:** retained as a separate bus alongside the original DLY. New host tests cover 1/16, 1/8 and dotted 1/8 at 134, 138, 140 and 144 BPM, maximum feedback stability, and unchanged original-DLY timing.
-- **Target budget:** prior target audit reported `sample_render` 110/128 and `filter_delay_block` 39/39. Static RAM was 62,588/73,728 bytes; pool 342,660/368,640 bytes. These are build estimates, not physical cycle measurements.
-- **SAMPLE decoder:** the production path remains the single-nibble `sample_next()` path. The paired-advance simulation is not an integrated fast path; it is not a release blocker while the current render path remains within its target budget.
-- **M-Flasher package review:** the latest downloaded package parsed as `FM-1_900`; header, file-list and flash CRCs passed, and the M-Flasher-equivalent app-file CRC checks returned OK. The firmware source and M-Flasher board table both recognize JEDEC IDs `0x856014` and `0xB36014`.
-- **Storage-map warning:** this ASL package uses the older FM-1 map (`VM 0x93000`, `BTIF 0xE9000`, `USR 0xEA000`). Official FM-1 V16 uses a different map (`VM 0xBA000`, `SEQ64 0xDA000`, `BTIF 0xEC000`). M-Flasher may warn; do not write until a full-flash backup exists and the plan is understood.
-- **Installer identity:** the package must remain internally identified as `FM-1_900` for FM-1 recognition. The user-facing firmware and downloadable filename are branded **ASH SYNTH LAB**.
+## Verified implementation snapshot
 
-## Physical release gates
+Current validation branch: `ash-sample-quantizer-tests`, PR #5 targeting `ash-synth-lab/next-batch`. Latest reviewed commit: `e075c100704944dcdca2b827c02ce9314823521f`.
 
-1. Read the actual flash JEDEC ID and installed firmware/data-map in M-Flasher.
-2. Make and verify a full-flash backup before writing anything.
-3. Review the M-Flasher plan. It must not write the bootloader or factory/MAC range. Stop on an unexpected storage-map warning.
-4. Install only the ASH SYNTH LAB `.fwsc` package, then verify the write and first boot.
-5. Check all four parts sounding simultaneously, MIDI USB/TRS clock and transport, original DLY and Filter Delay independently, presets/projects, and persistence after a power cycle.
-
-The stock V15 and V16 packages are SHA-verified during CI, but that does not replace a unit-specific full backup. Do not call the firmware hardware-certified until these physical gates pass.
+- **Build:** CI push run #270 passed and published the installable FM-1 package, Golden candidate, target disassembly and PHYS audio review artifacts.
+- **Regression:** CPU2 ON, CPU2 OFF and C1_HOST each reported 296 renders, 0 changed, 0 gone, 0 health failures, 0 voice/routing failures, 0 CPU entries over budget and 0 crashes.
+- **Strict PR gate:** PR run #271 fails only because 198 new preset render names are not yet registered in `tests/golden.txt`. This is the intended strict coverage gate; it is not a mismatch in the 98 existing Golden entries.
+- **PHYS compatibility:** the four previously changed hashes now match the checked-in baseline: PLUCK, BOWED METAL, DRONE STRING and HARP. The per-part RNG seed correction is validated by the latest regression.
+- **Candidate:** 296 unique entries: 98 existing and 198 newly covered preset renders. The checked-in `tests/golden.txt` remains unchanged pending a deliberate audition/review of the new preset coverage.
+- **Target CPU audit:** target pi32v2 disassembly audit passed. `sample_render` cost is 110 against budget 128; no render-loop entry was reported over budget. Static disassembly estimates are not physical FM-1 cycle measurements.
+- **SAMPLE decoder:** exhaustive single-nibble equivalence passes. The paired-advance test is a standalone simulation, not proof of a paired decoder integrated into `sample_render()`; the production path still advances via `sample_next()`.
+- **PHYS demos:** 13 WAV files passed static integrity checks (stereo, 16-bit, 44.1 kHz; no full-scale clipping or meaningful DC offset). Subjective listening and musical approval remain pending.
+- **Installer:** a valid `FM-1_900` package was published. Build/package success is not hardware certification.
+- **Backup and recovery:** backup/restore protocol tests are host-simulated. The protocol documentation says full backup commands 65–67 have host coverage only; they have not been verified on physical hardware.
+- **Hardware:** no firmware has been flashed to the user's FM-1. Do not flash until a complete real-device backup has been captured and validated, a known-good stock recovery package is available, and the recovery procedure is checked on hardware.
 
 ## Target sound families
 

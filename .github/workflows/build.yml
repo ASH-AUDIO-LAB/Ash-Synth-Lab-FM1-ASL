@@ -132,7 +132,7 @@ jobs:
         if: ${{ always() && hashFiles('build/felucca.dis') != '' }}
         uses: actions/upload-artifact@v4
         with:
-          name: ASL-target-disassembly
+          name: Felucca-target-disassembly
           path: build/felucca.dis
           if-no-files-found: warn
           retention-days: 7
@@ -140,7 +140,7 @@ jobs:
         if: ${{ always() && ((github.event_name == 'workflow_dispatch' && inputs.update_golden) || (github.event_name == 'push' && contains(github.event.head_commit.message, '[golden-candidate]'))) }}
         uses: actions/upload-artifact@v4
         with:
-          name: ASL-golden-candidate
+          name: Felucca-golden-candidate
           path: tests/golden.txt
           if-no-files-found: error
           retention-days: 7
@@ -154,15 +154,10 @@ jobs:
           if-no-files-found: warn
           retention-days: 7
 
-      - name: Brand ASH SYNTH LAB installer
-        run: |
-          cp build/felucca.fwsc build/ASH_SYNTH_LAB_FM1.fwsc
-          sha256sum build/ASH_SYNTH_LAB_FM1.fwsc
-
       - name: Publish installable firmware
         uses: actions/upload-artifact@v4
         with:
-          name: ASH-SYNTH-LAB-FM1-fwsc
-          path: build/ASH_SYNTH_LAB_FM1.fwsc
+          name: Felucca-FM1-fwsc
+          path: build/felucca.fwsc
           if-no-files-found: error
           retention-days: 30
