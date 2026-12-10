@@ -146,7 +146,7 @@ jobs:
           retention-days: 7
 
       - name: Publish PHYS audio demos for listening review
-        if: ${{ always() && ((github.event_name == 'workflow_dispatch' && inputs.update_golden) || (github.event_name == 'push' && contains(github.event.head_commit.message, '[golden-candidate]'))) && hashFiles('build/phys_demo/**') != '' }}
+        if: ${{ always() && hashFiles('build/phys_demo/**') != '' }}
         uses: actions/upload-artifact@v4
         with:
           name: ASL-PHYS-audio-review
