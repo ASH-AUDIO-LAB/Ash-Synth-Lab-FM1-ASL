@@ -972,6 +972,123 @@ static void demo2(const char *dir, int src, int m, int size)
     printf("reverb: demo %s\n", path);
 }
 
+
+/* ------------------------------------------------------ FILTER DELAY --- */
+/* The independent half-rate bus must hit its selected division exactly, keep
+ * feedback bounded, and leave the original full-rate DLY bus unchanged. */
+static void filter_delay_prepare(uint32_t bpm)
+{
+    host_tracks_init();
+    memset(&fx, 0, sizeof fx);
+    memset(dly_buf, 0, sizeof dly_buf);
+    memset(cho_buf, 0, sizeof cho_buf);
+    memset(fdly_buf, 0, sizeof fdly_buf);
+    memset(rev_comb, 0, sizeof rev_comb);
+    memset(&rev_u, 0, sizeof rev_u);
+    hl.side = 0;
+    pf.ew1 = 0;
+    song.g[G_BPM] = (int16_t)bpm;
+    song.g[G_CLOCK] = 0;
+    song.g[G_DTIME] = 0;
+    song.g[G_DFDBK] = 0;
+    song.g[G_DCOLOR] = 0;
+    song.g[G_DMIX] = 0;
+    song.g[G_CDEPTH] = 0;
+    song.g[G_RTYPE] = 0;
+    song.g[G_RSIZE] = 0;
+    song.g[G_RDAMP] = 0;
+    song.g[G_DRLVL] = 0;
+    song.g[G_DRREV] = 0;
+}
+
+static uint32_t filter_delay_render(uint32_t frames, int32_t impulse, int32_t *out)
+{
+    uint32_t at, i;
+    frames = ((frames + CTL - 1u) / CTL) * CTL;
+    for (at = 0; at < frames; at += CTL) {
+        int32_t c[CTL] = {0}, d[CTL] = {0}, r[CTL] = {0}, w[CTL] = {0};
+        if (!at)
+            d[0] = impulse;
+        fx_buses(c, d, r, w, CTL);
+        for (i = 0; i < CTL; i++)
+            out[at + i] = w[i];
+    }
+    return frames;
+}
+
+static void test_filter_delay(void)
+{
+    static const uint32_t BPMS[] = {134, 138, 140, 144};
+    static const char *const DIVS[] = {"1/16", "1/8", "1/8D"};
+    static int32_t out[160000], dry[32768];
+    uint32_t bi, ti, i, len, expected, frames, first, count, peak, prev, value;
+    char label[128];
+
+    for (bi = 0; bi < sizeof BPMS / sizeof BPMS[0]; bi++) {
+        for (ti = 1; ti <= 3u; ti++) {
+            filter_delay_prepare(BPMS[bi]);
+            song.g[G_DRLVL] = (int16_t)ti;
+            len = filter_delay_samples();
+            expected = 2u * len;                 /* one half-rate sample = two output samples */
+            frames = filter_delay_render(expected + CTL * 2u, 32767 << 2, out);
+            first = frames;
+            count = 0;
+            for (i = 0; i < frames; i++) {
+                if (out[i]) {
+                    if (first == frames)
+                        first = i;
+                    count++;
+                }
+            }
+            snprintf(label, sizeof label, "FILTER DELAY %s at %u BPM: exact onset and paired output",
+                     DIVS[ti - 1u], BPMS[bi]);
+            check(label, first == expected && count == 2u && out[expected] == out[expected + 1u]);
+        }
+    }
+
+    /* Maximum feedback must remain bounded and produce a decreasing echo train. */
+    filter_delay_prepare(134);
+    song.g[G_DRLVL] = 1;
+    song.g[G_DRREV] = 100;
+    len = filter_delay_samples();
+    expected = 2u * len;
+    frames = filter_delay_render(expected * 6u + CTL, 32767 << 2, out);
+    prev = 0;
+    peak = 0;
+    for (i = 0; i < frames; i++) {
+        value = (uint32_t)(out[i] < 0 ? -out[i] : out[i]);
+        if (value > peak)
+            peak = value;
+    }
+    count = 1;
+    for (i = 1; i <= 5u; i++) {
+        value = (uint32_t)(out[i * expected] < 0 ? -out[i * expected] : out[i * expected]);
+        if (!value || (prev && value >= prev))
+            count = 0;
+        prev = value;
+    }
+    check("FILTER DELAY: 100% feedback stays bounded and successive echoes decay",
+          count && peak <= 32767u);
+
+    /* With both buses fed the same impulse, enabling FILTER DLY must not move or
+     * change the original full-rate DLY echo. */
+    filter_delay_prepare(134);
+    song.g[G_DMIX] = 80;
+    song.g[G_DRLVL] = 0;
+    len = delay_samples();
+    expected = 2u * (beat_samples() / 8u);
+    frames = len > expected ? len + CTL : expected + CTL;
+    filter_delay_render(frames, 32767 << 1, dry);
+    filter_delay_prepare(134);
+    song.g[G_DMIX] = 80;
+    song.g[G_DRLVL] = 1;
+    filter_delay_render(frames, 32767 << 1, out);
+    check("FILTER DELAY: original DLY echo is unchanged and the second bus is independent",
+          dry[len] != 0 && out[len] == dry[len] && dry[expected] == 0 && out[expected] != 0);
+
+    filter_delay_prepare(120);                  /* leave the following tests and demos in a clean state */
+}
+
 int main(int argc, char **argv)
 {
     test_room_identical();
@@ -981,6 +1098,7 @@ int main(int argc, char **argv)
     test_clear();
     test_switch();
     test_cost();
+    test_filter_delay();
     if (argc > 1) {
         demo(argv[1], "spring_drums", 1, 0);
         demo(argv[1], "spring_pluck", 1, 1);
