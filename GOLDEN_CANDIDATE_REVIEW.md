@@ -75,3 +75,10 @@ Source commit: `a46816e920d12a011d66bf71c446d999667d191e`. Workflow run: `485894
 ## Review artifact refresh requested — 2026-12-10
 
 A documentation-only commit marked `[golden-candidate]` requests a fresh Golden candidate and PHYS listening-review artifact from CI. This is a request to generate review material only: it does not approve or commit a new Golden baseline, approve the two changed PHYS presets, or authorize flashing the FM-1.
+
+
+## Additional coverage added — 2026-12-10
+
+- The reverb host test now exercises the independent Filter Delay at 134, 138, 140 and 144 BPM for all three divisions, checks the exact half-rate onset and paired output, verifies bounded decreasing echoes at maximum feedback, and confirms the original DLY echo is unchanged when Filter Delay is enabled.
+- The PHYS audio-review generator now includes a dedicated `dark_pluck.wav` render for the changed ASH preset `PHYS/11_DARK_PLUCK`, using the same phrase as PLUCK but the DARK PLUCK preset itself. The existing `pluck.wav` covers `PHYS/02_PLUCK`.
+- These are automated host-side checks and audition renders. The Golden baseline remains subject to review; no physical FM-1 validation is implied.

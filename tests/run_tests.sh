@@ -477,7 +477,7 @@ if [ -f build/gen/felucca_tables.h ]; then
     fi
     $CC -O2 -w -Ibuild/gen -Ifirmware/src -o "$OUT/phys_test" tests/phys_test.c -lm
     mkdir -p build/phys_demo
-    run "PHYS: stability C-1..G9 over the parameter corners, worst-case cost against PHASE WIRE, demos" "$OUT/phys_test" build/phys_demo
+    run "PHYS: stability C-1..G9, worst-case cost, legacy demos and ASH DARK PLUCK audition render" "$OUT/phys_test" build/phys_demo
     D=${DAISYSP:-vendor/DaisySP}/Source
     if [ -d "$D/PhysicalModeling" ] && command -v c++ >/dev/null 2>&1; then
         $CC -O2 -w -Ibuild/gen -Ifirmware/src -Itests -c -o "$OUT/phys_fixed.o" tests/phys_fixed.c

@@ -447,23 +447,25 @@ static const uint8_t PHRASE[NPHRASE][24][4] = {
      {12, 53, 6, 100}, {13, 57, 6, 90}, {14, 60, 6, 90}, {15, 65, 6, 100}, {16, 69, 6, 90}, {17, 72, 8, 110},
      {24, 76, 8, 110}},                                                                     /* HARP */
 };
-static void play_preset(uint32_t f, uint32_t pi)
+static void play_preset_phrase(uint32_t f, uint32_t preset, uint32_t phrase)
 {
     uint32_t k;
     if (!f) {
         host_tracks_init();
-        host_preset(&trk[0], 9, pi);
+        host_preset(&trk[0], 9, preset);
     }
     if (f % (FS / 8u) >= CTL)
         return;
-    for (k = 0; k < 24u && PHRASE[pi][k][3]; k++) {
-        uint32_t t = PHRASE[pi][k][0] * (FS / 8u);
-        if (f / (FS / 8u) == PHRASE[pi][k][0] && f >= t)
-            trk_note_on(&trk[0], PHRASE[pi][k][1], PHRASE[pi][k][3]);
-        if (f / (FS / 8u) == (uint32_t)PHRASE[pi][k][0] + PHRASE[pi][k][2])
-            trk_note_off(&trk[0], PHRASE[pi][k][1]);
+    for (k = 0; k < 24u && PHRASE[phrase][k][3]; k++) {
+        uint32_t t = PHRASE[phrase][k][0] * (FS / 8u);
+        if (f / (FS / 8u) == PHRASE[phrase][k][0] && f >= t)
+            trk_note_on(&trk[0], PHRASE[phrase][k][1], PHRASE[phrase][k][3]);
+        if (f / (FS / 8u) == (uint32_t)PHRASE[phrase][k][0] + PHRASE[phrase][k][2])
+            trk_note_off(&trk[0], PHRASE[phrase][k][1]);
     }
 }
+static void play_preset(uint32_t f, uint32_t pi) { play_preset_phrase(f, pi, pi); }
+static void play_dark_pluck(uint32_t f, uint32_t unused) { (void)unused; play_preset_phrase(f, 11u, 2u); }
 /* a model's defaults (edit[] def) over C1 .. C7: a note every 0.6 s, one octave apart */
 static void play_model(uint32_t f, uint32_t md)
 {
@@ -494,9 +496,13 @@ static void demos(const char *dir)
         name[j] = 0;
         demo_write(dir, name, 8, play_preset, i);
     }
+    /* The changed ASH golden at PHYS/11_DARK_PLUCK is outside the nine legacy
+     * phrase slots; audition it with the pluck phrase and its own preset. */
+    demo_write(dir, "dark_pluck", 8, play_dark_pluck, 0);
     for (i = 0; i < PM_COUNT; i++)
         demo_write(dir, MD[i], 5, play_model, i);
-    printf("phys_test: demos in %s: %u presets, %u models\n", dir, ENG_PHYS.npresets, (uint32_t)PM_COUNT);
+    printf("phys_test: demos in %s: %u legacy presets + DARK PLUCK, %u models\n",
+           dir, ENG_PHYS.npresets, (uint32_t)PM_COUNT);
 }
 
 int main(int argc, char **argv)
