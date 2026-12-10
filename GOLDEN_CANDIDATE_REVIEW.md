@@ -56,3 +56,18 @@ Source commit: `512644766d11e34719539022dd96ce86a8293629` (documentation-only re
 - The installable package remains 610,286 bytes, identity `FM-1_900`, SHA-256 `358d8d9341f5075e0d9ee452d66c1bbf17cbac8a245b9541f97c2c0488619d22`. The target disassembly remains SHA-256 `14f5c012b887734ba2ccc230697bbb73fd8c25e268822a231ee7d036bac68ff1`.
 
 The installer tests are simulated host-side tests. No physical USB-MIDI update, full-flash backup, JEDEC identification, restore test or FM-1 boot/audio test has been performed. This run does not authorize flashing. Preserve the Golden baseline and keep the hardware gate closed until the matching unit has a verified full backup and a validated recovery path.
+
+## Fresh verification — workflow run #364 (2026-12-10)
+
+Source commit: `a46816e920d12a011d66bf71c446d999667d191e`. Workflow run: `48589463961`, build job: `149305000365`.
+
+- Build, official FM-1 recovery-package verification, host regressions, target disassembly publication, PHYS audio-review publication and installable firmware publication succeeded. Host suite ended with `ALL HOST TESTS PASSED`.
+- Regression summary: 296 golden renders, 0 changed, 0 gone, 0 health failures, 0 voice/routing failures, 0 CPU entries over budget and 0 crashes. This confirms equality against the currently tracked 296-entry baseline; it does not by itself approve a new baseline.
+- PHYS stability: 5,760 renders passed. The current test still exempts STRING notes >= 96 from the decay gate while retaining peak, clamp and DC checks. This is a known coverage limitation, not evidence that the C7/C8 decay behavior has been fully characterized.
+- DaisySP comparison: 298 cases, 0 failed, 108 informational. Informational cases are deliberately non-strict, not failures. The optional C7/C8 decay sweep is diagnostic-only.
+- The diagnostic sweep uses random excitation/dispersion. Comparing different RNG seeds produces material run-to-run spread (up to about 7.3 dB in the inspected C7 cases at maximum brightness). Therefore the earlier hypothesis that the internal exciter alone causes the observed decay difference is not established. Do not alter production exciter code until the test controls or quantifies the stochastic reference variance.
+- Two tracked PHYS hashes changed in this PR: `02_PLUCK` and `11_DARK_PLUCK`. The source change also changes the STRING DC-blocker coefficient to the DaisySP value. Hash changes are expected from changed DSP behavior but still require listening review of the corresponding preset renders before accepting them.
+- `GOLDEN_UPDATE=0`; the “Publish golden candidate for review” step was skipped. No reviewed golden candidate was published by this run.
+- Installable artifact: `Felucca-FM1-fwsc`, artifact ID `16426428269`, ZIP size 568,073 bytes, SHA-256 `6b1692bdcb70be5e7df519643674211af8e84ed332280a8366d07c6b502bf616`. This digest is for the ZIP artifact, not the inner `.fwsc`.
+- PHYS audio review artifact: `ASL-PHYS-audio-review`, artifact ID `16424994085`, ZIP size 7,415,197 bytes; expires 2026-12-17. Subjective listening approval remains outstanding.
+- The installable package is still a build artifact, not hardware certification. The physical FM-1 backup/restore and boot/audio gates described above remain outstanding. Keep this PR draft and unmerged.
