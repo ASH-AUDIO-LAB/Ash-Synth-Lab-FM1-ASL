@@ -103,3 +103,8 @@ This is source-level/package validation, not an execution of the M-Flasher app a
 - The PHYS review generator includes `dark_pluck.wav` for `PHYS/11_DARK_PLUCK` as well as `pluck.wav` for `PHYS/02_PLUCK`.
 - Modulation-matrix tests now flush progress markers around the forked phrase comparisons so a slow or stalled host test can be localized in CI.
 - The next full CI run must pass before these test additions are treated as closed. No physical FM-1 validation is implied.
+
+
+## Golden/PHYS refresh — 2026-12-10 (run #382 follow-up)
+
+A fresh push-triggered CI run is requested with the `[golden-candidate]` marker so the workflow publishes the generated candidate Golden file alongside the PHYS audition WAVs. This is review material only: do not replace or commit `tests/golden.txt` from generated output automatically. The reviewer must compare all registered hashes, inspect newly covered preset renders, and explicitly approve any changed PHYS output before changing the baseline. This request does not certify hardware compatibility or authorize flashing.
