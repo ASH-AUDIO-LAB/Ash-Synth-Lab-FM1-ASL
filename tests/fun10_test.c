@@ -506,6 +506,7 @@ static int formats(void)
         memset(&so, 0, sizeof so);
         ok = proj_pack(&st, &a) && !a.t[0].p[P_SPRD] && !a.t[0].p[P_ITYPE] && !a.t[0].p[P_FTYPE] && !a.t[0].p[P_ESYNC];
         memcpy(so.raw, st.raw, 68u);
+        { uint32_t legacy_magic = PROJ_MAGIC_V10; memcpy(so.raw, &legacy_magic, 4); }
         so.raw[66] = (uint8_t)(P_COUNT - drop);
         for (tr = 0; tr < NTRK; tr++) {
             for (i = 0; i < P_COUNT; i++, pi++)
