@@ -1,8 +1,8 @@
-# Felucca
+# ASH SYNTH LAB
 
 [![License: GPL-3.0-only](https://img.shields.io/badge/license-GPL--3.0-only-blue.svg)](LICENSE)
 
-Felucca is open-source custom synthesizer firmware for the **M-VAVE FM-1**.
+ASH SYNTH LAB is custom synthesizer firmware for the **M-VAVE FM-1**, developed by **ASH AUDIO LAB** and built on the open-source Felucca project.
 
 ## ASH AUDIO LAB — ASH SYNTH LAB
 
@@ -17,7 +17,7 @@ ASH sound profiles are original designs using the synthesis engines already pres
 
 ## Install
 
-Use the upstream [Felucca web installer](https://hugelton.github.io/Felucca/) only for builds explicitly documented as compatible. **Do not install an experimental ASH build until its matching release and recovery instructions are published.** Back up projects and presets before changing firmware.
+The upstream [Felucca web installer](https://hugelton.github.io/Felucca/) is not the installer for ASH builds. ASL packages are `.fwsc` files intended for M-Flasher. **Do not install an ASH package until its matching release and recovery instructions are published.** Before any installation, make a full-flash backup and inspect M-Flasher’s plan. If it reports a data-layout mismatch (notably with official FM-1 V16), stop and review before writing.
 
 ## Resources
 

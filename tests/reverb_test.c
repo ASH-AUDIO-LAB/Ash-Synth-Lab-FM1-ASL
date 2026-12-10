@@ -1049,7 +1049,7 @@ static void test_filter_delay(void)
     /* Maximum feedback must remain bounded and produce a decreasing echo train. */
     filter_delay_prepare(134);
     song.g[G_DRLVL] = 1;
-    song.g[G_DRREV] = 100;
+    song.g[G_DRREV] = 127;
     len = filter_delay_samples();
     expected = 2u * len;
     frames = filter_delay_render(expected * 6u + CTL, 32767 << 2, out);
@@ -1067,7 +1067,7 @@ static void test_filter_delay(void)
             count = 0;
         prev = value;
     }
-    check("FILTER DELAY: 100% feedback stays bounded and successive echoes decay",
+    check("FILTER DELAY: maximum feedback stays bounded and successive echoes decay",
           count && peak <= 32767u);
 
     /* With both buses fed the same impulse, enabling FILTER DLY must not move or
