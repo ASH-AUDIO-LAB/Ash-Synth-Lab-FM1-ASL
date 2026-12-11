@@ -1458,8 +1458,8 @@ static void draw_splash(void)
     int32_t lb = h - SPL_PAD - AF_M_CAP_H - AF_M_CAP_Y;         /* the bottom band's last line: its top */
     lcd_fill(0, 0, 240, 240, T_BG);
     lcd_fill(SPL_X0, SPL_X0, SPL_SQ, SPL_SQ, T_RAISE);
-    splash_band(SPL_X0, (uint32_t)h, SPL_PAD - AF_M_CAP_Y, SPLASH_LINES, AL_V, SPL_PAD,
-                SPL_PAD + SPL_PITCH + AF_M_CAP_H, "splash name + version SPL_PAD from the top");
+    splash_band(SPL_X0, (uint32_t)h, SPL_PAD + 1 - AF_M_CAP_Y, SPLASH_LINES, AL_V, SPL_PAD + 1,
+                SPL_PAD + 1 + SPL_PITCH + AF_M_CAP_H, "ASH splash name + version: one-pixel optical inset");
     splash_band(SPL_X0 + SPL_SQ - (uint32_t)h, (uint32_t)h, lb - SPL_PITCH, SPLASH_LINES + 2, AL_B, 0, h - SPL_PAD,
                 "splash maker's baseline SPL_PAD from the bottom");
     lcd_sync();
