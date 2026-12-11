@@ -1,15 +1,15 @@
 /* SPDX-License-Identifier: GPL-3.0-only
  * ASH SYNTH LAB track identity palette.
  * RGB565 values are for the FM-1 LCD (COLMOD 0x55).
- * This is a preparation module; UI integration and render tests are still required.
+ * Applied to MIXER, HOME lanes, melodic piano-roll notes, drum-grid lanes and per-track EQ identity.
  */
 #ifndef ASL_TRACK_COLORS_H
 #define ASL_TRACK_COLORS_H
 
 #include <stdint.h>
 
-/* User-approved colours for tracks 1-4; complementary high-contrast colours
- * reserved for tracks 5-8 in the eight-track beta. */
+/* Tracks 1-4 are active in the current four-part firmware; tracks 5-8 are
+ * reserved in the same palette for the planned eight-track architecture. */
 #define ASL_TRACK_COUNT 8u
 
 static const uint16_t ASL_TRACK_COLOR_RGB565[ASL_TRACK_COUNT] = {
