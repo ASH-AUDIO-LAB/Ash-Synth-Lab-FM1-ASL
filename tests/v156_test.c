@@ -205,14 +205,15 @@ static int humanize(void)
 }
 
 /* -------------------------------------------------------------- KITS --- */
-/* (#216) DEEP TIGHT PERC: appended kit values 9..11 and DRUM presets 1..3 (the first, DRUM KIT, as it was); each lane one
- * of the five kits' (DEEP's kick tuned down); the lanes' names; they play; a project keeps them; what older firmware
- * makes of them (its KIT range ends at 77: a stored 9..11 lands there) */
+/* (#216) DEEP TIGHT PERC: appended kit values 9..11 and ten DRUM model-kit presets,
+ * including the six original ASH kits; each lane, project persistence and old-firmware compatibility are checked above. */
 static int kits(void)
 {
-    static const uint8_t SRC[3][DV_NLANE] = {{DK_77, DK_80, DK_77, DK_80, DK_80, DK_77, DK_80, DK_10},
-                                            {DK_55, DK_66, DK_80, DK_55, DK_55, DK_55, DK_66, DK_80},
-                                            {DK_10, DK_77, DK_77, DK_66, DK_66, DK_66, DK_77, DK_66}};
+    static const char *const names[10] = {"DRUM KIT", "DEEP KIT", "TIGHT KIT", "PERC KIT",
+                                          "ASH 808", "ASH 909", "ASH TRIBE", "ASH IND",
+                                          "ASH GROOVE", "ASH MINIMAL"};
+    static const uint8_t models[10] = {DK_STD, DK_DEEP, DK_TIGHT, DK_PERC, DK_DEEP,
+                                       DK_TIGHT, DK_PERC, DK_TIGHT, DK_TIGHT, DK_DEEP};
     int bad = 0, ok;
     uint32_t k, l;
     const param_desc_t *d = &ENG_DRUM.edit[0];
@@ -226,19 +227,17 @@ static int kits(void)
         for (l = 0; l < DV_NLANE; l++) {
             const dv_kit_t *a = &DV_KIT[5u + k][l], *b = &DV_KIT[SRC[k][l] - DK_80][l];
             if (k == 0u && l == DV_KICK)
-                ok &= a->p16 == b->p16 - 32 && a->run == b->run && !memcmp(a->v, b->v, sizeof a->v);   /* (-2 st) */
+                ok &= a->p16 == b->p16 - 32 && a->run == b->run && !memcmp(a->v, b->v, sizeof a->v);
             else
                 ok &= !memcmp(a, b, sizeof *a);
         }
     bad += check("KITS (#216): DEEP TIGHT PERC appended (9..11), each lane one of the five kits' (DEEP's kick 2 st down)", ok);
 
-    ok = ENG_DRUM.npresets == 4u && str_eq(ENG_DRUM.presets[0].name, "DRUM KIT") && ENG_DRUM.presets[0].e[0] == DK_STD &&
-         str_eq(ENG_DRUM.presets[1].name, "DEEP KIT") && ENG_DRUM.presets[1].e[0] == DK_DEEP &&
-         str_eq(ENG_DRUM.presets[2].name, "TIGHT KIT") && ENG_DRUM.presets[2].e[0] == DK_TIGHT &&
-         str_eq(ENG_DRUM.presets[3].name, "PERC KIT") && ENG_DRUM.presets[3].e[0] == DK_PERC;
-    for (k = 1; k < 4u; k++)
-        ok &= preset_cat(ENGI_DRUM, k) == CAT_DRUM;
-    bad += check("  DRUM's presets: DRUM KIT first as before, then DEEP KIT, TIGHT KIT, PERC KIT (category DRUM)", ok);
+    ok = ENG_DRUM.npresets == 10u;
+    for (k = 0; k < 10u; k++)
+        ok &= str_eq(ENG_DRUM.presets[k].name, names[k]) && ENG_DRUM.presets[k].e[0] == models[k] &&
+              preset_cat(ENGI_DRUM, k) == CAT_DRUM;
+    bad += check("  DRUM: four original and six ASH model kits, in order, all category DRUM", ok);
 
     ui_power_on();
     t = &trk[0];
