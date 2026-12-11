@@ -1669,16 +1669,23 @@ static int test_categories(void)
     ui.uslot = 4;
     press(B_EDIT);
     ok = name_on() && nm.kind == NK_USER_RENAME && nm.cat == CAT_LEAD;
-    turn(EN_K3, 3);                                        /* LEAD -> KEYS */
+    turn(EN_K3, 7);                                        /* LEAD -> STAOC MAS */
     press(B_OCTUP);
     up_name(4, b);
-    bad += check("  a rename starts at the slot's own category and writes the new one, the sound as it was",
-                 ok && up_cat(4) == CAT_KEYS && up_engine(4) == 0u);
+    list_set(1u + CAT_STAOC);
+    pos = preset_pos(&total);
+    ok &= up_cat(4) == CAT_STAOC && total == 1u && preset_at(pos, &k) == NENGINES && k == 4u;
+    bad += check("  rename stores the new STAOC MAS category and the browser filters it", ok && up_engine(4) == 0u);
     up_load(4);
     name_open(NK_USER_SAVE, 5);
-    ok = name_on() && nm.cat == CAT_KEYS;
-    press(B_OCTDN);
-    bad += check("  saving a sound loaded from a user preset starts at that preset's category", ok && !name_on() && !up_used(5));
+    ok = name_on() && nm.cat == CAT_STAOC;
+    turn(EN_K3, CAT_PERC - CAT_STAOC);                      /* STAOC MAS -> PERC */
+    press(B_OCTUP);
+    list_set(1u + CAT_PERC);
+    pos = preset_pos(&total);
+    bad += check("  user presets can be filed and browsed in individual percussion categories",
+                 ok && up_cat(5) == CAT_PERC && total == 1u && preset_at(pos, &k) == NENGINES && k == 5u);
+    list_set(0);
     {   /* a record of before categories (version 2: 16-bit values) */
         up_rec_t *r = up_rec(9);
         int16_t v0[P_COUNT], v1[P_COUNT];
