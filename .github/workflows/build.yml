@@ -168,6 +168,15 @@ jobs:
           if-no-files-found: warn
           retention-days: 7
 
+      - name: Publish DRUM audio demos for listening review
+        if: ${{ always() && hashFiles('build/drum_demo/**') != '' }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: ASL-DRUM-audio-review
+          path: build/drum_demo/
+          if-no-files-found: warn
+          retention-days: 7
+
       - name: Brand ASH SYNTH LAB installer
         run: |
           cp build/felucca.fwsc build/ASH_SYNTH_LAB_FM1.fwsc
