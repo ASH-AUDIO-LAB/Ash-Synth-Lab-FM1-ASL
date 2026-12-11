@@ -16,7 +16,7 @@ The normal keyboard must remain a playable keyboard: with no modifier held, keys
 
 ### User-requested behavior to implement
 - Preserve ordinary note playing when no modifier is held.
-- Add a dedicated modifier gesture for selecting tracks with black keys, with one key per track. The user's target is at least eight tracks; expand the map if 12/16 tracks pass the hardware budget.
+- Add a dedicated modifier gesture for selecting tracks with black keys, with one key per track. The user's target is eleven independent tracks; expand the map if 12/16 tracks pass the hardware budget.
 - Keep MUTE/UNMUTE separate from SELECT: selecting a track must never mute it, and muting must never change the selected track.
 - Add the agreed Shift-style engine-selection mode: while the modifier is held, black keys 1–11 select the 11 requested sound engines/families for the selected track. ENV + black-key behavior must also be retained as the engine enter/exit or confirmation gesture described in the project decisions.
 - The exact physical modifier/button binding must be reconciled with the FM-1 button matrix and existing GLO/EDIT layers before implementation. Do not assign a nonexistent SHIFT button or guess that SEL/GLO/ENV is the correct physical binding.
@@ -33,9 +33,9 @@ Acceptance:
 
 ## 2. Track count and performance target
 
-- The user's target is to exploit the FM-1 as far as the hardware allows, preferably beyond eight tracks if measurements support it.
-- Do not hard-code eight as a proven hardware maximum. First implement and validate eight tracks as the minimum requested architecture target, then benchmark 12 and 16-track metadata/sequencing/mixer configurations.
-- Track count and simultaneous sounding polyphony are separate budgets. Eight or sixteen tracks do not mean that all tracks can render full independent polyphony at once.
+- The user's target is to exploit the FM-1 as far as the hardware allows, eleven independent tracks, with 12/16 only considered after the eleven-track target is stable.
+- Do not hard-code eight as a proven hardware maximum. First implement and validate eleven tracks as the requested architecture target, then benchmark 12 and 16-track metadata/sequencing/mixer configurations.
+- Track count and simultaneous sounding polyphony are separate budgets. Eleven or sixteen tracks do not mean that all tracks can render full independent polyphony at once.
 - Use a shared, measured voice pool with deterministic voice stealing/priority, per-track mute/solo/level/pan, and CPU-load telemetry or a documented safety margin.
 - Choose the highest stable track count only after worst-case engine/effect combinations, MIDI, sequencing, and UI tests on the target. If 12/16 tracks fit as sequencer/mixer tracks but not as simultaneous synth voices, make that distinction explicit.
 
@@ -89,7 +89,7 @@ Each bank should include sensible naming, tempo/key tags where relevant, categor
 
 ## 5. Existing features that must remain
 
-- Eight-track minimum target with a measured path to 12/16 if stable.
+- Eleven-track target with a measured path to 12/16 if stable.
 - Eleven requested engine families accessible from the black-key workflow.
 - Independent per-track EQ and separate master EQ.
 - Independent Filter Delay and original Delay.
