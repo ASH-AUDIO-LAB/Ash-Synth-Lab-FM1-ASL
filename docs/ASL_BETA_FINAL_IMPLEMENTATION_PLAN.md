@@ -1,6 +1,6 @@
 # ASH SYNTH LAB — Beta final implementation plan
 
-Status: preparation branch. RGB565 palette is integrated into the existing four-track MIXER and HOME track lanes; the rest of the track-aware UI, eight-track architecture, keyboard modifier workflow and expanded sample banks remain incomplete. No missing feature is being represented as finished.
+Status: preparation branch. RGB565 palette is integrated into the existing four-track MIXER, HOME track lanes, melodic piano roll, DRUM grid and per-track EQ title. Eight-track architecture, dedicated track-select keyboard modifier, remaining track-aware UI and expanded sample banks remain incomplete. No missing feature is being represented as finished.
 
 Base candidate: `d0fe6c44a5d29f4083aaaaeb90c19c75b5dff4b7`
 Preparation branch: `ash-synth-lab/beta-final-prep`
@@ -25,7 +25,7 @@ The RGB565 palette is prepared in `firmware/src/track_colors.h` for the FM-1 LCD
 - T7 pink #D96A9B
 - T8 lime #A5B84A
 
-Integrated so far: track identity marker, icon and label tint in the existing four-track MIXER and HOME track lanes. Still to integrate: sequencer notes/steps and overlaps, selected-track indicator, editing, EQ, effects, song/chain and other track-aware screens. Selected/inactive states must remain legible; colour must not be the only indication of track identity. Add render/golden tests for all track-aware screens and all eight tracks.
+Integrated so far: track identity marker, icon and label tint in the four-track MIXER and HOME lanes; per-track colour for melodic piano-roll notes and slides; DRUM grid lane labels and hits; and the per-track EQ title. Still to integrate: remaining track-aware editing/effects/song screens, multi-track overlap visualization, selected-track identity across all views and tracks 5–8 after the architecture expansion. Selected/inactive states must remain legible; colour must not be the only indication of track identity. Add render/golden tests for all track-aware screens and all eight tracks.
 
 ### 3. Drum and sample expansion
 - Retain the current eight-lane DRUM engine and its synthesized/modelled sound options.
@@ -58,7 +58,7 @@ Integrated so far: track identity marker, icon and label tint in the existing fo
 - [ ] All eight tracks preserve patterns/settings through save, power cycle and load.
 - [ ] Four-track projects migrate without loss.
 - [ ] MIDI routing and transport/clock work for all eight tracks.
-- [ ] Eight colours are consistent and legible throughout track-aware UI (currently only the four existing tracks' MIXER and HOME lanes have colour markers/tints).
+- [ ] Eight colours are consistent and legible throughout track-aware UI (palette has eight entries; current firmware uses four, integrated in MIXER, HOME, piano roll, DRUM grid and per-track EQ title).
 - [ ] Per-track EQ/master EQ and Filter Delay/original Delay remain independent.
 - [ ] 64-step patterns work from physical controls.
 - [ ] Drum/sample palette fits measured flash, RAM and CPU and has a usable selection workflow.
