@@ -1547,7 +1547,7 @@ static int test_categories(void)
         ok &= track_cat(TSEL) == CAT_BASS;
     }
     bad += check("  the PRESETS knob steps through basses only (every engine), and round", ok && preset_pos(&total) == total - 1u);
-    turn(EN_K4, 100);                                  /* walk to the last appended category */
+    for (i = 0; i < CAT_N - 2u; i++) turn(EN_K4, 1); /* BASS to the final appended category, one detent at a time */
     bad += check("  .. right to the final category PERC (no wrap)", list_mode() == LIST_ENGINE - 1u &&
                  str_eq(list_name(list_mode()), "PERC"));
     turn(EN_K4, 1);
