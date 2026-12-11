@@ -90,6 +90,11 @@ def audit_drum_bank(errors):
     if match is None:
         errors.append("DRUM: preset table missing")
         return
+    defaults = re.search(r"^#define\\s+DRUM_KIT_E\\s+\\{([^}]*)\\}", source, re.M)
+    if defaults is None:
+        errors.append("DRUM: legacy default kit vector missing")
+        return
+    default_vector = split(defaults.group(1))
     entries = []
     for line in match.group(1).splitlines():
         if not re.match(r'^\\s*\\{"', line):
@@ -99,7 +104,8 @@ def audit_drum_bank(errors):
             errors.append(f"DRUM: unparsed preset initializer: {line.strip()}")
             continue
         label, params, env, transpose, mono, fx, pattern = item.groups()
-        entries.append((label, split(params), numbers(env), int(transpose),
+        vector = default_vector if params.strip() == "DRUM_KIT_E" else split(params)
+        entries.append((label, vector, numbers(env), int(transpose),
                         int(mono), numbers(fx), int(pattern)))
 
     if len(entries) != 10:
