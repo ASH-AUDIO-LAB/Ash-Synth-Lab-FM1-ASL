@@ -18,7 +18,7 @@ The normal keyboard must remain a playable keyboard: with no modifier held, keys
 - Preserve ordinary note playing when no modifier is held.
 - Add a dedicated modifier gesture for selecting tracks with black keys, with one key per track. The user's target is eleven independent tracks; expand the map if 12/16 tracks pass the hardware budget.
 - Keep MUTE/UNMUTE separate from SELECT: selecting a track must never mute it, and muting must never change the selected track.
-- Add the agreed Shift-style engine-selection mode: while the modifier is held, black keys 1–11 select the 11 requested sound engines/families for the selected track. ENV + black-key behavior must also be retained as the engine enter/exit or confirmation gesture described in the project decisions.
+- Add the agreed Shift-style engine-selection mode: while the modifier is held, black keys 1–11 select one of the 11 requested synthesis engines for the selected track. ENV + a black key enters/exits the selected synth's editing/selection mode as agreed. The normal keyboard remains playable when the modifier is not held.
 - The exact physical modifier/button binding must be reconciled with the FM-1 button matrix and existing GLO/EDIT layers before implementation. Do not assign a nonexistent SHIFT button or guess that SEL/GLO/ENV is the correct physical binding.
 - Show selected track, mute state and selected engine clearly on screen and LEDs; prevent modifier combinations from generating accidental notes.
 - In the 64-step sequencer, keep the 16 white keys as the step grid on the current page; page navigation and drum-lane selection must remain available without colliding with track/engine selection.
@@ -34,7 +34,7 @@ Acceptance:
 ## 2. Track count and performance target
 
 - The user's target is eleven independent tracks; consider 12/16 only after the eleven-track target is stable.
-- Do not hard-code eight as a proven hardware maximum. First implement and validate eleven tracks as the requested architecture target, then benchmark 12 and 16-track metadata/sequencing/mixer configurations.
+- Do not treat eleven as a proven hardware maximum. First implement and validate the eleven-track target, then benchmark 12- and 16-track metadata/sequencing/mixer configurations.
 - Track count and simultaneous sounding polyphony are separate budgets. Eleven or sixteen tracks do not mean that all tracks can render full independent polyphony at once.
 - Use a shared, measured voice pool with deterministic voice stealing/priority, per-track mute/solo/level/pan, and CPU-load telemetry or a documented safety margin.
 - Choose the highest stable track count only after worst-case engine/effect combinations, MIDI, sequencing, and UI tests on the target. If 12/16 tracks fit as sequencer/mixer tracks but not as simultaneous synth voices, make that distinction explicit.
