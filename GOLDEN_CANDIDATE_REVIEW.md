@@ -108,3 +108,19 @@ This is source-level/package validation, not an execution of the M-Flasher app a
 ## Golden/PHYS refresh — 2026-12-10 (run #382 follow-up)
 
 A fresh push-triggered CI run is requested with the `[golden-candidate]` marker so the workflow publishes the generated candidate Golden file alongside the PHYS audition WAVs. This is review material only: do not replace or commit `tests/golden.txt` from generated output automatically. The reviewer must compare all registered hashes, inspect newly covered preset renders, and explicitly approve any changed PHYS output before changing the baseline. This request does not certify hardware compatibility or authorize flashing.
+
+
+## Fresh verification — workflow run #383 (2026-12-10)
+
+Source commit: `6267338185092637dfce7e7251c61c1eb30ad76f`; workflow run: `48653562018`; build job: `149535167536`.
+
+- Full build job completed successfully and the host suite ended with `ALL HOST TESTS PASSED`.
+- Golden regression: 296 renders, 0 changed, 0 new, 0 gone, 0 health failures, 0 voice/routing failures and 0 crashes. The published candidate file is byte-identical to the tracked `tests/golden.txt` (Git blob SHA-1 `f43c3f2fb35e53e3650defe1cdd8f9c64f6c5101`). This confirms repeatability against the current branch baseline; it is not subjective preset approval.
+- DaisySP comparison: 298 cases, 0 failed and 108 informational. Informational cases remain non-strict; the stochastic high-note STRING diagnostics are not an approval of C7/C8 decay behavior.
+- Target audit: `sample_render` 110/128; `filter_delay_block` 39/39; `lofi_render` 129/123 (within the configured +10% tolerance); `grain_block` 140/137 (within tolerance); `slicer_track` 557/556 (within tolerance). These are static weighted instruction estimates, not physical cycle measurements.
+- PHYS audition artifact contains 14 WAVs: 10 preset demos plus 4 model demos. All are stereo PCM, 16-bit, 44.1 kHz; preset demos are 8 seconds and model demos 5 seconds. Static QA found no clipping and negligible DC offset. Human listening and musical approval remain outstanding.
+- Install artifact: `ASH_SYNTH_LAB_FM1.fwsc`, 610,286 bytes; SHA-256 `c3008eda72e42b219b379c0e738e73a14c6a2dc4dc36185d6bf697817cb6cb6c`. This is byte-identical to the previously parsed package; its package header, file-list and file CRC checks remain valid. Identity is `FM-1_900`; the image uses the older VM/BTIF/USR layout described above.
+- Physical unit now reports stock firmware `FM-1 015`, JEDEC `0x856014` and a M-Flasher full-backup result of 1 MiB. JEDEC `0x856014` identifies an 8-Mbit / 1-MiB Puya SPI NOR device. The app's `Read` and `Backup` indicators are reported complete. File-level integrity of the user's saved backup has not yet been independently verified.
+- **Release gate:** do not flash until M-Flasher's `FLASH FIRMWARE` → `REVIEW & FLASH` plan has been inspected on this exact unit. Stop if it shows an unexpected map/data replacement or any bootloader write. Do not install m-bootloader as part of this firmware update. No write or physical boot/audio test has been performed.
+
+Run #383 closes the automated build/regression gate, but not the human listening or physical-device gates. Keep PR #18 draft/unmerged until those are resolved.
