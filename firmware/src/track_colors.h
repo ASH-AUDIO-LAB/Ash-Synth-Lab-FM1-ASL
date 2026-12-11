@@ -8,9 +8,10 @@
 
 #include <stdint.h>
 
-/* Tracks 1-4 are active in the current four-part firmware; tracks 5-8 are
- * reserved in the same palette for the planned eight-track architecture. */
-#define ASL_TRACK_COUNT 8u
+/* Tracks 1-4 are active in the current four-part firmware; tracks 5-11 are
+ * reserved for the agreed eleven-track architecture. The palette alone does
+ * not expand the audio engine's current four-part limit. */
+#define ASL_TRACK_COUNT 11u
 
 static const uint16_t ASL_TRACK_COLOR_RGB565[ASL_TRACK_COUNT] = {
     0xE28Au, /* T1 red    #E65353 */
