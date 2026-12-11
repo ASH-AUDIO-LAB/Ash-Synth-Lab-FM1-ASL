@@ -276,14 +276,15 @@ static uint32_t card_px(uint32_t k, uint16_t c)
             n += swap16(host_screen[y * 240 + x]) == c;
     return n;
 }
-/* the slide line's pixels (TEXT) in the gap after step column i of the piano roll, between rows lo and hi */
+/* the slide line's pixels (TEXT or the selected track's ASH identity colour) in the gap after step column i */
 static uint32_t pr_slide_px(uint32_t i, int32_t lo, int32_t hi)
 {
     uint32_t n = 0;
     int32_t x, y, x0 = PR_X0 + (int32_t)i * PR_CW;
     for (y = Y_GRAPH + pr_row_y(hi); y <= Y_GRAPH + pr_row_y(lo) + PR_RH; y++)
         for (x = x0 + 11; x <= x0 + 13; x += 2)          /* (x0 + 12 the step line, x0 + 14 the next bars) */
-            n += swap16(host_screen[y * 240 + x]) == T_TEXT;
+            n += swap16(host_screen[y * 240 + x]) == T_TEXT ||
+                 swap16(host_screen[y * 240 + x]) == asl_track_color_theme(trk_index(TSEL));
     return n;
 }
 
