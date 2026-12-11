@@ -38,45 +38,26 @@ The first source pass confirms that an eight-track change is cross-cutting; it i
 
 This inventory is a first pass across the main audio, persistence, sequencing, MIDI, effects and UI paths. Before implementation, the remaining firmware sources and all host/target tests still need a full search for fixed track indices, four-element initializers, bit masks, project-size constants and assumptions hidden behind helper macros.
 
-## 3. Sound-bank content plan — original ASH patches
+## 3. Sound-bank inventory — current source tables
 
-The artist names below are creative reference labels only. Every patch must be original synthesis/parameter design, not copied presets, samples or an assertion of endorsement.
+The current firmware contains ten fixed synth-family preset tables with 24 entries each (240 entries total). Existing factory entries are retained alongside original ASH additions; this is not a claim that all 240 entries are newly authored ASH patches.
 
-### Hypnotic / dark reference families
-- **STAOC MAS direction:** dry tribal pulses, dark metallic stabs, shifting resonances, low drones, clipped syncopated bass.
-- **CHLÄR direction:** tight rolling bass, punchy short stabs, crisp transient percussion, restrained saturation.
-- **YANAMASTE direction:** deep evolving sequences, spacious FM textures, subtle movement, long-tail atmospheres.
-- **ÓSCAR MULERO direction:** restrained industrial drones, dark harmonic beds, sparse metallic hits, controlled dissonance.
+| Bank | Entries | Representative names in the current table |
+|---|---:|---|
+| ANALOG | 24 | ASH 303, TRIBE SUB, HYPNO PLS, DARK STAB, SHAMAN PAD, IRON VEIL |
+| TRIO | 24 | ASH SUB, TRIBE, DARK STB, TRIBAL ENGINE, PHASE CLANG |
+| PHASE | 24 | ASH STB, DARK VECTOR, BLACK PRISM, COLD MACHINE |
+| LOFI | 24 | ASH CHIP, DUST, TAPE GHOST, BIT ROTOR, GLITCH CHOIR |
+| WHEEL | 24 | ASH RITUAL, DARK ROTR, IRON BARS, BONE ORGAN, RITUAL ROTOR |
+| NOISE | 24 | ASH DUST, DARK AIR, SUB STATIC, CONCRETE, DIGITAL FOG |
+| VOICE | 24 | ASH HYPNO, DARK CHOIR, TRIBE FORM, FORMANT KNIFE, VOCAL SUB |
+| PHYS | 24 | ASH IRON, RITUAL BELL, TRIBE SKIN, BASALT BELL, DARK RESONATOR |
+| FM6 | 24 | GLASS FM, DARK FM, TRIBE FM, SHAMAN FM, FM PRESSURE |
+| GRAIN | 24 | ASH MIST, DARK DUST, TRIBE AIR, VOID RAIN, METAL GRAINS |
 
-### Proposed original starter bank (24 patches)
-| ID | Family | Patch name | Intended role |
-|---|---|---|---|
-| A01 | STAOC MAS | ASH TRIBAL SUB | focused low-end pulse |
-| A02 | STAOC MAS | IRON TOTEM | metallic percussive synth |
-| A03 | STAOC MAS | RITUAL STAB | short dark chord stab |
-| A04 | STAOC MAS | DUST CYCLE | evolving noise sequence |
-| A05 | STAOC MAS | HOLLOW DRONE | low sustained texture |
-| A06 | STAOC MAS | STONE TICK | dry rhythmic pluck |
-| A07 | CHLÄR | TIGHT ROLLER | short rolling bass |
-| A08 | CHLÄR | PRESSURE BASS | driven mono bass |
-| A09 | CHLÄR | HARDGROOVE STAB | punchy midrange stab |
-| A10 | CHLÄR | GRID PERC | tuned percussive sequence |
-| A11 | CHLÄR | CLIPPED ACIDLESS | resonant non-acid bass |
-| A12 | CHLÄR | SNAP PLUCK | sharp transient pluck |
-| A13 | YANAMASTE | DEEP CURRENT | evolving sub texture |
-| A14 | YANAMASTE | BLUE HAZE | spacious pad |
-| A15 | YANAMASTE | SLOW ORBIT | slowly shifting sequence |
-| A16 | YANAMASTE | GLASS FM | restrained FM bell |
-| A17 | YANAMASTE | DISTANT SIGNAL | stereo-feel modulation texture (mono-compatible) |
-| A18 | YANAMASTE | LOW TIDE | warm low drone |
-| A19 | MULERO | BLACK CONCRETE | industrial drone |
-| A20 | MULERO | COLD METAL | dissonant metallic hit |
-| A21 | MULERO | PRESSURE ROOM | dark resonant stab |
-| A22 | MULERO | STATIC FIELD | controlled noise bed |
-| A23 | MULERO | SUBSTRUCTURE | restrained sub bass |
-| A24 | MULERO | LAST LIGHT | sparse atmospheric lead |
+The static audit in `tests/ash_sound_audit.py` checks that all ten tables exist and contain 24 entries, with unique names and parameter vectors. It also checks ADSR and FX ranges, voice-mode flags, phrase indices, and that each preset vector matches the engine's editable control schema. The separate SAMPLE audit checks 19 ASH profiles and their source-set indices.
 
-These are names and sound-design targets, not yet programmed presets. Each must be built using verified engine parameter descriptors, then rendered and auditioned; do not write guessed parameter values into factory tables.
+These checks validate structure and safe parameter mapping, not sound quality. Each bank still needs listening review on rendered demos and, ultimately, on the FM-1. Artist names elsewhere in this document are creative reference directions only; the patches must remain original and must not imply endorsement or copy another artist's presets.
 
 ## 4. 808/909-inspired drum-kit plan
 
