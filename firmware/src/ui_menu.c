@@ -130,7 +130,7 @@ static int32_t menu_document(int32_t y, int draw)
         cv_text(6, y + 100, &AF_S, "H\xFCgelton Instruments", T_TEXT);
         cv_text(6, y + 118, &AF_S, "GPL-3.0-only", T_TEXT);
         cv_text(6, y + 138, &AF_S, "hugelton.github.io", T_MID);
-        cv_text(6, y + 156, &AF_S, "/Felucca", T_MID);
+        cv_text(6, y + 156, &AF_S, "/upstream", T_MID);
         cv_text(6, y + 180, &AF_S, "hugelton.com", T_MID);
         draw_about_qr(158, y + 122);
     }
