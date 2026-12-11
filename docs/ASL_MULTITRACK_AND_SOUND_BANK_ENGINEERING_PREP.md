@@ -1,0 +1,98 @@
+# ASH SYNTH LAB — Multitrack and sound-bank engineering prep
+
+Status: engineering preparation only. This document records source-verified constraints and a staged implementation plan. It does not claim that 8 tracks or new sound banks are already implemented.
+
+## 1. Source-verified hardware/software constraints
+
+- Current firmware defines `NPART=4`, `NTRK=NPART`, and `NSTEP=64` in `firmware/src/core.h`.
+- The current project format is FUN7. Its project storage is sized around four track records; `project.c` documents 332 spare bytes in the current 3372-byte project buffer. Four additional track records cannot fit in that spare area.
+- `firmware/src/engines.c` allocates one `ENG_MEM_PART=12888` byte state region per part in the default build. Four parts reserve 51,552 bytes; eight would reserve 103,104 bytes (+51,552 bytes), before considering other RAM pools and stack/ISR headroom.
+- The voice allocator uses a shared total budget of `NVOICE=8` sounding voices across parts. Increasing track count must not be presented as increasing simultaneous polyphony.
+- The DRUM engine is already a synthesized/modelled 8-lane engine: KICK, SNARE, CLAP, closed hat, open hat, TOM, RIM and BELL. It includes STD and model-kit options (including DEEP, TIGHT and PERC). This is not a full sampled 808/909 WAV library.
+- Existing sample storage and flash usage must be mapped from the target linker output before adding sample assets. The FM-1 flash device is 1 MiB; package size is not a valid proxy for free sample space.
+
+## 2. Eight-track architecture — required work before changing NPART
+
+1. Inventory every array, loop, bit mask, MIDI channel map, UI selector, track-index clamp, engine-state pool, audio render path, song/chain structure and save/load format that assumes four parts.
+2. Introduce a versioned project format for eight tracks. Preserve FUN1–FUN7 readers and add explicit migration tests. Do not enlarge a buffer or change `NPART` without recalculating the complete flash/RAM layout.
+3. Separate track count from sounding voice count. Keep the eight-voice shared pool initially; benchmark voice stealing, fairness and priority with eight active sequencers.
+4. Calculate RAM budget at 4/8 tracks, including engine memory, track structs, step arrays, MIDI/automation state, EQ and effects. Include worst-case stack and ISR headroom.
+5. Calculate flash/project-slot budget for four vs eight track patterns and motion data. Current FUN7 spare capacity is insufficient for four more complete track records.
+6. Only after host tests pass, benchmark 8-track worst-case audio on the FM-1. Consider 12/16 metadata/sequencer tracks only after 8 is stable; distinguish sequencer tracks from simultaneously sounding voices.
+7. Keep the 4-track release candidate isolated until the expanded architecture is tested. No unverified multiptrack build should replace the known candidate.
+
+## 3. Sound-bank content plan — original ASH patches
+
+The artist names below are creative reference labels only. Every patch must be original synthesis/parameter design, not copied presets, samples or an assertion of endorsement.
+
+### Hypnotic / dark reference families
+- **STAOC MAS direction:** dry tribal pulses, dark metallic stabs, shifting resonances, low drones, clipped syncopated bass.
+- **CHLÄR direction:** tight rolling bass, punchy short stabs, crisp transient percussion, restrained saturation.
+- **YANAMASTE direction:** deep evolving sequences, spacious FM textures, subtle movement, long-tail atmospheres.
+- **ÓSCAR MULERO direction:** restrained industrial drones, dark harmonic beds, sparse metallic hits, controlled dissonance.
+
+### Proposed original starter bank (24 patches)
+| ID | Family | Patch name | Intended role |
+|---|---|---|---|
+| A01 | STAOC MAS | ASH TRIBAL SUB | focused low-end pulse |
+| A02 | STAOC MAS | IRON TOTEM | metallic percussive synth |
+| A03 | STAOC MAS | RITUAL STAB | short dark chord stab |
+| A04 | STAOC MAS | DUST CYCLE | evolving noise sequence |
+| A05 | STAOC MAS | HOLLOW DRONE | low sustained texture |
+| A06 | STAOC MAS | STONE TICK | dry rhythmic pluck |
+| A07 | CHLÄR | TIGHT ROLLER | short rolling bass |
+| A08 | CHLÄR | PRESSURE BASS | driven mono bass |
+| A09 | CHLÄR | HARDGROOVE STAB | punchy midrange stab |
+| A10 | CHLÄR | GRID PERC | tuned percussive sequence |
+| A11 | CHLÄR | CLIPPED ACIDLESS | resonant non-acid bass |
+| A12 | CHLÄR | SNAP PLUCK | sharp transient pluck |
+| A13 | YANAMASTE | DEEP CURRENT | evolving sub texture |
+| A14 | YANAMASTE | BLUE HAZE | spacious pad |
+| A15 | YANAMASTE | SLOW ORBIT | slowly shifting sequence |
+| A16 | YANAMASTE | GLASS FM | restrained FM bell |
+| A17 | YANAMASTE | DISTANT SIGNAL | stereo-feel modulation texture (mono-compatible) |
+| A18 | YANAMASTE | LOW TIDE | warm low drone |
+| A19 | MULERO | BLACK CONCRETE | industrial drone |
+| A20 | MULERO | COLD METAL | dissonant metallic hit |
+| A21 | MULERO | PRESSURE ROOM | dark resonant stab |
+| A22 | MULERO | STATIC FIELD | controlled noise bed |
+| A23 | MULERO | SUBSTRUCTURE | restrained sub bass |
+| A24 | MULERO | LAST LIGHT | sparse atmospheric lead |
+
+These are names and sound-design targets, not yet programmed presets. Each must be built using verified engine parameter descriptors, then rendered and auditioned; do not write guessed parameter values into factory tables.
+
+## 4. 808/909-inspired drum-kit plan
+
+Use the existing modelled DRUM engine first, because it avoids spending scarce flash on large sample libraries. Prepare and audition original kits using the existing STD/DEEP/TIGHT/PERC models and per-lane LEVEL, TUNE, TONE, DECAY, SNAP, ACC and DRIVE controls.
+
+| Kit | Kick | Snare | Hats | Other lanes | Character |
+|---|---|---|---|---|---|
+| ASH-808 DEEP | round/sub | soft body | smooth closed/open | low tom, rim, bell | deep, sparse, warm |
+| ASH-909 CLUB | punch/attack | bright snap | sharp closed/open | tuned tom, metallic rim, ride-like bell | firm, driving |
+| ASH HARDGROOVE | tight short | dry clap/snare | crisp shuffled hats | high/low tom, rim | fast, percussive |
+| ASH TRIBAL | deep muted | hand-drum-like model | light closed/open | toms, rim, bell | syncopated, organic |
+| ASH INDUSTRIAL | distorted punch | noisy crack | abrasive hats | metallic tom/rim/bell | dark, aggressive |
+| ASH MINIMAL | short low kick | restrained snap | sparse ticks | muted tom/rim | reduced, hypnotic |
+
+Important: these are proposed original model-kit recipes. They are not yet saved as six factory kits and must be implemented only after confirming the engine's exact preset representation and regression impact.
+
+## 5. Sample library strategy
+
+- Do not add a WAV pack until the exact firmware image, VM/project storage, sample slots and recovery areas are measured from target build outputs.
+- Prefer a compact curated set of original/licensed one-shots over a large library. Trim silence; use mono where appropriate; choose sample rate/bit depth based on audible quality and decoder cost.
+- Keep modelled synthesis for kick/snare/hat categories where it gives adequate results without flash consumption.
+- If sample slots remain limited, prioritize a small set of distinctive kicks, snares, claps, hats, rides and tribal percussion rather than attempting an Ableton-scale library.
+- Every sample must have a license/source record and a clear in-device browser/category.
+
+## 6. Acceptance gates
+
+- [ ] 8 independent tracks are selectable, editable, sequenced, mixed and saved.
+- [ ] Existing four-track projects migrate without loss.
+- [ ] Shared voice budget and worst-case CPU load are measured and documented.
+- [ ] All track-aware screens and keyboard gestures work on physical FM-1.
+- [ ] Original ASH synth patches are programmed, rendered, auditioned and categorized.
+- [ ] Drum kits are implemented and auditioned; they are not merely category labels.
+- [ ] Sample assets are added only after verified flash/RAM/CPU budget and licensing review.
+- [ ] Full regression suite and target budget checks pass.
+- [ ] Physical FM-1 test passes before release.
+
