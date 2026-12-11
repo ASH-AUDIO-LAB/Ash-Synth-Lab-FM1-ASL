@@ -7,7 +7,7 @@ Preparation branch: `ash-synth-lab/beta-final-prep`
 
 ## Required work
 
-### 1. Eight independent tracks
+### 1. Eleven independent tracks
 - Expand the full application model from four to eleven: engine state, sequencer, MIDI routing, mixer, song/chain, recording, automation, preset/project save/load and all UI selectors.
 - Every track needs its own engine, patch, parameters, 64-step pattern, level/mute/pan, EQ and effect settings.
 - Keep the total sounding-voice budget explicit and measured. Eleven tracks must not imply eight independent full voice banks.
@@ -46,7 +46,7 @@ Integrated so far: track identity marker, icon and label tint in the four-track 
 1. Keep the current four-track candidate separate while it is validated.
 2. Map all track-count assumptions, arrays, static pools, serialization formats, MIDI routing and UI selectors.
 3. Produce RAM/flash/CPU budgets for eleven tracks, engine pools, EQ, sequencer, automation and shared voices.
-4. Implement eight-track state/routing and backward-compatible project migration.
+4. Implement eleven-track state/routing and backward-compatible project migration.
 5. Integrate the prepared eleven-colour palette throughout the UI and add render/golden tests.
 6. Audit flash/sample capacity and implement only the sample expansion that fits.
 7. Run host regressions, migration tests, MIDI/routing tests, UI render/golden tests, target build and target budget checks.
@@ -58,7 +58,7 @@ Integrated so far: track identity marker, icon and label tint in the four-track 
 - [ ] All eleven tracks preserve patterns/settings through save, power cycle and load.
 - [ ] Four-track projects migrate without loss.
 - [ ] MIDI routing and transport/clock work for all eleven tracks.
-- [ ] Eight colours are consistent and legible throughout track-aware UI (palette has eleven entries; current firmware uses four, integrated in MIXER, HOME, piano roll, DRUM grid and per-track EQ title).
+- [ ] Eleven colours are consistent and legible throughout track-aware UI (palette has eleven entries; current firmware uses four, integrated in MIXER, HOME, piano roll, DRUM grid and per-track EQ title).
 - [ ] Per-track EQ/master EQ and Filter Delay/original Delay remain independent.
 - [ ] 64-step patterns work from physical controls.
 - [ ] Drum/sample palette fits measured flash, RAM and CPU and has a usable selection workflow.
