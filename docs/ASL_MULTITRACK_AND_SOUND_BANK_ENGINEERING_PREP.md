@@ -115,4 +115,4 @@ Implementation status on this branch: the original four DRUM presets (ASH 808, A
 
 ### Regression-candidate note
 
-The static ASH sound audit now invokes the DRUM model-kit table check and verifies that the DRUM category map contains one entry per model kit. Golden hashes for the six new DRUM presets are being generated as a review candidate, not accepted as final until the audio is auditioned.
+The static ASH sound audit now invokes the DRUM model-kit table check and verifies that the DRUM category map contains one entry per model kit. It also locks the expected names of all four upstream and six ASH kits. Golden hashes for the six new DRUM presets are being generated as a review candidate, not accepted as final until the audio is auditioned.
