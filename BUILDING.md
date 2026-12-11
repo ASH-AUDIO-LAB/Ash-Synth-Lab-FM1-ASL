@@ -1,4 +1,4 @@
-# Building Felucca for the M-VAVE FM-1
+# Building ASH SYNTH LAB for the M-VAVE FM-1
 
 This repository builds firmware for the FM-1 only. Host-side tests are development tools, not supported application platforms.
 
