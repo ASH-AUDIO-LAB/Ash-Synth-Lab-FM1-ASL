@@ -1641,8 +1641,9 @@ const UPGRADE = [0xF0, 0x22, 0x24, 0x35, 0x7F, 0xF7];
 
 /* an FM-1 on WebMIDI: identity, then "device asks, host answers" reads of the image */
 class FakeFM1 {
-  constructor(image, { unplugAfter = Infinity } = {}) {
-    this.image = image; this.unplugAfter = unplugAfter; this.served = 0; this.bad = 0;
+  constructor(image, { unplugAfter = Infinity, failUpgradeAt = 0, failFinishAddr = 0, badRequest = false } = {}) {
+    this.image = image; this.unplugAfter = unplugAfter; this.failUpgradeAt = failUpgradeAt;
+    this.failFinishAddr = failFinishAddr; this.badRequest = badRequest; this.upgradeAttempts = 0; this.served = 0; this.bad = 0;
     this.access = { inputs: new Map(), outputs: new Map() };
     this.boot("FM-1_015", "FM-1");
   }
@@ -1653,7 +1654,13 @@ class FakeFM1 {
     this.input = { id: "i" + id, name, state: "connected", onmidimessage: null, open: async () => {} };
     this.output = { id: "o" + id, name, state: "connected", open: async () => {}, send: (d) => {
       if (this.output.state !== "connected") throw new Error("InvalidStateError");
-      setTimeout(() => this.rx(Array.from(d)), 1);
+      const bytes = Array.from(d);
+      if (eq(bytes, [0xF0, 0x22, 0x24, 0x35, 0x7F, 0xF7])) {
+        this.upgradeAttempts++;
+        if (this.failUpgradeAt === this.upgradeAttempts) throw new Error("simulated MIDI send failure");
+      }
+      if (this.failFinishAddr && this.waiting && this.waiting[0] === this.failFinishAddr) throw new Error("simulated finish acknowledgement failure");
+      setTimeout(() => this.rx(bytes), 1);
     } };
     this.access.inputs.set(this.input.id, this.input);
     this.access.outputs.set(this.output.id, this.output);
@@ -1665,7 +1672,7 @@ class FakeFM1 {
       const body = [0, 0x59, 0x11, 0, 0, 0, ...t, ...new Array(28 - t.length).fill(0)];
       this.tx([0xF0, ...pack7(body), 0xF7]);
     } else if (eq(d, UPGRADE)) {
-      this.queue = this.identity.startsWith("ota-")
+      this.queue = this.badRequest ? [[this.image.length, 1]] : this.identity.startsWith("ota-")
         ? [...Array.from({ length: 6 }, (_, k) => [k * 512, 512]), [0xF0000000, 8]]
         : [[0, 64], [0x40, 160], [0x1000, 512], [0xE0000000, 8]];
       this.next();
@@ -1715,6 +1722,27 @@ async function updater() {
   ok(e && e.code === "lost", "fm1ota.js: unplugged in step 1 -> error code 'lost'");
   const e2 = await new Updater({ inputs: new Map(), outputs: new Map() }).install(image, "FM-1_900").then(() => null, (x) => x);
   ok(e2 && e2.code === "notfound", "fm1ota.js: no device -> error code 'notfound'");
+
+  const send1 = new FakeFM1(image, { failUpgradeAt: 1 });
+  const e3 = await new Updater(send1.access).install(image, "FM-1_900").then(() => null, (x) => x);
+  ok(e3 && e3.code === "lost" && send1.upgradeAttempts === 1,
+    "fm1ota.js: failed step-1 UPGRADE send -> error 'lost' before serving data");
+  const send2 = new FakeFM1(image, { failUpgradeAt: 2 });
+  const e4 = await new Updater(send2.access).install(image, "FM-1_900").then(() => null, (x) => x);
+  ok(e4 && e4.code === "lost" && send2.upgradeAttempts === 2,
+    "fm1ota.js: failed loader UPGRADE send -> error 'lost' before writing");
+  const ack1 = new FakeFM1(image, { failFinishAddr: 0xE0000000 });
+  const e5 = await new Updater(ack1.access).install(image, "FM-1_900").then(() => null, (x) => x);
+  ok(e5 && e5.code === "lost", "fm1ota.js: failed FINISH_CHECK acknowledgement -> error 'lost'");
+  const ack2 = new FakeFM1(image, { failFinishAddr: 0xF0000000 });
+  ack2.boot("ota-FM-1_900", "Felucca Update");
+  const done2 = await new Updater(ack2.access).resume(image);
+  ok(done2 === false, "fm1ota.js: failed FINISH_WRITE acknowledgement -> resume is not reported complete");
+
+  const badReq = new FakeFM1(image, { badRequest: true });
+  const badErr = await new Updater(badReq.access).install(image, "FM-1_900").then(() => null, (x) => x);
+  ok(badErr && badErr.code === "badreq" && badReq.input.onmidimessage === null,
+    "fm1ota.js: invalid read request -> fails closed and detaches the MIDI listener");
 }
 
 await editorMock();
