@@ -99,13 +99,13 @@ def audit_drum_bank(errors):
     for line in match.group(1).splitlines():
         if not re.match(r'^\\s*\\{"', line):
             continue
-        item = ENTRY.match(line)
+        normalized = line.replace("DRUM_KIT_E", "{" + ", ".join(default_vector) + "}")
+        item = ENTRY.match(normalized)
         if item is None:
             errors.append(f"DRUM: unparsed preset initializer: {line.strip()}")
             continue
         label, params, env, transpose, mono, fx, pattern = item.groups()
-        vector = default_vector if params.strip() == "DRUM_KIT_E" else split(params)
-        entries.append((label, vector, numbers(env), int(transpose),
+        entries.append((label, split(params), numbers(env), int(transpose),
                         int(mono), numbers(fx), int(pattern)))
 
     if len(entries) != 10:
