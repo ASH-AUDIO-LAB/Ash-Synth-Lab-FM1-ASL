@@ -4,28 +4,32 @@ Status: design specification for beta-final preparation. Do not treat proposed k
 
 ## 1. Keyboard modes and black-key workflow
 
-The FM-1 has 27 keys: 16 white and 11 black. Normal playing must remain available: when no modifier is held, all playable keys send notes to the selected track.
+The normal keyboard must remain a playable keyboard: with no modifier held, keys send notes to the selected track.
 
-Separate two concepts so they do not get conflated:
-- Track selection/activation: chooses which of the eight-or-more musical tracks is being edited or played.
-- Engine selection: chooses which synthesis engine/family is assigned to the selected track. The user previously requested 11 engine families, mapped to the 11 black keys.
+### Existing behavior in the current firmware (verified in source)
+- GLO layer + black keys 1–4 toggles MUTE for tracks 1–4.
+- GLO layer + white keys F3–B3 solos tracks 1–4 while held.
+- GLO + C4 unmutes all tracks.
+- EDIT layer + black keys are engine-specific quick actions. At present, the implemented action set is the DRUM engine's eight lane mutes; the other synth engines do not yet expose a general 11-engine selector there.
+- The current project has only four tracks. The current GLO mute map is therefore limited to four tracks.
+- These existing GLO/EDIT gestures must not be silently repurposed.
 
-Proposed functional mapping to validate against the real button matrix:
-- Hold SEL as the modifier and press black key 1–8: select track 1–8. Selection changes the active edit/record target but does not mute it.
-- Hold GLO and press black key 1–8: mute/unmute that track. Provide a clear on-screen and LED state.
-- Hold ENV and press black key 1–11: choose/assign one of the 11 sound engines to the currently selected track; show engine name and track number on screen.
-- Normal keyboard mode remains note playing. Modifier + black key actions must not trigger stray notes.
-- If the user-approved historical modifier differs from SEL/GLO/ENV, preserve the intended behavior and adjust the physical binding; do not silently repurpose the controls.
-- The remaining black-key combinations can be assigned to track pages/bank navigation only after the eight-track workflow is proven.
-- The 16 white keys in sequencer mode remain the 16 step positions for the current page; 64-step patterns remain four pages of 16. The 11 black keys can be contextual tools only when a modifier is held.
+### User-requested behavior to implement
+- Preserve ordinary note playing when no modifier is held.
+- Add a dedicated modifier gesture for selecting tracks with black keys, with one key per track. The user's target is at least eight tracks; expand the map if 12/16 tracks pass the hardware budget.
+- Keep MUTE/UNMUTE separate from SELECT: selecting a track must never mute it, and muting must never change the selected track.
+- Add the agreed Shift-style engine-selection mode: while the modifier is held, black keys 1–11 select the 11 requested sound engines/families for the selected track. ENV + black-key behavior must also be retained as the engine enter/exit or confirmation gesture described in the project decisions.
+- The exact physical modifier/button binding must be reconciled with the FM-1 button matrix and existing GLO/EDIT layers before implementation. Do not assign a nonexistent SHIFT button or guess that SEL/GLO/ENV is the correct physical binding.
+- Show selected track, mute state and selected engine clearly on screen and LEDs; prevent modifier combinations from generating accidental notes.
+- In the 64-step sequencer, keep the 16 white keys as the step grid on the current page; page navigation and drum-lane selection must remain available without colliding with track/engine selection.
 
 Acceptance:
-- Select every track using the physical black keys without entering notes.
-- Mute/unmute each track without changing selection.
-- Assign each of the 11 engines to the selected track.
-- Return to ordinary keyboard playing with one release/exit action.
-- UI and key LEDs clearly show selected track, mute state and engine.
-- Test modifier combinations, simultaneous presses, key matrix ghosting and accidental-note prevention on the actual FM-1.
+- Demonstrate every track's selection and mute independently on the physical FM-1.
+- Demonstrate all 11 engine choices on the black keys with the agreed modifier behavior.
+- Verify that normal keyboard playing is unchanged when no modifier is held.
+- Test simultaneous presses, modifier release, key-matrix ghosting and accidental-note prevention.
+- Verify track selection/mute/engine states survive the intended save/load workflow where applicable.
+
 
 ## 2. Track count and performance target
 
