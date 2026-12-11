@@ -1690,7 +1690,7 @@ static void draw_ash_eq(void)
     static uint32_t shown_sig;
     const int8_t *g = ui.eq_master ? ash_eq_master : ash_eq_track[ui.eq_track % NTRK];
     uint32_t i, sig = (ui.eq_master ? 0xE011u : 0xE022u) + ui.eq_track * 31u;
-    uint16_t title_colour = ui.eq_master ? T_THEME : asl_track_color(ui.eq_track % NTRK);
+    uint16_t title_colour = ui.eq_master ? T_THEME : asl_track_color_theme(ui.eq_track % NTRK);
     char value[12], title[16];
     for (i = 0; i < 4u; i++)
         sig = sig * 33u + (uint8_t)g[i];
