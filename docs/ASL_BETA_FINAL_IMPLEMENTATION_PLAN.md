@@ -1,79 +1,67 @@
 # ASH SYNTH LAB — Beta final implementation plan
 
-Status: preparation specification only. This document does not claim that the features below are implemented.
+Status: preparation specification plus an RGB565 palette module. The palette is not yet integrated into the UI and no missing feature is being represented as finished.
 
 Base candidate: `d0fe6c44a5d29f4083aaaaeb90c19c75b5dff4b7`
 Preparation branch: `ash-synth-lab/beta-final-prep`
 
-## Release goal
+## Required work
 
-Deliver one integrated ASH SYNTH LAB beta for the M-VAVE FM-1 that includes the agreed workflow and features, while preserving boot/recovery safety, existing project compatibility, and the target's CPU, RAM, and flash limits.
+### 1. Eight independent tracks
+- Expand the full application model from four to eight: engine state, sequencer, MIDI routing, mixer, song/chain, recording, automation, preset/project save/load and all UI selectors.
+- Every track needs its own engine, patch, parameters, 64-step pattern, level/mute/pan, EQ and effect settings.
+- Keep the total sounding-voice budget explicit and measured. Eight tracks must not imply eight independent full voice banks.
+- Preserve old four-track projects through explicit versioned migration.
+- Audit every NPART/NTRK-dependent allocation and loop. At baseline NPART=4, NTRK=NPART, and engine state is allocated per part; changing a constant alone is unsafe.
 
-## Required feature set
+### 2. Persistent track colours
+The RGB565 palette is prepared in `firmware/src/track_colors.h` for the FM-1 LCD:
+- T1 red #E65353
+- T2 amber #E6A23C
+- T3 green #39A879
+- T4 blue #438DDB
+- T5 violet #A678D4
+- T6 cyan #36BFC4
+- T7 pink #D96A9B
+- T8 lime #A5B84A
 
-### 1. Eight independently playable tracks
-
-- Raise the current four-track model to eight tracks across the complete application, not only the UI.
-- Each track must retain independent engine selection, preset, parameters, sequencer pattern (64 steps), mute/level/pan, EQ, effects sends, and save/load state.
-- Update MIDI input routing, MIDI clock/transport, track selection, song/chain playback, recording, automation/motion data, and project serialization consistently.
-- Preserve the existing four-track project format through an explicit migration path. Never reinterpret old project bytes as an eight-track project.
-- Keep the total voice budget explicit and bounded. Eight tracks must not imply eight full voice banks if the hardware budget cannot sustain that; voice allocation policy must be measured and documented.
-- Audit per-track engine state allocation before increasing arrays. Current source uses NPART to size engine memory pools and several runtime structures; simply changing NPART from 4 to 8 risks doubling RAM use.
-
-### 2. Persistent track identity colours
-
-Use the agreed palette:
-- Track 1: red #E65353
-- Track 2: amber #E6A23C
-- Track 3: green #39A879
-- Track 4: blue #438DDB
-- Tracks 5–8: choose distinct, readable colours with sufficient contrast, and document them before implementation.
-
-Apply track identity consistently to sequencer notes/steps, track selection, mixer/volume, editing, EQ and effects views, and any track-labelled status UI. Multiple tracks visible together must remain distinguishable. Use the FM-1 RGB565 display path and retain readable text/selection contrast.
+Still to integrate: sequencer notes/steps and overlaps, selected-track indicator, mixer/volume, editing, EQ, effects, song/chain, track labels and any track-aware status screen. Selected/inactive states must remain legible; colour must not be the only indication of track identity. Add render/golden tests for all track-aware screens and all eight tracks.
 
 ### 3. Drum and sample expansion
-
-- Retain the current eight-lane DRUM engine and its existing synthesized/modelled sound options.
+- Retain the current eight-lane DRUM engine and its synthesized/modelled sound options.
 - Audit actual firmware flash layout, sample region allocation, RAM and CPU before adding a larger 808/909-inspired sample bank.
-- If the full sample palette does not fit safely, prioritize a compact, curated set of original or properly licensed kick, snare, clap, closed/open hat, tom, rim and percussion sounds.
-- Do not claim a full Ableton-style sampled library unless the samples, storage, playback, and user-facing selection workflow are actually present and tested.
-- Preserve attribution and licensing for all third-party assets.
+- If the full palette does not fit, prioritize a compact curated set of original or properly licensed kick, snare, clap, closed/open hat, tom, rim and percussion sounds.
+- Do not claim a full Ableton-style sampled library unless samples, storage, playback and on-device selection are implemented and tested.
+- Preserve all required licensing and attribution.
 
-### 4. Existing beta features to retain
-
-- Independent EQ for each track plus separate master EQ.
+### 4. Features in the integrated candidate that must remain
+- Independent EQ per track plus separate master EQ.
 - Independent Filter Delay while preserving the original Delay.
-- 64-step sequencer with all pages reachable on the physical FM-1 controls.
-- Save/load behavior that reliably stores and restores the complete project state.
-- Existing MIDI USB/TRS clock and transport behavior.
-- ASH SYNTH LAB / ASH AUDIO LAB branding; do not reintroduce Felucca as the product identity. Preserve upstream legal notices and attribution.
+- 64-step sequencer, four pages of 16, reachable from physical controls.
+- Reliable save/load of the complete project state.
+- MIDI USB/TRS clock and transport.
+- ASH SYNTH LAB / ASH AUDIO LAB identity, while preserving upstream copyright, notices and licences.
 
 ## Implementation order
-
-1. Freeze and validate the current four-track candidate separately; do not modify its branch or artifacts while the final-beta work proceeds.
-2. Map every four-track assumption and every NPART/NTRK-dependent allocation, serialization field, loop, MIDI route, UI selector, and song structure.
-3. Produce RAM/flash/CPU budget estimates for eight tracks, including engine memory pools, per-track EQ, sequencer/motion state, and shared voice allocation.
-4. Implement the eight-track data model and backward-compatible project migration.
-5. Implement end-to-end eight-track routing and UI selection; add automated tests for all eight tracks.
-6. Implement and test the eight-colour track identity system across all track-aware screens.
-7. Audit flash and sample capacity; implement only the sample expansion that fits measured limits.
-8. Run host regressions, project migration tests, MIDI/routing tests, UI render/golden tests, target build, static target budget checks, and physical-device audio/controls review.
-9. Produce one release candidate only after all checks pass; do not distribute intermediate builds as final.
+1. Keep the current four-track candidate separate while it is validated.
+2. Map all track-count assumptions, arrays, static pools, serialization formats, MIDI routing and UI selectors.
+3. Produce RAM/flash/CPU budgets for eight tracks, engine pools, EQ, sequencer, automation and shared voices.
+4. Implement eight-track state/routing and backward-compatible project migration.
+5. Integrate the prepared eight-colour palette throughout the UI and add render/golden tests.
+6. Audit flash/sample capacity and implement only the sample expansion that fits.
+7. Run host regressions, migration tests, MIDI/routing tests, UI render/golden tests, target build and target budget checks.
+8. Validate controls/audio on the physical FM-1. Review the exact M-Flasher write plan before any write; do not flash the bootloader.
+9. Publish one release candidate only after all checks pass and its artifact matches the exact source commit.
 
 ## Acceptance checklist
-
-- [ ] Eight tracks can be independently selected, edited, sequenced, mixed, muted, and played at once within the declared shared voice budget.
-- [ ] Each track's 64-step pattern and settings survive save, power cycle, and load.
-- [ ] Existing four-track projects migrate without losing their original four tracks or global settings.
-- [ ] MIDI channels/routes address all eight tracks correctly; transport/clock remains stable.
-- [ ] Each track colour is consistent on every relevant screen and remains legible.
-- [ ] Per-track EQ and master EQ remain independent.
-- [ ] Filter Delay and original Delay remain independent.
-- [ ] Drum/sample expansion fits measured flash, RAM, and CPU limits and has a usable selection workflow.
-- [ ] All automated regressions pass; no missing golden renders or unexplained target-budget regressions.
-- [ ] The exact release artifact is validated against the exact source commit.
-- [ ] Physical FM-1 update plan is reviewed before any write; bootloader is not flashed as part of the firmware update.
-
-## Known architecture constraint at the preparation baseline
-
-At the base candidate, `firmware/src/core.h` defines `NPART=4` and `NTRK=NPART`. `firmware/src/engines.c` allocates engine memory as `eng_mem[NPART]`. The track structure also contains per-track voices and a 64-step pattern. Therefore, an eight-track change must be a measured architecture refactor, not a cosmetic change to the track-count constant.
+- [ ] Eight tracks independently selectable, editable, sequenced, mixed, muted and playable within measured shared voice budget.
+- [ ] All eight tracks preserve patterns/settings through save, power cycle and load.
+- [ ] Four-track projects migrate without loss.
+- [ ] MIDI routing and transport/clock work for all eight tracks.
+- [ ] Eight colours are consistent and legible throughout track-aware UI.
+- [ ] Per-track EQ/master EQ and Filter Delay/original Delay remain independent.
+- [ ] 64-step patterns work from physical controls.
+- [ ] Drum/sample palette fits measured flash, RAM and CPU and has a usable selection workflow.
+- [ ] All regressions pass; no missing golden renders or unexplained target-budget regressions.
+- [ ] Exact release artifact matches the tested source commit.
+- [ ] Physical update plan reviewed before any write.
