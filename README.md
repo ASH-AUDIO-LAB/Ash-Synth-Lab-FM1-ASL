@@ -1,5 +1,9 @@
 # ASH SYNTH LAB
 
+> **DEVELOPMENT VERSION — NOT FINAL / NOT A STABLE RELEASE**
+>
+> This repository is under active development. Builds from this repository are experimental and must not be presented or distributed as the final ASH SYNTH LAB firmware (GOLD). A build is only considered a release candidate when explicitly labelled as such, and only the validated GOLD release may be described as the final version.
+
 **ASH AUDIO LAB — independent firmware project for the M-VAVE FM-1**
 
 ASH SYNTH LAB is an independent custom firmware project built on the open-source Felucca firmware.
