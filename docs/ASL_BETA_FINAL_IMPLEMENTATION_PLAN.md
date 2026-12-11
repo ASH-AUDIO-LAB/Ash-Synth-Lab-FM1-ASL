@@ -25,7 +25,7 @@ The RGB565 palette is prepared in `firmware/src/track_colors.h` for the FM-1 LCD
 - T7 pink #D96A9B
 - T8 lime #A5B84A
 
-Still to integrate: sequencer notes/steps and overlaps, selected-track indicator, mixer/volume, editing, EQ, effects, song/chain, track labels and any track-aware status screen. Selected/inactive states must remain legible; colour must not be the only indication of track identity. Add render/golden tests for all track-aware screens and all eight tracks.
+Integrated so far: track identity marker, icon and label tint in the existing four-track MIXER and HOME track lanes. Still to integrate: sequencer notes/steps and overlaps, selected-track indicator, editing, EQ, effects, song/chain and other track-aware screens. Selected/inactive states must remain legible; colour must not be the only indication of track identity. Add render/golden tests for all track-aware screens and all eight tracks.
 
 ### 3. Drum and sample expansion
 - Retain the current eight-lane DRUM engine and its synthesized/modelled sound options.
