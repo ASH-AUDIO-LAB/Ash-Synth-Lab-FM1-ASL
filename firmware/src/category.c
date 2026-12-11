@@ -33,7 +33,7 @@ static const char *const PRESET_CAT[16] = {
     "KKKKKKKFPPKBPBKBFPPBKKBF",                /* 7 WHEEL: original organs + ASH banks */
     "PFPPBFFBPFFFFFPFFFBFFBFF",                  /* 8 GRAIN: factory presets + ASH bank */
     "UUUPUDDPUBFFDDKKDDFKFKKF",            /* 9 PHYS: original models + ASH bank */
-    "DDDDDDDD",                /* 10 DRUM: original kits plus ASH 808, ASH 909, ASH TRIBE and ASH IND */
+    "DDDDDDDDDD",              /* 10 DRUM: original kits plus six ASH model kits */
     "FFFFFFFFFFFFFFFBFFFFFFBF",                /* 11 NOISE: original textures + ASH banks */
     "KUBLPUKUBLLPBLFFBBFBBLLF",          /* 12 FM6: factory patches + ASH macro profiles */
     "DD",                        /* 13 SLICE: CHOP, STUTTER */
