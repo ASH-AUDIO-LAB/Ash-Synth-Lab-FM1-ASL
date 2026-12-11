@@ -1674,7 +1674,7 @@ static int test_categories(void)
     up_name(4, b);
     list_set(1u + CAT_STAOC);
     pos = preset_pos(&total);
-    ok &= up_cat(4) == CAT_STAOC && total == 1u && preset_at(pos, &k) == NENGINES && k == 4u;
+    ok &= up_cat(4) == CAT_STAOC && total == 1u && preset_at(0u, &k) == NENGINES && k == 4u;
     bad += check("  rename stores the new STAOC MAS category and the browser filters it", ok && up_engine(4) == 0u);
     up_load(4);
     name_open(NK_USER_SAVE, 5);
@@ -1684,7 +1684,7 @@ static int test_categories(void)
     list_set(1u + CAT_PERC);
     pos = preset_pos(&total);
     bad += check("  user presets can be filed and browsed in individual percussion categories",
-                 ok && up_cat(5) == CAT_PERC && total == 1u && preset_at(pos, &k) == NENGINES && k == 5u);
+                 ok && up_cat(5) == CAT_PERC && total == 1u && preset_at(0u, &k) == NENGINES && k == 5u);
     list_set(0);
     {   /* a record of before categories (version 2: 16-bit values) */
         up_rec_t *r = up_rec(9);
