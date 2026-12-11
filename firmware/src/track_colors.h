@@ -20,7 +20,10 @@ static const uint16_t ASL_TRACK_COLOR_RGB565[ASL_TRACK_COUNT] = {
     0xA3DAu, /* T5 violet #A678D4 */
     0x35F8u, /* T6 cyan   #36BFC4 */
     0xDB53u, /* T7 pink   #D96A9B */
-    0xA5C9u  /* T8 lime   #A5B84A */
+    0xA5C9u, /* T8 lime   #A5B84A */
+    0xB34Au, /* T9 rust   #B65A3C */
+    0x5B6Du, /* T10 indigo #596CC2 */
+    0x9B32u  /* T11 olive  #9AAE4A */
 };
 
 static inline uint16_t asl_track_color(uint32_t track)
