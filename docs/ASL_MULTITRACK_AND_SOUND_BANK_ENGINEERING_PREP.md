@@ -74,7 +74,7 @@ Use the existing modelled DRUM engine first, because it avoids spending scarce f
 | ASH INDUSTRIAL | distorted punch | noisy crack | abrasive hats | metallic tom/rim/bell | dark, aggressive |
 | ASH MINIMAL | short low kick | restrained snap | sparse ticks | muted tom/rim | reduced, hypnotic |
 
-Important: these are proposed original model-kit recipes. They are not yet saved as six factory kits and must be implemented only after confirming the engine's exact preset representation and regression impact.
+Implementation status on this branch: the original four DRUM presets (ASH 808, ASH 909, ASH TRIBE, ASH IND) are already appended to the existing model-kit table. ASH GROOVE and ASH MINIMAL are now appended as the fifth and sixth original model-kit starting points. All six use the existing synthesized DRUM models; none is a WAV/sample kit. They still require the complete regression run and physical audio audition before their sound quality can be accepted.
 
 ## 5. Sample library strategy
 
