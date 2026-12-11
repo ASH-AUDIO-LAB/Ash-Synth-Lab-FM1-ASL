@@ -1,6 +1,6 @@
 # ASH SYNTH LAB — Beta final implementation plan
 
-Status: preparation specification plus an RGB565 palette module. The palette is not yet integrated into the UI and no missing feature is being represented as finished.
+Status: preparation branch. RGB565 palette is integrated into the existing four-track MIXER and HOME track lanes; the rest of the track-aware UI, eight-track architecture, keyboard modifier workflow and expanded sample banks remain incomplete. No missing feature is being represented as finished.
 
 Base candidate: `d0fe6c44a5d29f4083aaaaeb90c19c75b5dff4b7`
 Preparation branch: `ash-synth-lab/beta-final-prep`
@@ -58,7 +58,7 @@ Still to integrate: sequencer notes/steps and overlaps, selected-track indicator
 - [ ] All eight tracks preserve patterns/settings through save, power cycle and load.
 - [ ] Four-track projects migrate without loss.
 - [ ] MIDI routing and transport/clock work for all eight tracks.
-- [ ] Eight colours are consistent and legible throughout track-aware UI.
+- [ ] Eight colours are consistent and legible throughout track-aware UI (currently only the four existing tracks' MIXER and HOME lanes have colour markers/tints).
 - [ ] Per-track EQ/master EQ and Filter Delay/original Delay remain independent.
 - [ ] 64-step patterns work from physical controls.
 - [ ] Drum/sample palette fits measured flash, RAM and CPU and has a usable selection workflow.
