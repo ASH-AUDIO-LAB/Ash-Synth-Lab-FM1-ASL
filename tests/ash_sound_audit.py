@@ -86,20 +86,20 @@ def audit_sample_generator(source, errors):
 def audit_drum_bank(errors):
     """Validate the original ASH model kits separately from the synth preset arrays."""
     source = Path("firmware/src/eng_drum.c").read_text(encoding="utf-8")
-    match = re.search(r"static const preset_t\\s+DRUM_PRESETS\\[\\]\\s*=\\s*\\{([\\s\\S]*?)\\n\\};", source)
+    match = re.search(r"static const preset_t\s+DRUM_PRESETS\[\]\s*=\s*\{([\s\S]*?)\n\};", source)
     if match is None:
         errors.append("DRUM: preset table missing")
         return
-    defaults = re.search(r"^#define\\s+DRUM_KIT_E\\s+\\{([^}]*)\\}", source, re.M)
+    defaults = re.search(r"^#define\s+DRUM_KIT_E\s+\{([^}]*)\}", source, re.M)
     if defaults is None:
         errors.append("DRUM: legacy default kit vector missing")
         return
     default_vector = split(defaults.group(1))
     entries = []
     for line in match.group(1).splitlines():
-        if not re.match(r'^\\s*\\{"', line):
+        if not re.match(r'^\s*\{"', line):
             continue
-        normalized = line.replace("DRUM_KIT_E", "{" + ", ".join(default_vector) + "}")
+        normalized = line.split("/*", 1)[0].replace("DRUM_KIT_E", "{" + ", ".join(default_vector) + "}").rstrip()
         item = ENTRY.match(normalized)
         if item is None:
             errors.append(f"DRUM: unparsed preset initializer: {line.strip()}")
