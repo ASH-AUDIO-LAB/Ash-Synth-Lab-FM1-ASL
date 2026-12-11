@@ -1211,6 +1211,32 @@ static void demo_seq(const char *dir, const char *name, const uint8_t (*ev)[3], 
     fclose(w);
 }
 
+/* A complete ASH factory kit preset through the same beat, including its own engine parameters and sends. */
+static void demo_preset_seq(const char *dir, const char *name, const uint8_t (*ev)[3], uint32_t nev,
+                            uint32_t steps, uint32_t preset)
+{
+    uint32_t f, frames = steps * (FS / 8u) + FS, e = 0, off = 0, sixteenth = FS / 8u;
+    FILE *w = wav_open(dir, name, frames);
+    if (!w)
+        return;
+    host_tracks_init();
+    host_preset(&trk[0], ENGI_DRUM, preset);
+    for (f = 0; f < frames; f += CTL) {
+        int32_t o[2 * CTL];
+        uint32_t k;
+        while (off < e && (ev[off][0] + 1u) * sixteenth <= f)
+            trk_note_off(&trk[0], ev[off++][1]);
+        while (e < nev && ev[e][0] * sixteenth <= f) {
+            trk_note_on(&trk[0], ev[e][1], ev[e][2]);
+            e++;
+        }
+        mix_block(o, CTL);
+        for (k = 0; k < CTL; k++)
+            wav_put(w, o[2 * k], o[2 * k + 1]);
+    }
+    fclose(w);
+}
+
 /* the engine playing ev with KICK / KIT for frames samples: a hash of the mix, and its peak. In a child process: every
  * render starts from the same state (the effects' tails, the noise) */
 static uint64_t seq_hash(const uint8_t (*ev)[3], uint32_t nev, uint32_t frames, int16_t kick, int16_t kit, int32_t *peak)
@@ -1365,8 +1391,13 @@ static void demos(const char *dir)
         snprintf(name, sizeof name, "beat_kit_%s", KITN[k]);
         demo_seq(dir, name, BEAT, sizeof BEAT / sizeof BEAT[0], 64, 0, (int16_t)(DK_80 + k));
     }
+    {
+        static const char *const ash_name[6] = {"ash_808", "ash_909", "ash_tribe", "ash_ind", "ash_groove", "ash_minimal"};
+        for (k = 0; k < 6u; k++)
+            demo_preset_seq(dir, ash_name[k], BEAT, sizeof BEAT / sizeof BEAT[0], 64, 4u + k);
+    }
     printf("drum_test: demos in %s: %u voices (designed, DECAY / TONE / extra low and high, TUNE -5 / +5 st), the kit's "
-           "keys, a beat (PUNCH, ROUND, the kits 80 10 66 55 77)\n", dir, (uint32_t)DVT_COUNT);
+           "keys, a beat (PUNCH, ROUND, the kits 80 10 66 55 77 and six ASH presets)\n", dir, (uint32_t)DVT_COUNT);
 }
 
 int main(int argc, char **argv)

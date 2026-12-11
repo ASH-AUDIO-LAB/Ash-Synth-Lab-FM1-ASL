@@ -14,6 +14,7 @@ static int name_on(void);                              /* NAME (ui_name.c) */
 static uint64_t lock_held(void);                       /* parameter locks: the steps held on STEP (ui_input.c) */
 static void name_draw(void);
 #include "ui_help.c"                                   /* 1.5: HELP's hints (draw_foot, ui_layer.c draw_layer) */
+#include "track_colors.h" /* ASH: persistent per-track identity colours */
 
 /* --------------------------------------------------------- drawing --- */
 #define COL_W CARD_W                                  /* a card: 57 x 44 at x 3 + 59 c, y 28 */
@@ -1439,7 +1440,7 @@ static void draw_columns(void)
 #define SPL_X0 ((240u - SPL_SQ) / 2u)               /* its top-left on the screen (x and y) */
 #define SPL_PAD 16                                  /* the text's inset: left (its ink), top and bottom (the capitals) */
 #define SPL_PITCH 20                                /* line to line */
-static const char *const SPLASH_LINES[] = {"Felucca", FELUCCA_VERSION, "H\xFCgelton Instruments", "with community"};
+static const char *const SPLASH_LINES[] = {"ASH SYNTH LAB", FELUCCA_VERSION, "ASH AUDIO LAB", "with community"};
 /* a band of two lines, h tall, at y on the screen: the first line's top at ly; the two lines' capitals declared
  * against al0..al1 (mode: AL_V the band centred there, AL_B the last baseline on al1) */
 static void splash_band(uint32_t y, uint32_t h, int32_t ly, const char *const *l, uint32_t mode, int32_t al0,
@@ -1457,8 +1458,8 @@ static void draw_splash(void)
     int32_t lb = h - SPL_PAD - AF_M_CAP_H - AF_M_CAP_Y;         /* the bottom band's last line: its top */
     lcd_fill(0, 0, 240, 240, T_BG);
     lcd_fill(SPL_X0, SPL_X0, SPL_SQ, SPL_SQ, T_RAISE);
-    splash_band(SPL_X0, (uint32_t)h, SPL_PAD - AF_M_CAP_Y, SPLASH_LINES, AL_V, SPL_PAD,
-                SPL_PAD + SPL_PITCH + AF_M_CAP_H, "splash name + version SPL_PAD from the top");
+    splash_band(SPL_X0, (uint32_t)h, SPL_PAD + 1 - AF_M_CAP_Y, SPLASH_LINES, AL_V, SPL_PAD + 1,
+                SPL_PAD + 1 + SPL_PITCH + AF_M_CAP_H, "ASH splash name + version: one-pixel optical inset");
     splash_band(SPL_X0 + SPL_SQ - (uint32_t)h, (uint32_t)h, lb - SPL_PITCH, SPLASH_LINES + 2, AL_B, 0, h - SPL_PAD,
                 "splash maker's baseline SPL_PAD from the bottom");
     lcd_sync();
@@ -1689,7 +1690,8 @@ static void draw_ash_eq(void)
     static uint32_t shown_sig;
     const int8_t *g = ui.eq_master ? ash_eq_master : ash_eq_track[ui.eq_track % NTRK];
     uint32_t i, sig = (ui.eq_master ? 0xE011u : 0xE022u) + ui.eq_track * 31u;
-    char value[12];
+    uint16_t title_colour = ui.eq_master ? T_THEME : asl_track_color_theme(ui.eq_track % NTRK);
+    char value[12], title[16];
     for (i = 0; i < 4u; i++)
         sig = sig * 33u + (uint8_t)g[i];
     if (!ui.force && sig == shown_sig)
@@ -1697,7 +1699,13 @@ static void draw_ash_eq(void)
     shown_sig = sig;
     lcd_fill(0, H_HEAD, 240, 240 - H_HEAD, T_BG);
     draw_head();
-    draw_text_box(0, 34, 240, &AF_M, ui.eq_master ? "MASTER EQ" : "TRACK EQ", T_THEME, 1);
+    if (ui.eq_master) {
+        str_cpy(title, "MASTER EQ", sizeof title);
+    } else {
+        str_cpy(title, "TRACK EQ T", sizeof title);
+        fmt_int(title + str_len(title), (int32_t)(ui.eq_track % NTRK) + 1);
+    }
+    draw_text_box(0, 34, 240, &AF_M, title, title_colour, 1);
     for (i = 0; i < 4u; i++) {
         int32_t x = 3 + (int32_t)i * 59;
         int32_t v = clamp(g[i], -12, 12);

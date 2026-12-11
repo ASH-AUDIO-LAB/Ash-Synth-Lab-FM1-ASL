@@ -8,8 +8,11 @@
  * record of before (or the editor's without one): its category follows from its engine (cat_of_engine) */
 #ifndef FELUCCA_CATEGORY
 #define FELUCCA_CATEGORY 1
-enum { CAT_NONE, CAT_BASS, CAT_LEAD, CAT_PAD, CAT_PLUCK, CAT_KEYS, CAT_DRUM, CAT_FX, CAT_OTHER, CAT_N };
-static const char *const CAT_NAME[CAT_N] = {"-", "BASS", "LEAD", "PAD", "PLUCK", "KEYS", "DRUM", "FX", "OTHER"};
+enum { CAT_NONE, CAT_BASS, CAT_LEAD, CAT_PAD, CAT_PLUCK, CAT_KEYS, CAT_DRUM, CAT_FX, CAT_OTHER,
+       CAT_STAOC, CAT_CHLAR, CAT_YANAMASTE, CAT_MULERO,
+       CAT_KICK, CAT_SNARE, CAT_CLAP, CAT_HAT_CLOSED, CAT_HAT_OPEN, CAT_RIDE, CAT_SHAKER, CAT_TOMS, CAT_PERC, CAT_N };
+static const char *const CAT_NAME[CAT_N] = {"-", "BASS", "LEAD", "PAD", "PLUCK", "KEYS", "DRUM", "FX", "OTHER",
+    "STAOC MAS", "CHLAR", "YANAMASTE", "MULERO", "KICK", "SNARE", "CLAP", "HAT CL", "HAT OP", "RIDE", "SHAKER", "TOMS", "PERC"};
 /* the category a sound without one is listed under: a kit (DRUM, SLICE: engines 10, 13) DRUM, any other OTHER */
 static uint32_t cat_of_engine(uint32_t e) { return e == 10u || e == 13u ? CAT_DRUM : CAT_OTHER; }
 
@@ -30,7 +33,7 @@ static const char *const PRESET_CAT[16] = {
     "KKKKKKKFPPKBPBKBFPPBKKBF",                /* 7 WHEEL: original organs + ASH banks */
     "PFPPBFFBPFFFFFPFFFBFFBFF",                  /* 8 GRAIN: factory presets + ASH bank */
     "UUUPUDDPUBFFDDKKDDFKFKKF",            /* 9 PHYS: original models + ASH bank */
-    "DDDD",                      /* 10 DRUM: DRUM KIT; 1.5.6: DEEP KIT, TIGHT KIT, PERC KIT */
+    "DDDDDDDDDD",              /* 10 DRUM: original kits plus six ASH model kits */
     "FFFFFFFFFFFFFFFBFFFFFFBF",                /* 11 NOISE: original textures + ASH banks */
     "KUBLPUKUBLLPBLFFBBFBBLLF",          /* 12 FM6: factory patches + ASH macro profiles */
     "DD",                        /* 13 SLICE: CHOP, STUTTER */

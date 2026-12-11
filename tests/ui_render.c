@@ -1673,9 +1673,8 @@ static void draw(int s)
         setup_show("TURN RIGHT", "ALGORITHM");
         return;
     }
-    if (s == S_SPLASH) {                          /* the power-on splash (main.c, before the UI): its lines, the version
-                                                   * shown FELUCCA_VERSION (run_tests.sh: src/felucca.c's) */
-        static const char WANT[] = "Felucca|" FELUCCA_VERSION "|H\xFCgelton Instruments|with community";
+    if (s == S_SPLASH) {                          /* the ASH power-on splash (main.c, before the UI): brand lines and the upstream version token */
+        static const char WANT[] = "ASH SYNTH LAB|" FELUCCA_VERSION "|ASH AUDIO LAB|with community";
         splash_seen[0] = 0;
         in_splash = 1;
         draw_splash();

@@ -23,6 +23,7 @@ typedef struct {
 typedef struct { const char *name; uint16_t c1, c2, c3, primary, secondary; } ui_pal_t;
 typedef struct { uint16_t off; uint8_t w; const char *label; } kc_t;
 #include "ui_fonts.h"                   /* AF_S 12 px / 400, AF_M 15 px / 500, AF_L 28 px / 600 */
+#include "track_colors.h"                 /* ASH: eight persistent track identity colours */
 #include "ui_palettes.h"
 #include "ui_keycaps.h"                 /* KC_*: the keycaps / badges (tools/gen_aa_keycaps.py), KNOB_* arcs */
 #define ELLIPSIS '\x85'                 /* the ellipsis glyph of AF_S and AF_M */
@@ -85,7 +86,7 @@ static struct {
     uint16_t pal[5];             /* the five as stored: color1 color2 color3 primary secondary (the editor shows them) */
     uint16_t bg, surf, text, theme, accent;
     uint16_t mid, dim, line, sel, tint, ink, rec, raise, key, lane, grid, ok;
-    uint8_t light, mono;
+    uint8_t light, mono, bw;
     uint8_t style;               /* MENU > STYLE (ui.c style_apply): ST_FLAT, ST_LINE */
     uint32_t gen;                /* bumped by palette_set (the text ramps follow) */
 } ux;
@@ -136,6 +137,18 @@ static uint32_t ux_luma(uint16_t c)        /* 0..255 */
     return ((c >> 11) * 255u / 31u * 54u + ((c >> 5) & 63u) * 255u / 63u * 183u + (c & 31u) * 255u / 31u * 19u) >> 8;
 }
 
+/* ASH track identity colours follow the active palette: grayscale in GREY and the
+ * single neutral lane shade in MONO. Normal and CUSTOM palettes keep the eight hues. */
+static uint16_t asl_track_color_theme(uint32_t track)
+{
+    uint16_t c = asl_track_color(track);
+    if (ux.mono)
+        return ux_gray((ux_luma(c) * 31u + 127u) / 255u);
+    if (ux.bw)
+        return ux.dim;
+    return c;
+}
+
 /* 1.6 (#244): a palette of the user's, the 11th (index NPALETTES, "CUSTOM"): the same five stored colours, the rest
  * derived as for every palette, set from the editor (ui.c cpal_*; settings: favorites.factory[15][0..9, 12]). Not GREY
  * (no gray ramps) and not MONO: the channels blend as they are */
@@ -157,6 +170,7 @@ static void palette_set(uint32_t i)
     uint16_t surf;
     i %= NPALETTES;
     ux.mono = !cust && i == UI_GREY_INDEX;
+    ux.bw = !cust && i == UI_BW_INDEX;
     ux.pal[0] = p->c1; ux.pal[1] = p->c2; ux.pal[2] = p->c3; ux.pal[3] = p->primary; ux.pal[4] = p->secondary;
     ux.bg = p->c1; ux.text = p->c3; ux.theme = p->c2; ux.accent = p->secondary; ux.rec = p->primary;
     ux.mono = !cust && i == UI_GREY_INDEX;

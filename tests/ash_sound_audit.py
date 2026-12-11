@@ -82,11 +82,78 @@ def audit_sample_generator(source, errors):
           f"{len(signatures)} unique parameter profiles, {len(sample_sets)} source-set slots")
 
 
+
+def audit_drum_bank(errors):
+    """Validate the original ASH model kits separately from the synth preset arrays."""
+    source = Path("firmware/src/eng_drum.c").read_text(encoding="utf-8")
+    match = re.search(r"static const preset_t\s+DRUM_PRESETS\[\]\s*=\s*\{([\s\S]*?)\n\};", source)
+    if match is None:
+        errors.append("DRUM: preset table missing")
+        return
+    core = Path("firmware/src/core.h").read_text(encoding="utf-8")
+    defaults = re.search(r"^#define\s+DRUM_KIT_E\s+\{([^}]*)\}", core, re.M)
+    if defaults is None:
+        errors.append("DRUM: legacy default kit vector missing")
+        return
+    default_vector = split(defaults.group(1))
+    entries = []
+    for line in match.group(1).splitlines():
+        if not re.match(r'^\s*\{"', line):
+            continue
+        normalized = line.split("/*", 1)[0].replace("DRUM_KIT_E", "{" + ", ".join(default_vector) + "}").rstrip()
+        item = ENTRY.match(normalized)
+        if item is None:
+            errors.append(f"DRUM: unparsed preset initializer: {line.strip()}")
+            continue
+        label, params, env, transpose, mono, fx, pattern = item.groups()
+        entries.append((label, split(params), numbers(env), int(transpose),
+                        int(mono), numbers(fx), int(pattern)))
+
+    if len(entries) != 10:
+        errors.append(f"DRUM: expected 10 presets (4 original + 6 ASH), found {len(entries)}")
+    names = [entry[0] for entry in entries]
+    vectors = [entry[1] for entry in entries]
+    expected_names = {"DRUM KIT", "DEEP KIT", "TIGHT KIT", "PERC KIT", "ASH 808", "ASH 909", "ASH TRIBE", "ASH IND", "ASH GROOVE", "ASH MINIMAL"}
+    if set(names) != expected_names:
+        errors.append(f"DRUM: preset names differ from the approved ten-kit set: {sorted(names)}")
+    if len(set(names)) != len(names):
+        errors.append("DRUM: duplicate preset name")
+    if len(set(vectors)) != len(vectors):
+        errors.append("DRUM: duplicate kit parameter vector")
+
+    allowed_kits = {"0", "DK_DEEP", "DK_TIGHT", "DK_PERC"}
+    for name, params, env, transpose, mono, fx, pattern in entries:
+        if len(params) != 8 or params[0] not in allowed_kits:
+            errors.append(f"DRUM/{name}: expected an existing model kit and eight engine parameters")
+            continue
+        try:
+            values = [int(value) for value in params[1:]]
+        except ValueError:
+            errors.append(f"DRUM/{name}: non-numeric parameter outside the model-kit selector")
+            continue
+        if any(value < 0 or value > 127 for value in values):
+            errors.append(f"DRUM/{name}: engine parameter outside 0..127")
+        if len(env) != 4 or any(value < 0 or value > 127 for value in env):
+            errors.append(f"DRUM/{name}: ADSR must be four values in 0..127")
+        if len(fx) != 4 or any(value < 0 or value > 127 for value in fx):
+            errors.append(f"DRUM/{name}: FX sends must be four values in 0..127")
+        if not -64 <= transpose <= 63 or mono not in (0, 1) or not 0 <= pattern <= 15:
+            errors.append(f"DRUM/{name}: invalid transpose, voice mode or phrase index")
+    category_source = Path("firmware/src/category.c").read_text(encoding="utf-8")
+    category_match = re.search(r'"([D]+)"\s*,\s*/\*\s*10 DRUM', category_source)
+    if category_match is None or len(category_match.group(1)) != len(entries):
+        actual = len(category_match.group(1)) if category_match else 0
+        errors.append(f"DRUM: category map has {actual} entries for {len(entries)} model kits")
+    print(f"DRUM: {len(entries)} model kits, {len(set(vectors))} unique parameter vectors")
+
+
+
 def main():
     source = Path("firmware/src/engines.c").read_text(encoding="utf-8")
     sample_source = Path("tools/gen_samples.py").read_text(encoding="utf-8")
     found, errors = {}, []
     audit_sample_generator(sample_source, errors)
+    audit_drum_bank(errors)
     for match in ARRAY.finditer(source):
         bank, body = match.groups()
         if bank not in EXPECTED:

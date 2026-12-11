@@ -1547,20 +1547,15 @@ static int test_categories(void)
         ok &= track_cat(TSEL) == CAT_BASS;
     }
     bad += check("  the PRESETS knob steps through basses only (every engine), and round", ok && preset_pos(&total) == total - 1u);
-    turn(EN_K4, 20);
-    turn(EN_K4, -1);                                    /* ENGINE is the new last mode; step back to OTHER */
-    bad += check("  .. right to OTHER and no further (no wrap)", list_mode() == LIST_ENGINE - 1u && str_eq(list_name(list_mode()), "OTHER"));
-#if !FELUCCA_FM4                                           /* (DIGITAL's presets: OTHER's) */
-    {
-        track_t before = *TSEL;
-        ui.msg_t = 0;
-        turn(EN_PRESET, 1);
-        bad += check("  OTHER is empty (no factory sound): NO SOUNDS IN LIST, the sound stays",
-                     msg_is("NO SOUNDS IN LIST") && !memcmp(TSEL, &before, sizeof before));
-    }
-#endif
+    for (i = 0; i < CAT_N - 2u; i++) turn(EN_K4, 1); /* BASS to the final appended category, one detent at a time */
+    bad += check("  .. right to the final category PERC (no wrap)", list_mode() == LIST_ENGINE - 1u &&
+                 str_eq(list_name(list_mode()), "PERC"));
     turn(EN_K4, 1);
-    bad += check("  LIST ENGINE: the final browser mode is explicit and labelled", list_mode() == LIST_ENGINE && str_eq(list_name(list_mode()), "ENGINE"));
+    bad += check("  LIST ENGINE: the final browser mode is explicit and labelled", list_mode() == LIST_ENGINE &&
+                 str_eq(list_name(list_mode()), "ENGINE"));
+    turn(EN_K4, 1);
+    bad += check("  LIST ENGINE stays at the end (no wrap)", list_mode() == LIST_ENGINE &&
+                 str_eq(list_name(list_mode()), "ENGINE"));
     {   /* the settings: the category's byte, unknown = none; FAV clears it */
         persist_t p;
         list_set(1u + CAT_PAD);
@@ -1669,16 +1664,23 @@ static int test_categories(void)
     ui.uslot = 4;
     press(B_EDIT);
     ok = name_on() && nm.kind == NK_USER_RENAME && nm.cat == CAT_LEAD;
-    turn(EN_K3, 3);                                        /* LEAD -> KEYS */
+    turn(EN_K3, 7);                                        /* LEAD -> STAOC MAS */
     press(B_OCTUP);
     up_name(4, b);
-    bad += check("  a rename starts at the slot's own category and writes the new one, the sound as it was",
-                 ok && up_cat(4) == CAT_KEYS && up_engine(4) == 0u);
+    list_set(1u + CAT_STAOC);
+    pos = preset_pos(&total);
+    ok &= up_cat(4) == CAT_STAOC && total == 1u && preset_at(0u, &k) == NENGINES && k == 4u;
+    bad += check("  rename stores the new STAOC MAS category and the browser filters it", ok && up_engine(4) == 0u);
     up_load(4);
     name_open(NK_USER_SAVE, 5);
-    ok = name_on() && nm.cat == CAT_KEYS;
-    press(B_OCTDN);
-    bad += check("  saving a sound loaded from a user preset starts at that preset's category", ok && !name_on() && !up_used(5));
+    ok = name_on() && nm.cat == CAT_STAOC;
+    turn(EN_K3, CAT_PERC - CAT_STAOC);                      /* STAOC MAS -> PERC */
+    press(B_OCTUP);
+    list_set(1u + CAT_PERC);
+    pos = preset_pos(&total);
+    bad += check("  user presets can be filed and browsed in individual percussion categories",
+                 ok && up_cat(5) == CAT_PERC && total == 1u && preset_at(0u, &k) == NENGINES && k == 5u);
+    list_set(0);
     {   /* a record of before categories (version 2: 16-bit values) */
         up_rec_t *r = up_rec(9);
         int16_t v0[P_COUNT], v1[P_COUNT];
@@ -4804,7 +4806,7 @@ static int test_chord_page(void)
 static int pr_is_bar(uint32_t x, uint32_t y)
 {
     uint16_t c = swap16(host_screen[y * 240u + x]);
-    return c == T_THEME || c == T_ACCENT || c == T_TEXT;
+    return c == T_THEME || c == T_ACCENT || c == T_TEXT || c == asl_track_color_theme(song.sel);
 }
 static int pr_columns_match(const track_t *t, uint32_t *nbars)
 {
@@ -9906,6 +9908,10 @@ static int test_home_tracks(void)
     ui_power_on();
     ui_home_view = HV_TRACKS;
     song.sel = 1;
+    {   /* note bars now carry each track's ASH identity colour (palette-aware) */
+        uint16_t tc1 = asl_track_color_theme(0), tc3, tc4;
+        tc3 = asl_track_color_theme(2);
+        tc4 = asl_track_color_theme(3);
     t = &trk[0];
     track_defaults_steps(t);
     t->p[P_SLEN] = 16;
@@ -9919,10 +9925,10 @@ static int test_home_tracks(void)
     go_home(); frame();
     {
         int32_t y = tr_y(0);
-        ok = tr_px(tr_x(0), y + TR_SB - 3) == T_THEME && tr_px(tr_x(0), y + TR_SB - 9) == T_SURF &&   /* a note */
+        ok = tr_px(tr_x(0), y + TR_SB - 3) == tc1 && tr_px(tr_x(0), y + TR_SB - 9) == T_SURF &&   /* a note */
              tr_px(tr_x(1), y + TR_SB - 1) == T_RAISE && tr_px(tr_x(1), y + TR_SB - 4) == T_SURF &&   /* empty */
-             tr_px(tr_x(5), y + TR_SB - 3) == T_THEME && tr_px(tr_x(6), y + TR_SB - 3) == T_THEME &&  /* tied */
-             tr_px(3 + tr_bx(5) - 1, y + TR_SB - 3) == T_THEME &&                                    /* .. joined */
+             tr_px(tr_x(5), y + TR_SB - 3) == tc1 && tr_px(tr_x(6), y + TR_SB - 3) == tc1 &&  /* tied */
+             tr_px(3 + tr_bx(5) - 1, y + TR_SB - 3) == tc1 &&                                    /* .. joined */
              tr_px(3 + tr_bx(4) - 1, y + TR_SB - 3) == T_SURF &&                                     /* (not before its note) */
              tr_px(tr_x(8), y + TR_SB - 9) == T_ACCENT &&                                             /* accented */
              tr_px(tr_x(10), y + TR_SB - 1) == T_MID && tr_px(tr_x(10), y + TR_SB - 3) == T_SURF &&   /* a lone TIE */
@@ -9945,7 +9951,7 @@ static int test_home_tracks(void)
     t->step[20] = (step_t){{65}, 1, ST_NOTE, 0, 100};
     t->seq_idx = 21;
     frame();
-    ok = tr_px(tr_x(4), tr_y(0) + TR_SB - 3) == T_THEME && tr_px(tr_x(0), tr_y(0) + TR_SB - 3) == T_SURF &&
+    ok = tr_px(tr_x(4), tr_y(0) + TR_SB - 3) == tc1 && tr_px(tr_x(0), tr_y(0) + TR_SB - 3) == T_SURF &&
          tr_px(3 + tr_bx(5), tr_y(0) + 20) == T_RAISE &&                                    /* playing 21 = its 6th */
          tr_px(3 + TR_PX + 1, tr_y(0) + TR_SB - 5) == T_THEME &&                            /* the 2nd of 3 pips */
          tr_px(3 + TR_PX + 1, tr_y(0) + TR_SB - 8) == T_RAISE && tr_px(3 + TR_PX + 1, tr_y(0) + TR_SB - 2) == T_RAISE;
@@ -9955,7 +9961,7 @@ static int test_home_tracks(void)
           tr_px(3 + TR_PX + 1, tr_y(0) + TR_SB - 2) == T_THEME;
     song.playing = 0;                                   /* stopped: T1 not selected, its first page */
     frame();
-    ok &= tr_px(tr_x(0), tr_y(0) + TR_SB - 3) == T_THEME && tr_px(tr_x(4), tr_y(0) + TR_SB - 3) == T_THEME &&
+    ok &= tr_px(tr_x(0), tr_y(0) + TR_SB - 3) == tc1 && tr_px(tr_x(4), tr_y(0) + TR_SB - 3) == tc1 &&
           tr_px(3 + TR_PX + 1, tr_y(0) + TR_SB - 8) == T_THEME;
     song.sel = 0;                                       /* .. selected: its cursor's page (INK on THEME) */
     ui.cursor = 20; ui.bank = 1;
@@ -9975,8 +9981,8 @@ static int test_home_tracks(void)
     frame();
     {
         int32_t y = tr_y(3);
-        ok &= tr_px(tr_x(0), y + TR_SB - 2) == T_THEME && tr_px(tr_x(0), y + TR_SB - 7) == T_SURF &&
-              tr_px(tr_x(2), y + TR_SB - 2) == T_THEME && tr_px(tr_x(2), y + TR_SB - 7) == T_THEME &&
+        ok &= tr_px(tr_x(0), y + TR_SB - 2) == tc4 && tr_px(tr_x(0), y + TR_SB - 7) == T_SURF &&
+              tr_px(tr_x(2), y + TR_SB - 2) == tc4 && tr_px(tr_x(2), y + TR_SB - 7) == tc4 &&
               tr_px(tr_x(4), y + TR_SB - 2) == T_ACCENT && tr_px(tr_x(1), y + TR_SB - 1) == T_RAISE;
     }
     bad += check("1.3 HOME > TRACKS: DRUM hits as pads (two for two hits or more), an accented hit the accent", ok);
@@ -9993,8 +9999,9 @@ static int test_home_tracks(void)
          tr_px(3 + TR_MX + 1, tr_y(3) + TR_MY + TR_MH - 2) == T_MID && tr_px(3 + TR_MX + 1, tr_y(2) + TR_MY + TR_MH - 2) == T_RAISE;
     t->p[P_MUTE] = 0;
     frame();
-    ok &= tr_px(tr_x(0), tr_y(2) + TR_SB - 3) == T_THEME && tr_px(3 + 222 - kc_w(KC_MUTE) + 2, tr_y(2) + TR_NY(0) + 4) != T_KEY;
+    ok &= tr_px(tr_x(0), tr_y(2) + TR_SB - 3) == tc3 && tr_px(3 + 222 - kc_w(KC_MUTE) + 2, tr_y(2) + TR_NY(0) + 4) != T_KEY;
     bad += check("1.3 HOME > TRACKS: MUTE: its badge, the steps DIM; unmuted again: as before; the output meter", ok);
+    }
 
     /* HOME's knobs: the selected track's; ALGORITHM moves the selection; HOME tapped: MIXER, CLOCK, HOME */
     song.sel = 2; ui.force = 1; frame();
