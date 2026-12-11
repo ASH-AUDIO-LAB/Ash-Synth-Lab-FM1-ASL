@@ -209,6 +209,9 @@ static int humanize(void)
  * including the six original ASH kits; each lane, project persistence and old-firmware compatibility are checked above. */
 static int kits(void)
 {
+    static const uint8_t SRC[3][DV_NLANE] = {{DK_77, DK_80, DK_77, DK_80, DK_80, DK_77, DK_80, DK_10},
+                                            {DK_55, DK_66, DK_80, DK_55, DK_55, DK_55, DK_66, DK_80},
+                                            {DK_10, DK_77, DK_77, DK_66, DK_66, DK_66, DK_77, DK_66}};
     static const char *const names[10] = {"DRUM KIT", "DEEP KIT", "TIGHT KIT", "PERC KIT",
                                           "ASH 808", "ASH 909", "ASH TRIBE", "ASH IND",
                                           "ASH GROOVE", "ASH MINIMAL"};
