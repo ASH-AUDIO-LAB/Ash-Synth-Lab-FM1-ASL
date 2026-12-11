@@ -33,7 +33,7 @@ Acceptance:
 
 ## 2. Track count and performance target
 
-- The user's target is to exploit the FM-1 as far as the hardware allows, eleven independent tracks, with 12/16 only considered after the eleven-track target is stable.
+- The user's target is eleven independent tracks; consider 12/16 only after the eleven-track target is stable.
 - Do not hard-code eight as a proven hardware maximum. First implement and validate eleven tracks as the requested architecture target, then benchmark 12 and 16-track metadata/sequencing/mixer configurations.
 - Track count and simultaneous sounding polyphony are separate budgets. Eleven or sixteen tracks do not mean that all tracks can render full independent polyphony at once.
 - Use a shared, measured voice pool with deterministic voice stealing/priority, per-track mute/solo/level/pan, and CPU-load telemetry or a documented safety margin.
