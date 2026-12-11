@@ -40,7 +40,7 @@ Acceptance:
 Create banks as original ASH patches and/or sample kits, not copies of other artists' released sounds or proprietary presets.
 
 ### Artist-reference folders (inspiration only)
-- Zao Mask — dark, hypnotic, tribal/industrial textures.
+- Staoc Mas — dark, hypnotic, tribal/industrial textures.
 - Chlär — driving, tight, percussive hardgroove and rolling bass.
 - Yanamaste — deep, hypnotic, spatial and evolving textures.
 - Óscar Mulero — dark, restrained, atmospheric and industrial-leaning techno.
