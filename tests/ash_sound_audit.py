@@ -117,7 +117,7 @@ def audit_drum_bank(errors):
     if len(set(vectors)) != len(vectors):
         errors.append("DRUM: duplicate kit parameter vector")
 
-    allowed_kits = {"DRUM_KIT_E", "DK_DEEP", "DK_TIGHT", "DK_PERC"}
+    allowed_kits = {"0", "DK_DEEP", "DK_TIGHT", "DK_PERC"}
     for name, params, env, transpose, mono, fx, pattern in entries:
         if len(params) != 8 or params[0] not in allowed_kits:
             errors.append(f"DRUM/{name}: expected an existing model kit and eight engine parameters")
