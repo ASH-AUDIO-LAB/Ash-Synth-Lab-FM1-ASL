@@ -2,7 +2,7 @@ name: Build FM-1 firmware
 
 on:
   push:
-    branches: [main, ash-synth-lab/next-batch, ash-sample-quantizer-tests, fix/phys-daisysp-parity-candidate, ash-synth-lab/filter-delay, ash-synth-lab/library-multitrack-prep]
+    branches: [main, ash-synth-lab/next-batch, ash-sample-quantizer-tests, fix/phys-daisysp-parity-candidate, ash-synth-lab/filter-delay]
   pull_request:
     branches: [main, ash-synth-lab/next-batch]
   workflow_dispatch:
