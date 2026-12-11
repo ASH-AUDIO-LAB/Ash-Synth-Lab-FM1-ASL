@@ -10,15 +10,15 @@
 /* model 0 modal, 1 string; one strike / pluck at sample 0 (bow > 0: sustained by Dust instead), n samples.
  * exc (string, may be 0): the exciter's output to play the string with instead of its own burst (the float
  * original's, so that the two strings get the same input) */
-void phys_fixed_render(int model, double hz, double structure, double brightness, double damping, double accent,
-                       double bow, const float *exc, float *out, int n)
+void phys_fixed_render_seed(int model, double hz, double structure, double brightness, double damping, double accent,
+                            double bow, const float *exc, float *out, int n, uint32_t seed)
 {
     static phys_slot_t S;
     int32_t y[CTL], ax[CTL];
     uint32_t f0 = (uint32_t)(hz / FS * 4294967296.0), i, k;
     int32_t st = (int32_t)(structure * 65536), br = (int32_t)(brightness * 65536), dm = (int32_t)(damping * 65536);
     int32_t ac = (int32_t)(accent * 65536), bw = (int32_t)(bow * 65536);
-    phys_reset(&S, model ? PM_STRING : PM_MODAL, 0x13579BDFu);
+    phys_reset(&S, model ? PM_STRING : PM_MODAL, seed);
     if (model)
         S.u.s.trig = 1;
     else
@@ -32,7 +32,7 @@ void phys_fixed_render(int model, double hz, double structure, double brightness
             if (exc)
                 for (k = 0; k < m; k++)
                     ax[k] = (int32_t)lrint(exc[i + k] * (1 << 20));
-            px_string_run(&B, &S.u.s, ax, y, m);
+            px_string_run(&B, &S.u.s, ax, y, m, PX_DC_R_DAISYSP);
         } else {
             px_modal_blk_t B;
             px_modal_block(&B, &S.u.m, f0, st, br, dm, ac, 0, bw);
@@ -59,4 +59,34 @@ void phys_fixed_svf(double f, double res, double pre_drive, int band, const floa
         b = band ? s.band : s.low;
         out[i] = (float)((a + b) >> 1) / (1 << 20);
     }
+}
+
+/* Exact mirror of phys_test.c's STRING stability render, including its pitch table,
+ * POS parameter and the measured resonator + exciter output. Diagnostic only. */
+void phys_fixed_stability_render(uint32_t note, int32_t structure, int32_t brightness, int32_t damping,
+                                 int32_t accent, int32_t position, int32_t exc_level, float *out, int n)
+{
+    static phys_slot_t S;
+    int32_t y[CTL], ax[CTL];
+    uint32_t f0 = pitch_inc(note * 16u > 2047u ? 2047u : note * 16u), i, k;
+    phys_reset(&S, PM_STRING, 0x2468ACEu + note);
+    S.u.s.trig = 1;
+    for (i = 0; i < (uint32_t)n; i += CTL) {
+        uint32_t m = (uint32_t)n - i < CTL ? (uint32_t)n - i : CTL;
+        px_string_blk_t B;
+        px_string_block(&B, &S.u.s, f0, structure, brightness, damping, accent, 0, position);
+        px_string_excite(&B, &S.u.s, ax, m);
+        px_string_run(&B, &S.u.s, ax, y, m, PX_DC_R_DAISYSP);
+        for (k = 0; k < m; k++) {
+            int32_t sample = y[k] + px_m(ax[k], exc_level >> 1, 15);
+            out[i + k] = (float)sample / (1 << 20);
+        }
+    }
+}
+
+/* Preserve the reference harness' original deterministic seed. */
+void phys_fixed_render(int model, double hz, double structure, double brightness, double damping, double accent,
+                       double bow, const float *exc, float *out, int n)
+{
+    phys_fixed_render_seed(model, hz, structure, brightness, damping, accent, bow, exc, out, n, 0x13579BDFu);
 }

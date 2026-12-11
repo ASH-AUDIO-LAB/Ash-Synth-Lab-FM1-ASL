@@ -73,12 +73,14 @@ static void ash_eq_track_block(track_t *t, int32_t *b, uint32_t n, uint32_t chan
         b[i] = ash_eq_sample(b[i], ash_eq_track_state[k][channel], ash_eq_track[k]);
 }
 
-/* Effects: per-track DIST and INSERT (1.5), then sends into three
- * shared buses (chorus, tempo delay, reverb). Mono buses, stereo dry mix. */
-#define DLY_LEN 65536u           /* 1.49 s: 1/4 fits from 41 BPM, 1/4D from 61, 1/2 from 81 */
+/* Effects: per-track DIST and INSERT (1.5), then sends into shared buses
+ * (chorus, original tempo delay, independent Filter Delay, reverb). */
+#define DLY_LEN 65536u           /* original tempo delay: kept unchanged */
 #define CHO_LEN 2048u
+#define FDLY_LEN 8192u           /* Filter Delay: 22.05 kHz, up to 1/8 dotted at 134 BPM */
 static int16_t dly_buf[DLY_LEN] __attribute__((section(".pool")));
 static int16_t cho_buf[CHO_LEN] __attribute__((section(".pool")));
+static int16_t fdly_buf[FDLY_LEN] __attribute__((section(".pool")));
 static const uint16_t REV_COMB[4] = {1116, 1188, 1277, 1356};
 static const uint16_t REV_AP[2] = {556, 441};
 static int16_t rev_comb[1116 + 1188 + 1277 + 1356] __attribute__((section(".pool")));
@@ -89,7 +91,10 @@ static union {                          /* ROOM's allpasses; SPRING's allpass ch
 #define rev_ap (rev_u.ap)
 static struct {
     uint32_t dly_w, cho_w, cho_ph;
-    int32_t dly_lp;
+    uint32_t fdly_w, fdly_fill;
+    int32_t dly_lp, fdly_lp;
+    uint16_t fdly_len;
+    uint8_t fdly_time;
     uint16_t comb_i[4], ap_i[2];
     int32_t comb_lp[4];
     uint8_t rtype;                       /* the reverb model running (G_RTYPE: 0 ROOM, 1 SPRING, 2 HALL) */
@@ -325,6 +330,18 @@ static uint32_t delay_samples(void)
     uint32_t d = (uint32_t)song.g[G_DTIME];
     uint32_t s = d - 10u < 3u ? (beat_samples() * 3u) >> DIV_DOT[d - 10u] : div_samples(d);
     return s < 16u ? 16u : s >= DLY_LEN ? DLY_LEN - 1u : s;
+}
+
+/* The separate Filter Delay runs at half rate to save CPU and RAM. Its three
+ * divisions are 1/16, 1/8 and dotted 1/8; all fit the 8192-sample line at 134 BPM. */
+static uint32_t filter_delay_samples(void)
+{
+    uint32_t t = (uint32_t)song.g[G_DRLVL], q = beat_samples(), s;
+    if (t == 1u) s = q / 8u;             /* 1/16 at 22.05 kHz */
+    else if (t == 2u) s = q / 4u;        /* 1/8 */
+    else if (t == 3u) s = (q * 3u) / 8u; /* dotted 1/8 */
+    else return 0u;                     /* OFF */
+    return s < 8u ? 8u : s >= FDLY_LEN ? FDLY_LEN - 1u : s;
 }
 
 /* ROOM (G_RTYPE 0): 4 damped combs + 2 allpasses (Freeverb-like, mono), added to out */
@@ -642,14 +659,45 @@ static __attribute__((noinline)) void rev_switch(const int32_t *rev_in, int32_t 
     fx.rtype = (uint8_t)rt;
 }
 
+/* Filter Delay: one feedback/filter update per pair of 44.1 kHz samples.
+ * Kept out of the audio IRQ's hot loop; its own target budget is audited separately. */
+static __attribute__((noinline)) void filter_delay_block(const int32_t *in, int32_t *wet, uint32_t n,
+                                                           uint32_t fdlen, uint32_t fdt, int32_t fdfb)
+{
+    uint32_t i;
+    if (fx.fdly_time != fdt || fx.fdly_len != fdlen) {
+        fx.fdly_time = (uint8_t)fdt;
+        fx.fdly_len = (uint16_t)fdlen;
+        fx.fdly_w = fx.fdly_fill = 0;
+        fx.fdly_lp = 0;
+    }
+    if (!fdlen)
+        return;
+    for (i = 0; i + 1u < n; i += 2u) {
+        int32_t z = fx.fdly_fill >= fdlen ?
+            fdly_buf[(fx.fdly_w - fdlen) & (FDLY_LEN - 1u)] : 0;
+        int32_t fdy;
+        fx.fdly_lp += mulq15(z - fx.fdly_lp, 16000);
+        fdly_buf[fx.fdly_w & (FDLY_LEN - 1u)] =
+            (int16_t)clamp((in[i] >> 2) + (in[i + 1u] >> 2) +
+                           mulq15(fx.fdly_lp, fdfb), -32768, 32767);
+        fx.fdly_w++;
+        if (fx.fdly_fill < fdlen) fx.fdly_fill++;
+        fdy = mulq15(z * 2, 13107);
+        wet[i] += fdy;
+        wet[i + 1u] += fdy;
+    }
+}
+
 /* process the three buses for one block; sends in, wet stereo-equal out */
 static void fx_buses(const int32_t *cho_in, const int32_t *dly_in, const int32_t *rev_in, int32_t *wet,
                      uint32_t n)
 {
-    uint32_t i, dl = delay_samples();
+    uint32_t i, dl = delay_samples(), fdlen = filter_delay_samples();
     int32_t fb = song.g[G_DFDBK] * 230, col = 2000 + song.g[G_DCOLOR] * 240;
     int32_t dmix = song.g[G_DMIX] * 258;
     int32_t cdepth = song.g[G_CDEPTH] * 6, rt;
+    uint32_t fdt = (uint32_t)song.g[G_DRLVL];
     uint32_t cinc = LFO_INC[song.g[G_CRATE] & 127] / CTL;
     if (pf.ew1 && fb < THR_FB)
         fb += mulq16(THR_FB - fb, (uint32_t)pf.ew1 << 1);   /* ECHO THROW (perform.c): more feedback while held, 0.7
@@ -676,6 +724,8 @@ static void fx_buses(const int32_t *cho_in, const int32_t *dly_in, const int32_t
         y += mulq15(x << 1, dmix);
         wet[i] = y;
     }
+    /* The original Delay bus above remains independent and unchanged. */
+    filter_delay_block(dly_in, wet, n, fdlen, fdt, song.g[G_DRREV] * 278);
     rt = song.g[G_RTYPE];
     rt = rt == 1 || rt == 2 ? rt : 0;
     hl.side = 0;

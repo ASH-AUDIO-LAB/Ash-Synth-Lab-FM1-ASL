@@ -268,7 +268,16 @@ static uint64_t phrase_child(uint32_t k)
 
 static void test_off(void)
 {
-    uint64_t h0 = phrase_child(0), h1 = phrase_child(1), h2 = phrase_child(2);
+    uint64_t h0, h1, h2;
+    puts("mod: off-matrix phrase 1/3 — baseline"); fflush(stdout);
+    h0 = phrase_child(0);
+    puts("mod: off-matrix phrase 1/3 — complete"); fflush(stdout);
+    puts("mod: off-matrix phrase 2/3 — inert slots"); fflush(stdout);
+    h1 = phrase_child(1);
+    puts("mod: off-matrix phrase 2/3 — complete"); fflush(stdout);
+    puts("mod: off-matrix phrase 3/3 — active slots"); fflush(stdout);
+    h2 = phrase_child(2);
+    puts("mod: off-matrix phrase 3/3 — complete"); fflush(stdout);
     check("slots that do nothing: bit-identical to the matrix off", h0 && h0 == h1);
     check("an active matrix changes the sound, and leaves no modulated value in p[]", h2 && h2 != h0);
 }
@@ -828,12 +837,18 @@ static int demos(const char *dir)
 int main(int argc, char **argv)
 {
     test_engine_control_contract();
+    fflush(stdout);
     test_off();
+    fflush(stdout);
     test_math();
+    fflush(stdout);
     test_midi();
+    fflush(stdout);
     test_cost();
+    fflush(stdout);
     if (argc > 1)
         check("demos written", demos(argv[1]));
+    fflush(stdout);
     printf("%s\n", bad ? "MOD MATRIX TEST FAILED" : "mod matrix test passed");
     return bad != 0;
 }

@@ -2,7 +2,7 @@ name: Build FM-1 firmware
 
 on:
   push:
-    branches: [main, ash-synth-lab/next-batch, ash-sample-quantizer-tests]
+    branches: [main, ash-synth-lab/next-batch, ash-sample-quantizer-tests, fix/phys-daisysp-parity-candidate, ash-synth-lab/filter-delay]
   pull_request:
     branches: [main, ash-synth-lab/next-batch]
   workflow_dispatch:
@@ -121,16 +121,32 @@ jobs:
           VERBOSE: "1"
           GOLDEN_UPDATE: ${{ ((github.event_name == 'workflow_dispatch' && inputs.update_golden) || (github.event_name == 'push' && contains(github.event.head_commit.message, '[golden-candidate]'))) && '1' || '0' }}
           DAISYSP: ${{ github.workspace }}/vendor/DaisySP
+          STRING_DIAG: "1"
+          STRING_C8_REF_DIAG: "1"
         run: |
           export JIELI_TOOLCHAIN="$HOME/.jieli/toolchain"
           export AC79_SDK="$HOME/fw-AC79_AIoT_SDK"
           sh tests/run_tests.sh
 
+      - name: Publish UI validation reports
+        if: ${{ always() && (hashFiles('build/ui_new/report.txt') != '' || hashFiles('build/ui_fm4/report.txt') != '') }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: ASL-ui-validation-reports
+          path: |
+            build/ui_new/report.txt
+            build/ui_new/align.txt
+            build/ui_new/text_audit.tsv
+            build/ui_fm4/report.txt
+            build/ui_fm4/align.txt
+            build/ui_fm4/text_audit.tsv
+          if-no-files-found: ignore
+          retention-days: 7
       - name: Publish target disassembly for budget audit
         if: ${{ always() && hashFiles('build/felucca.dis') != '' }}
         uses: actions/upload-artifact@v4
         with:
-          name: Felucca-target-disassembly
+          name: ASL-target-disassembly
           path: build/felucca.dis
           if-no-files-found: warn
           retention-days: 7
@@ -138,13 +154,13 @@ jobs:
         if: ${{ always() && ((github.event_name == 'workflow_dispatch' && inputs.update_golden) || (github.event_name == 'push' && contains(github.event.head_commit.message, '[golden-candidate]'))) }}
         uses: actions/upload-artifact@v4
         with:
-          name: Felucca-golden-candidate
+          name: ASL-golden-candidate
           path: tests/golden.txt
           if-no-files-found: error
           retention-days: 7
 
       - name: Publish PHYS audio demos for listening review
-        if: ${{ always() && ((github.event_name == 'workflow_dispatch' && inputs.update_golden) || (github.event_name == 'push' && contains(github.event.head_commit.message, '[golden-candidate]'))) && hashFiles('build/phys_demo/**') != '' }}
+        if: ${{ always() && hashFiles('build/phys_demo/**') != '' }}
         uses: actions/upload-artifact@v4
         with:
           name: ASL-PHYS-audio-review
@@ -152,10 +168,15 @@ jobs:
           if-no-files-found: warn
           retention-days: 7
 
+      - name: Brand ASH SYNTH LAB installer
+        run: |
+          cp build/felucca.fwsc build/ASH_SYNTH_LAB_FM1.fwsc
+          sha256sum build/ASH_SYNTH_LAB_FM1.fwsc
+
       - name: Publish installable firmware
         uses: actions/upload-artifact@v4
         with:
-          name: Felucca-FM1-fwsc
-          path: build/felucca.fwsc
+          name: ASH-SYNTH-LAB-FM1-fwsc
+          path: build/ASH_SYNTH_LAB_FM1.fwsc
           if-no-files-found: error
           retention-days: 30

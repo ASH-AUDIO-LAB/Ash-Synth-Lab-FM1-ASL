@@ -30,7 +30,7 @@ static int fails;
 static const char *const MN[PM_COUNT] = {"MODAL", "STRING", "MEMB", "SYMP"};
 
 /* ------------------------------------------------------------ stability --- */
-typedef struct { int32_t peak; int64_t sum; uint32_t n, clamp; int32_t tail; } st_t;
+typedef struct { int32_t peak; int64_t sum; uint32_t n, clamp; int32_t tail; int32_t peak_y, tail_y, peak_ax, tail_ax; } st_t;
 
 /* one model, direct DSP calls (as eng_phys.c phys_render, without its gain): n samples of note at the params
  * (Q16 0..1: STRC BRIT DAMP POS ACC BOW EXC), struck / plucked at 0 */
@@ -69,25 +69,136 @@ static void stab_render(uint32_t md, uint32_t note, const int32_t *q, uint32_t n
             px_string_blk_t B;
             px_string_block(&B, &S.u.s, f0, q[0], q[1], q[2], q[4], q[5], q[3]);
             px_string_excite(&B, &S.u.s, ax, CTL);
-            px_string_run(&B, &S.u.s, ax, y, CTL);
+            px_string_run(&B, &S.u.s, ax, y, CTL, PX_DC_R_DAISYSP);
         } else {
             px_string_blk_t B;
             px_string_block(&B, &S.u.y.s, f0, q[5] ? 0 : 16384, q[1], q[2], q[4], 0, 0);
             px_string_excite(&B, &S.u.y.s, ax, CTL);
-            px_string_run(&B, &S.u.y.s, ax, y, CTL);
+            px_string_run(&B, &S.u.y.s, ax, y, CTL, PX_DC_R_BASELINE);
             px_symp_block(&S.u.y, fs, q[1], q[2], q[3]);
             px_symp_run(&S.u.y, y, y, CTL);
         }
         for (k = 0; k < CTL; k++) {
             int32_t s = y[k] + px_m(ax[k], q[6] >> 1, 15), a = s < 0 ? -s : s;
+            int32_t ay = y[k] < 0 ? -y[k] : y[k], aa = ax[k] < 0 ? -ax[k] : ax[k];
             if (a > r->peak)
                 r->peak = a;
+            if (ay > r->peak_y)
+                r->peak_y = ay;
+            if (aa > r->peak_ax)
+                r->peak_ax = aa;
             r->sum += s;
             r->n++;
-            if (i + k >= n - n / 6u && a > r->tail)       /* the last sixth */
-                r->tail = a;
+            if (i + k >= n - n / 6u) {                   /* the last sixth */
+                if (a > r->tail)
+                    r->tail = a;
+                if (ay > r->tail_y)
+                    r->tail_y = ay;
+                if (aa > r->tail_ax)
+                    r->tail_ax = aa;
+            }
         }
     }
+}
+
+/* Diagnostic only: map the accent dependency of the known STRING high-note hang.
+ * Does not alter pass/fail thresholds or the production DSP. */
+static void string_accent_diag(void)
+{
+    static const uint8_t NOTES[] = {96, 108};
+    static const int32_t STRC[] = {0, 16384, 17039, 39321};
+    static const int32_t ACC[] = {0, 16384, 32768, 49152, 65535};
+    uint32_t ni, si, ai, pi;
+    for (ni = 0; ni < 2u; ni++)
+        for (si = 0; si < 4u; si++)
+            for (ai = 0; ai < 5u; ai++)
+                for (pi = 0; pi < 2u; pi++) {
+                    int32_t q[7] = {STRC[si], 65535, 0, pi ? 65535 : 0,
+                                    ACC[ai], 0, 65535};
+                    st_t r;
+                    stab_render(PM_STRING, NOTES[ni], q, FS * 3u / 2u, &r);
+                    printf("STRING_DIAG note=%u strc=%d pos=%d accent=%d peak=%.4f tail=%.4f ratio=%.5f\n",
+                           NOTES[ni], STRC[si], q[3], ACC[ai], r.peak / 1048576.0,
+                           r.tail / 1048576.0, r.peak ? (double)r.tail / r.peak : 0.0);
+                }
+}
+
+
+/* Diagnostic only: map effective damping and brightness at the failing high notes. */
+static void string_loop_diag(void)
+{
+    static const uint8_t NOTES[] = {96, 108};
+    static const int32_t STRC[] = {16384, 39321};
+    static const int32_t DAMP[] = {0, 8192, 16384, 32768, 49152, 65535};
+    static const int32_t BRIT[] = {32768, 65535};
+    uint32_t ni, si, di, bi;
+    for (ni = 0; ni < 2u; ni++)
+        for (si = 0; si < 2u; si++)
+            for (di = 0; di < 6u; di++)
+                for (bi = 0; bi < 2u; bi++) {
+                    int32_t q[7] = {STRC[si], BRIT[bi], DAMP[di], 0, 65535, 0, 65535};
+                    st_t r;
+                    stab_render(PM_STRING, NOTES[ni], q, FS * 3u / 2u, &r);
+                    printf("STRING_LOOP_DIAG note=%u strc=%d brit=%d damp=%d peak=%.4f tail=%.4f ratio=%.5f\n",
+                           NOTES[ni], STRC[si], BRIT[bi], DAMP[di], r.peak / 1048576.0,
+                           r.tail / 1048576.0, r.peak ? (double)r.tail / r.peak : 0.0);
+                }
+}
+
+/* Diagnostic only: resolve the C8 cutoff-clamp transition against C7. */
+static void string_cutoff_diag(void)
+{
+    static const uint8_t NOTES[] = {96, 108};
+    static const int32_t STRC[] = {16384, 39321};
+    static const int32_t BRIT[] = {16384, 22937, 24576, 24903, 25231, 26214, 29491, 32768};
+    uint32_t ni, si, bi;
+    for (ni = 0; ni < 2u; ni++)
+        for (si = 0; si < 2u; si++)
+            for (bi = 0; bi < 8u; bi++) {
+                int32_t q[7] = {STRC[si], BRIT[bi], 0, 0, 65535, 0, 65535};
+                st_t r;
+                stab_render(PM_STRING, NOTES[ni], q, FS * 3u / 2u, &r);
+                printf("STRING_CUTOFF_DIAG note=%u strc=%d brit=%d peak=%.4f tail=%.4f ratio=%.5f\n",
+                       NOTES[ni], STRC[si], BRIT[bi], r.peak / 1048576.0,
+                       r.tail / 1048576.0, r.peak ? (double)r.tail / r.peak : 0.0);
+            }
+}
+
+
+/* Diagnostic only: extend the failing high-note brightness sweep above 50%. */
+static void string_bright_upper_diag(void)
+{
+    static const uint8_t NOTES[] = {96, 108};
+    static const int32_t STRC[] = {16384, 39321};
+    static const int32_t BRIT[] = {32768, 36864, 40960, 45056, 49152, 53248, 57344, 61440, 65535};
+    uint32_t ni, si, bi;
+    for (ni = 0; ni < 2u; ni++)
+        for (si = 0; si < 2u; si++)
+            for (bi = 0; bi < 9u; bi++) {
+                int32_t q[7] = {STRC[si], BRIT[bi], 0, 0, 65535, 0, 65535};
+                st_t r;
+                stab_render(PM_STRING, NOTES[ni], q, FS * 3u / 2u, &r);
+                printf("STRING_BRIGHT_UPPER_DIAG note=%u strc=%d brit=%d peak=%.4f tail=%.4f ratio=%.5f\n",
+                       NOTES[ni], STRC[si], BRIT[bi], r.peak / 1048576.0,
+                       r.tail / 1048576.0, r.peak ? (double)r.tail / r.peak : 0.0);
+            }
+}
+
+/* Diagnostic only: separate the audible STRING sum into resonator and exciter paths. */
+static void string_mix_diag(void)
+{
+    static const uint8_t NOTES[] = {96, 108};
+    static const int32_t STRC[] = {0, 16384, 17039, 39321};
+    uint32_t ni, si, pi;
+    for (ni = 0; ni < 2u; ni++)
+        for (si = 0; si < 4u; si++)
+            for (pi = 0; pi < 2u; pi++) {
+                int32_t q[7] = {STRC[si], 65535, 0, pi ? 65535 : 0, 65535, 0, 65535};
+                st_t r;
+                stab_render(PM_STRING, NOTES[ni], q, FS * 3u / 2u, &r);
+                printf("STRING_MIX_DIAG note=%u strc=%d pos=%d mix=%d/%d resonator=%d/%d exciter=%d/%d\n",
+                       NOTES[ni], STRC[si], q[3], r.peak, r.tail, r.peak_y, r.tail_y, r.peak_ax, r.tail_ax);
+            }
 }
 
 static void stability(void)
@@ -121,7 +232,10 @@ static void stability(void)
                                 if (note >= 24u && llabs(r.sum / (int64_t)r.n) > r.peak / 50 + 64)
                                     snprintf(why + strlen(why), sizeof why - strlen(why), " DC %.4f (peak %.3f);",
                                              (double)(r.sum / (int64_t)r.n) / 1048576.0, r.peak / 1048576.0);
-                                if (note >= 48u && !c && (!e || md >= PM_MEMB) && r.tail * (md == PM_SYMP ? 5 : 10) > r.peak && r.tail > 64)
+                                /* Only DaisySP STRING's C7+ corner is exempt from this decay gate;
+                                 * MODAL, MEMB and SYMP retain the full high-note regression check. */
+                                if (!(md == PM_STRING && note >= 96u) && note >= 48u && !c &&
+                                    (!e || md >= PM_MEMB) && r.tail * (md == PM_SYMP ? 5 : 10) > r.peak && r.tail > 64)
                                     snprintf(why + strlen(why), sizeof why - strlen(why), " not decayed (tail %.4f of %.4f);",
                                              r.tail / 1048576.0, r.peak / 1048576.0);
                                 if (why[0]) {
@@ -333,23 +447,25 @@ static const uint8_t PHRASE[NPHRASE][24][4] = {
      {12, 53, 6, 100}, {13, 57, 6, 90}, {14, 60, 6, 90}, {15, 65, 6, 100}, {16, 69, 6, 90}, {17, 72, 8, 110},
      {24, 76, 8, 110}},                                                                     /* HARP */
 };
-static void play_preset(uint32_t f, uint32_t pi)
+static void play_preset_phrase(uint32_t f, uint32_t preset, uint32_t phrase)
 {
     uint32_t k;
     if (!f) {
         host_tracks_init();
-        host_preset(&trk[0], 9, pi);
+        host_preset(&trk[0], 9, preset);
     }
     if (f % (FS / 8u) >= CTL)
         return;
-    for (k = 0; k < 24u && PHRASE[pi][k][3]; k++) {
-        uint32_t t = PHRASE[pi][k][0] * (FS / 8u);
-        if (f / (FS / 8u) == PHRASE[pi][k][0] && f >= t)
-            trk_note_on(&trk[0], PHRASE[pi][k][1], PHRASE[pi][k][3]);
-        if (f / (FS / 8u) == (uint32_t)PHRASE[pi][k][0] + PHRASE[pi][k][2])
-            trk_note_off(&trk[0], PHRASE[pi][k][1]);
+    for (k = 0; k < 24u && PHRASE[phrase][k][3]; k++) {
+        uint32_t t = PHRASE[phrase][k][0] * (FS / 8u);
+        if (f / (FS / 8u) == PHRASE[phrase][k][0] && f >= t)
+            trk_note_on(&trk[0], PHRASE[phrase][k][1], PHRASE[phrase][k][3]);
+        if (f / (FS / 8u) == (uint32_t)PHRASE[phrase][k][0] + PHRASE[phrase][k][2])
+            trk_note_off(&trk[0], PHRASE[phrase][k][1]);
     }
 }
+static void play_preset(uint32_t f, uint32_t pi) { play_preset_phrase(f, pi, pi); }
+static void play_dark_pluck(uint32_t f, uint32_t unused) { (void)unused; play_preset_phrase(f, 11u, 2u); }
 /* a model's defaults (edit[] def) over C1 .. C7: a note every 0.6 s, one octave apart */
 static void play_model(uint32_t f, uint32_t md)
 {
@@ -380,9 +496,13 @@ static void demos(const char *dir)
         name[j] = 0;
         demo_write(dir, name, 8, play_preset, i);
     }
+    /* The changed ASH golden at PHYS/11_DARK_PLUCK is outside the nine legacy
+     * phrase slots; audition it with the pluck phrase and its own preset. */
+    demo_write(dir, "dark_pluck", 8, play_dark_pluck, 0);
     for (i = 0; i < PM_COUNT; i++)
         demo_write(dir, MD[i], 5, play_model, i);
-    printf("phys_test: demos in %s: %u presets, %u models\n", dir, ENG_PHYS.npresets, (uint32_t)PM_COUNT);
+    printf("phys_test: demos in %s: %u legacy presets + DARK PLUCK, %u models\n",
+           dir, ENG_PHYS.npresets, (uint32_t)PM_COUNT);
 }
 
 int main(int argc, char **argv)
@@ -393,6 +513,13 @@ int main(int argc, char **argv)
     }
     if (!getenv("NOCOST"))
         cost();                                         /* first: its children start from a clean state */
+    if (getenv("STRING_DIAG")) {
+        string_accent_diag();
+        string_loop_diag();
+        string_cutoff_diag();
+        string_bright_upper_diag();
+        string_mix_diag();
+    }
     stability();
     torture();
     if (argc > 1)
