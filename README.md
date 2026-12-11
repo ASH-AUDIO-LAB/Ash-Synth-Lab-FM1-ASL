@@ -1,38 +1,45 @@
-# Felucca
+# ASH SYNTH LAB
 
-[![License: GPL-3.0-only](https://img.shields.io/badge/license-GPL--3.0-only-blue.svg)](LICENSE)
+> **DEVELOPMENT VERSION — NOT FINAL / NOT A STABLE RELEASE**
+>
+> This repository is under active development. Builds from this repository are experimental and must not be presented or distributed as the final ASH SYNTH LAB firmware (GOLD). A build is only considered a release candidate when explicitly labelled as such, and only the validated GOLD release may be described as the final version.
 
-Felucca is open-source custom synthesizer firmware for the **M-VAVE FM-1**.
+**ASH AUDIO LAB — independent firmware project for the M-VAVE FM-1**
 
-## ASH AUDIO LAB — ASH SYNTH LAB
+ASH SYNTH LAB is an independent custom firmware project built on the open-source Felucca firmware.
 
-This repository contains the independent **ASH SYNTH LAB** project by **ASH AUDIO LAB**, built on Felucca for the M-VAVE FM-1.
+- **Brand:** ASH AUDIO LAB
+- **Firmware:** ASH SYNTH LAB
+- **Sound-design identity:** ASH ([Instagram](https://instagram.com/ash_techno))
+- **Hardware target:** M-VAVE FM-1
+- **Upstream firmware:** [Hügelton Instruments / Felucca](https://github.com/hugelton/Felucca)
 
-- Artist / project identity: **ASH** ([`@ash_techno`](https://instagram.com/ash_techno)).
-- Musical direction: dark hypnotic techno, hardgroove, tribal textures, basses, stabs and evolving sequences.
-- Firmware base: [Hügelton Instruments / Felucca](https://github.com/hugelton/Felucca). Original copyright notices, third-party notices and licences remain in force.
-- Current implementation, verified build state and hardware limitations: [ASH_SYNTH_LAB.md](ASH_SYNTH_LAB.md).
+This project focuses on dark hypnotic techno, hardgroove, tribal textures, deep basses, metallic stabs and evolving sequences. Sound profiles and presets are original designs; commercial instruments and artists are sonic references only.
 
-ASH sound profiles are original designs using the synthesis engines already present in Felucca. Commercial instruments are sonic references only; no proprietary code, samples or factory presets are copied.
+## Development status
 
-## Install
+This repository is the development home of ASH SYNTH LAB. Experimental builds are not automatically stable releases. Do not install a development build unless its release notes explicitly identify it as suitable for your FM-1 and include recovery instructions.
 
-Use the upstream [Felucca web installer](https://hugelton.github.io/Felucca/) only for builds explicitly documented as compatible. **Do not install an experimental ASH build until its matching release and recovery instructions are published.** Back up projects and presets before changing firmware.
+Before installing any firmware:
+- Make a complete backup of the device.
+- Keep a known-good stock recovery package available.
+- Read the matching release notes and hardware compatibility notes.
 
-## Resources
+A successful software build does not by itself certify operation on physical FM-1 hardware.
 
-- [Upstream web editor](https://hugelton.github.io/Felucca/webapp/editor/)
-- [Upstream browser demo](https://hugelton.github.io/Felucca/webapp/try/)
-- [Manual and release notes](https://github.com/hugelton/Felucca/wiki/Home)
-- [Building from source](BUILDING.md)
-- [ASH SYNTH LAB implementation status](ASH_SYNTH_LAB.md)
+## Project resources
 
-The firmware uses [Felucca-Engines](https://github.com/hugelton/Felucca-Engines) (MIT) and [felucca-bsp](https://github.com/hugelton/felucca-bsp) (MPL-2.0). Their licences remain applicable.
+- [ASH SYNTH LAB implementation notes](ASH_SYNTH_LAB.md)
+- [Build instructions](BUILDING.md)
+- [Upstream Felucca project](https://github.com/hugelton/Felucca)
+- [Upstream manual and release notes](https://github.com/hugelton/Felucca/wiki/Home)
 
-## Development and licensing
+## Credits and licensing
 
-ASH SYNTH LAB targets the M-VAVE FM-1 only. Preserve the upstream storage, sequencer, MIDI and hardware behaviour unless a change is separately tested and documented. Sound-bank work must not alter flash layout, JEDEC handling, bootloader or update behaviour.
+ASH SYNTH LAB is an independent modification based on **Felucca**, which is distributed under **GPL-3.0-only**. The original Felucca copyright notices, GPL terms, third-party notices and applicable component licences must be preserved. Modified versions must be identified as modified versions. See [LICENSE](LICENSE), [CREDITS.md](CREDITS.md) and [LICENSING.md](LICENSING.md).
 
-Felucca is GPL-3.0-only. Preserve upstream copyright and third-party licence notices and identify modifications. M-VAVE and FM-1 are trademarks of their respective owners; this independent project is not affiliated with or endorsed by M-VAVE.
+The firmware also uses components with their own licences, including [Felucca-Engines](https://github.com/hugelton/Felucca-Engines) (MIT) and [felucca-bsp](https://github.com/hugelton/felucca-bsp) (MPL-2.0).
 
-Copyright (C) 2026 Leo Kuroshita (@kurogedelic), Hügelton Instruments. ASH contributions and branding are identified separately.
+M-VAVE and FM-1 are trademarks of their respective owners. ASH SYNTH LAB is an independent project and is not affiliated with, endorsed by or supported by M-VAVE.
+
+**© 2026 ASH AUDIO LAB — ASH SYNTH LAB contributions and branding.**
