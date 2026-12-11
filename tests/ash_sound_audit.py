@@ -136,6 +136,11 @@ def audit_drum_bank(errors):
             errors.append(f"DRUM/{name}: FX sends must be four values in 0..127")
         if not -64 <= transpose <= 63 or mono not in (0, 1) or not 0 <= pattern <= 15:
             errors.append(f"DRUM/{name}: invalid transpose, voice mode or phrase index")
+    category_source = Path("firmware/src/category.c").read_text(encoding="utf-8")
+    category_match = re.search(r'"([D]+)"\\s*,\\s*/\\*\\s*10 DRUM', category_source)
+    if category_match is None or len(category_match.group(1)) != len(entries):
+        actual = len(category_match.group(1)) if category_match else 0
+        errors.append(f"DRUM: category map has {actual} entries for {len(entries)} model kits")
     print(f"DRUM: {len(entries)} model kits, {len(set(vectors))} unique parameter vectors")
 
 
