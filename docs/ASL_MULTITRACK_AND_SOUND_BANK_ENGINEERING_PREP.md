@@ -15,10 +15,10 @@ Status: engineering preparation only. This document records source-verified cons
 
 1. Inventory every array, loop, bit mask, MIDI channel map, UI selector, track-index clamp, engine-state pool, audio render path, song/chain structure and save/load format that assumes four parts.
 2. Introduce a versioned project format for eleven tracks. Preserve FUN1–FUN7 readers and add explicit migration tests. Do not enlarge a buffer or change `NPART` without recalculating the complete flash/RAM layout.
-3. Separate track count from sounding voice count. Keep the eight-voice shared pool initially; benchmark voice stealing, fairness and priority with eight active sequencers.
+3. Separate track count from sounding voice count. Keep the eight-voice shared pool initially; benchmark voice stealing, fairness and priority with eleven active sequencers.
 4. Calculate RAM budget at 4/11 tracks, including engine memory, track structs, step arrays, MIDI/automation state, EQ and effects. Include worst-case stack and ISR headroom.
 5. Calculate flash/project-slot budget for four vs eleven track patterns and motion data. FUN7 is a frozen four-track format; create a new versioned format for eleven tracks and preserve FUN1–FUN7 readers.
-6. Only after host tests pass, benchmark 11-track worst-case audio on the FM-1. Consider 12/16 metadata/sequencer tracks only after 8 is stable; distinguish sequencer tracks from simultaneously sounding voices.
+6. Only after host tests pass, benchmark 11-track worst-case audio on the FM-1. Consider 12/16 metadata/sequencer tracks only after 11 is stable; distinguish sequencer tracks from simultaneously sounding voices.
 7. Keep the 4-track release candidate isolated until the expanded architecture is tested. No unverified multiptrack build should replace the known candidate.
 
 ### 2.1 First-pass source inventory (current four-track implementation)
