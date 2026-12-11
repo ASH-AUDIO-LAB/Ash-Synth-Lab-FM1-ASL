@@ -145,6 +145,7 @@ def main():
     sample_source = Path("tools/gen_samples.py").read_text(encoding="utf-8")
     found, errors = {}, []
     audit_sample_generator(sample_source, errors)
+    audit_drum_bank(errors)
     for match in ARRAY.finditer(source):
         bank, body = match.groups()
         if bank not in EXPECTED:
