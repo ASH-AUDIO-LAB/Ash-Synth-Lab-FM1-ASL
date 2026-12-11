@@ -9961,7 +9961,7 @@ static int test_home_tracks(void)
           tr_px(3 + TR_PX + 1, tr_y(0) + TR_SB - 2) == T_THEME;
     song.playing = 0;                                   /* stopped: T1 not selected, its first page */
     frame();
-    ok &= tr_px(tr_x(0), tr_y(0) + TR_SB - 3) == tc1 && tr_px(tr_x(4), tr_y(0) + TR_SB - 3) == T_THEME &&
+    ok &= tr_px(tr_x(0), tr_y(0) + TR_SB - 3) == tc1 && tr_px(tr_x(4), tr_y(0) + TR_SB - 3) == tc1 &&
           tr_px(3 + TR_PX + 1, tr_y(0) + TR_SB - 8) == T_THEME;
     song.sel = 0;                                       /* .. selected: its cursor's page (INK on THEME) */
     ui.cursor = 20; ui.bank = 1;
