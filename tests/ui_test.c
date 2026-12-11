@@ -9982,7 +9982,7 @@ static int test_home_tracks(void)
     {
         int32_t y = tr_y(3);
         ok &= tr_px(tr_x(0), y + TR_SB - 2) == tc4 && tr_px(tr_x(0), y + TR_SB - 7) == T_SURF &&
-              tr_px(tr_x(2), y + TR_SB - 2) == tc4 && tr_px(tr_x(2), y + TR_SB - 7) == T_THEME &&
+              tr_px(tr_x(2), y + TR_SB - 2) == tc4 && tr_px(tr_x(2), y + TR_SB - 7) == tc4 &&
               tr_px(tr_x(4), y + TR_SB - 2) == T_ACCENT && tr_px(tr_x(1), y + TR_SB - 1) == T_RAISE;
     }
     bad += check("1.3 HOME > TRACKS: DRUM hits as pads (two for two hits or more), an accented hit the accent", ok);
