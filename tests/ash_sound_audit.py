@@ -82,6 +82,57 @@ def audit_sample_generator(source, errors):
           f"{len(signatures)} unique parameter profiles, {len(sample_sets)} source-set slots")
 
 
+
+def audit_drum_bank(errors):
+    """Validate the original ASH model kits separately from the synth preset arrays."""
+    source = Path("firmware/src/eng_drum.c").read_text(encoding="utf-8")
+    match = re.search(r"static const preset_t\\s+DRUM_PRESETS\\[\\]\\s*=\\s*\\{([\\s\\S]*?)\\n\\};", source)
+    if match is None:
+        errors.append("DRUM: preset table missing")
+        return
+    entries = []
+    for line in match.group(1).splitlines():
+        if not re.match(r'^\\s*\\{"', line):
+            continue
+        item = ENTRY.match(line)
+        if item is None:
+            errors.append(f"DRUM: unparsed preset initializer: {line.strip()}")
+            continue
+        label, params, env, transpose, mono, fx, pattern = item.groups()
+        entries.append((label, split(params), numbers(env), int(transpose),
+                        int(mono), numbers(fx), int(pattern)))
+
+    if len(entries) != 10:
+        errors.append(f"DRUM: expected 10 presets (4 original + 6 ASH), found {len(entries)}")
+    names = [entry[0] for entry in entries]
+    vectors = [entry[1] for entry in entries]
+    if len(set(names)) != len(names):
+        errors.append("DRUM: duplicate preset name")
+    if len(set(vectors)) != len(vectors):
+        errors.append("DRUM: duplicate kit parameter vector")
+
+    allowed_kits = {"DRUM_KIT_E", "DK_DEEP", "DK_TIGHT", "DK_PERC"}
+    for name, params, env, transpose, mono, fx, pattern in entries:
+        if len(params) != 8 or params[0] not in allowed_kits:
+            errors.append(f"DRUM/{name}: expected an existing model kit and eight engine parameters")
+            continue
+        try:
+            values = [int(value) for value in params[1:]]
+        except ValueError:
+            errors.append(f"DRUM/{name}: non-numeric parameter outside the model-kit selector")
+            continue
+        if any(value < 0 or value > 127 for value in values):
+            errors.append(f"DRUM/{name}: engine parameter outside 0..127")
+        if len(env) != 4 or any(value < 0 or value > 127 for value in env):
+            errors.append(f"DRUM/{name}: ADSR must be four values in 0..127")
+        if len(fx) != 4 or any(value < 0 or value > 127 for value in fx):
+            errors.append(f"DRUM/{name}: FX sends must be four values in 0..127")
+        if not -64 <= transpose <= 63 or mono not in (0, 1) or not 0 <= pattern <= 15:
+            errors.append(f"DRUM/{name}: invalid transpose, voice mode or phrase index")
+    print(f"DRUM: {len(entries)} model kits, {len(set(vectors))} unique parameter vectors")
+
+
+
 def main():
     source = Path("firmware/src/engines.c").read_text(encoding="utf-8")
     sample_source = Path("tools/gen_samples.py").read_text(encoding="utf-8")
