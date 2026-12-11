@@ -5,7 +5,7 @@ Status: engineering preparation only. This document records source-verified cons
 ## 1. Source-verified hardware/software constraints
 
 - Current firmware defines `NPART=4`, `NTRK=NPART`, and `NSTEP=64` in `firmware/src/core.h`.
-- The current project format is FUN7. Its project storage is sized around four track records; `project.c` documents 332 spare bytes in the current 3372-byte project buffer. Four additional track records cannot fit in that spare area.
+- The retained FUN7 serialized layout is fixed at 3388 bytes (`PROJ_STORE_V7`, statically matched to the frozen FUN6-era struct size) and contains four track records. The current storage object is 3840 bytes for FUN10; that newer envelope is not a license to enlarge the historical FUN7 layout in place. Eight-track projects need a new versioned format and explicit migration tests.
 - `firmware/src/engines.c` allocates one `ENG_MEM_PART=12888` byte state region per part in the default build. Four parts reserve 51,552 bytes; eight would reserve 103,104 bytes (+51,552 bytes), before considering other RAM pools and stack/ISR headroom.
 - The voice allocator uses a shared total budget of `NVOICE=8` sounding voices across parts. Increasing track count must not be presented as increasing simultaneous polyphony.
 - The DRUM engine is already a synthesized/modelled 8-lane engine: KICK, SNARE, CLAP, closed hat, open hat, TOM, RIM and BELL. It includes STD and model-kit options (including DEEP, TIGHT and PERC). This is not a full sampled 808/909 WAV library.
@@ -17,7 +17,7 @@ Status: engineering preparation only. This document records source-verified cons
 2. Introduce a versioned project format for eight tracks. Preserve FUN1–FUN7 readers and add explicit migration tests. Do not enlarge a buffer or change `NPART` without recalculating the complete flash/RAM layout.
 3. Separate track count from sounding voice count. Keep the eight-voice shared pool initially; benchmark voice stealing, fairness and priority with eight active sequencers.
 4. Calculate RAM budget at 4/8 tracks, including engine memory, track structs, step arrays, MIDI/automation state, EQ and effects. Include worst-case stack and ISR headroom.
-5. Calculate flash/project-slot budget for four vs eight track patterns and motion data. Current FUN7 spare capacity is insufficient for four more complete track records.
+5. Calculate flash/project-slot budget for four vs eight track patterns and motion data. FUN7 is a frozen four-track format; create a new versioned format for eight tracks and preserve FUN1–FUN7 readers.
 6. Only after host tests pass, benchmark 8-track worst-case audio on the FM-1. Consider 12/16 metadata/sequencer tracks only after 8 is stable; distinguish sequencer tracks from simultaneously sounding voices.
 7. Keep the 4-track release candidate isolated until the expanded architecture is tested. No unverified multiptrack build should replace the known candidate.
 
@@ -28,7 +28,7 @@ The first source pass confirms that an eight-track change is cross-cutting; it i
 - `firmware/src/core.h`: `NPART=4`, `NTRK=NPART`, `NSTEP=64`; each track struct contains its own `NVOICE` voice slots. The audio allocator still enforces a shared total of eight simultaneously sounding voices across all parts.
 - `firmware/src/engines.c`: engine-state pools and ownership are allocated as `eng_mem[NPART]`; power-on engine defaults are a fixed `TRK_DEF[NPART][3]`.
 - `firmware/src/voice.c`: global voice allocation scans all parts and their voice slots; per-track spread and MIDI bend state also scale with `NTRK`.
-- `firmware/src/project.c`: every retained FUN project reader/writer has track-sized records, FM6 patch data, MIDI channel data and size/offset calculations tied to `NTRK`; the stored `parts` field is validated against the current `NPART`. The current FUN7 buffer has only 332 bytes spare, so eight-track records require a new versioned layout rather than an in-place enlargement.
+- `firmware/src/project.c`: every retained FUN project reader/writer has track-sized records, FM6 patch data, MIDI channel data and size/offset calculations tied to `NTRK`; the stored `parts` field is validated against the current `NPART`. The historical FUN7 layout is fixed at 3388 bytes and stores four track records; the current FUN10 storage object is 3840 bytes. Eight-track records require a new versioned layout and recalculated storage/flash budget, not an in-place FUN7 edit.
 - `firmware/src/seq.c` and `firmware/src/song_chain.c`: held-key state, last-note memory, MIDI grids, note ownership, per-track steps, section timing and chain slots are track-indexed. Some paths intentionally use `NPART` for audio parts and others use `NTRK` for sequencer/MIDI tracks; these distinctions must remain explicit.
 - `firmware/src/fx.c`, `motion.c`, `mod.c`, `settings_persist.c`: per-track EQ, insert state, CPU cost, automation, modulation and saved settings all allocate arrays by track count; the cross-core audio split also uses `NPART`.
 - `firmware/src/midi_control.c` and `midi_clock.c`: held-note ownership, channel routing and transport fan-out iterate across tracks/parts.
