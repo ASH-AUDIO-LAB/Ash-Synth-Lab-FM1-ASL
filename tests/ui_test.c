@@ -1547,20 +1547,15 @@ static int test_categories(void)
         ok &= track_cat(TSEL) == CAT_BASS;
     }
     bad += check("  the PRESETS knob steps through basses only (every engine), and round", ok && preset_pos(&total) == total - 1u);
-    turn(EN_K4, 20);
-    turn(EN_K4, -1);                                    /* ENGINE is the new last mode; step back to OTHER */
-    bad += check("  .. right to OTHER and no further (no wrap)", list_mode() == LIST_ENGINE - 1u && str_eq(list_name(list_mode()), "OTHER"));
-#if !FELUCCA_FM4                                           /* (DIGITAL's presets: OTHER's) */
-    {
-        track_t before = *TSEL;
-        ui.msg_t = 0;
-        turn(EN_PRESET, 1);
-        bad += check("  OTHER is empty (no factory sound): NO SOUNDS IN LIST, the sound stays",
-                     msg_is("NO SOUNDS IN LIST") && !memcmp(TSEL, &before, sizeof before));
-    }
-#endif
+    turn(EN_K4, 100);                                  /* walk to the last appended category */
+    bad += check("  .. right to the final category PERC (no wrap)", list_mode() == LIST_ENGINE - 1u &&
+                 str_eq(list_name(list_mode()), "PERC"));
     turn(EN_K4, 1);
-    bad += check("  LIST ENGINE: the final browser mode is explicit and labelled", list_mode() == LIST_ENGINE && str_eq(list_name(list_mode()), "ENGINE"));
+    bad += check("  LIST ENGINE: the final browser mode is explicit and labelled", list_mode() == LIST_ENGINE &&
+                 str_eq(list_name(list_mode()), "ENGINE"));
+    turn(EN_K4, 1);
+    bad += check("  LIST ENGINE stays at the end (no wrap)", list_mode() == LIST_ENGINE &&
+                 str_eq(list_name(list_mode()), "ENGINE"));
     {   /* the settings: the category's byte, unknown = none; FAV clears it */
         persist_t p;
         list_set(1u + CAT_PAD);
