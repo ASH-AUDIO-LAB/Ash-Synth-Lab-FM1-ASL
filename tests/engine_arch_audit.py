@@ -42,6 +42,7 @@ def main():
     slice_engine = read("firmware/src/eng_slice.c")
     adpcm = read("firmware/src/eng_adpcm.c")
     drum_engine = read("firmware/src/eng_drum.c")
+    track_colors = read("firmware/src/track_colors.h")
     engines = read("firmware/src/engines.c")
 
     # SAMPLE: validate the offset before subtracting it from data_len; avoid
@@ -178,6 +179,14 @@ def main():
         edit = re.search(r"\.edit\s*=\s*\{([\s\S]*?)\n\s*\}", desc)
         if edit is None or len(re.findall(r"^\s*\{", edit.group(1), re.M)) != 8:
             errors.append(f"{label}: expected exactly eight editable engine controls")
+
+    # The prepared UI identity palette must cover all eleven requested tracks,
+    # even while the current audio renderer remains four-part.
+    palette_count = re.search(r"#define\s+ASL_TRACK_COUNT\s+11u", track_colors)
+    palette = re.search(r"ASL_TRACK_COLOR_RGB565\[ASL_TRACK_COUNT\]\s*=\s*\{([\s\S]*?)\};", track_colors)
+    palette_values = [int(x, 16) for x in re.findall(r"0x([0-9A-Fa-f]+)u", palette.group(1))] if palette else []
+    if not palette_count or len(palette_values) != 11 or len(set(palette_values)) != 11:
+        errors.append("track identity: expected eleven distinct RGB565 palette entries")
 
     drum = re.search(r"static const engine_t\s+ENG_DRUM\s*=\s*\{([\s\S]*?)\n\};", drum_engine)
     if drum is None or not all(re.search(rf"\.{field}\s*=", drum.group(1)) for field in ("name", "edit", "note_on", "render")):
