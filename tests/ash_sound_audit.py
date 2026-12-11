@@ -90,7 +90,8 @@ def audit_drum_bank(errors):
     if match is None:
         errors.append("DRUM: preset table missing")
         return
-    defaults = re.search(r"^#define\s+DRUM_KIT_E\s+\{([^}]*)\}", source, re.M)
+    core = Path("firmware/src/core.h").read_text(encoding="utf-8")
+    defaults = re.search(r"^#define\s+DRUM_KIT_E\s+\{([^}]*)\}", core, re.M)
     if defaults is None:
         errors.append("DRUM: legacy default kit vector missing")
         return
