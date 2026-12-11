@@ -21,6 +21,23 @@ Status: engineering preparation only. This document records source-verified cons
 6. Only after host tests pass, benchmark 8-track worst-case audio on the FM-1. Consider 12/16 metadata/sequencer tracks only after 8 is stable; distinguish sequencer tracks from simultaneously sounding voices.
 7. Keep the 4-track release candidate isolated until the expanded architecture is tested. No unverified multiptrack build should replace the known candidate.
 
+### 2.1 First-pass source inventory (current four-track implementation)
+
+The first source pass confirms that an eight-track change is cross-cutting; it is not a one-line constant change:
+
+- `firmware/src/core.h`: `NPART=4`, `NTRK=NPART`, `NSTEP=64`; each track struct contains its own `NVOICE` voice slots. The audio allocator still enforces a shared total of eight simultaneously sounding voices across all parts.
+- `firmware/src/engines.c`: engine-state pools and ownership are allocated as `eng_mem[NPART]`; power-on engine defaults are a fixed `TRK_DEF[NPART][3]`.
+- `firmware/src/voice.c`: global voice allocation scans all parts and their voice slots; per-track spread and MIDI bend state also scale with `NTRK`.
+- `firmware/src/project.c`: every retained FUN project reader/writer has track-sized records, FM6 patch data, MIDI channel data and size/offset calculations tied to `NTRK`; the stored `parts` field is validated against the current `NPART`. The current FUN7 buffer has only 332 bytes spare, so eight-track records require a new versioned layout rather than an in-place enlargement.
+- `firmware/src/seq.c` and `firmware/src/song_chain.c`: held-key state, last-note memory, MIDI grids, note ownership, per-track steps, section timing and chain slots are track-indexed. Some paths intentionally use `NPART` for audio parts and others use `NTRK` for sequencer/MIDI tracks; these distinctions must remain explicit.
+- `firmware/src/fx.c`, `motion.c`, `mod.c`, `settings_persist.c`: per-track EQ, insert state, CPU cost, automation, modulation and saved settings all allocate arrays by track count; the cross-core audio split also uses `NPART`.
+- `firmware/src/midi_control.c` and `midi_clock.c`: held-note ownership, channel routing and transport fan-out iterate across tracks/parts.
+- `firmware/src/ui.c`, `ui_input.c`, `ui_graph.c`, `ui_draw.c`: UI state, pattern signatures, meters, piano-roll/grid views, HOME/MIXER and EQ titles have track-indexed state.
+- `firmware/src/ui_layer.c`: the current GLO mute gesture is explicitly mapped to black keys 1–4, and the `B_NOTE[NTRK]` initializer contains exactly four note names. This is a confirmed hard-coded four-track keyboard assumption; do not expand or repurpose it until the physical modifier/key gesture is agreed.
+- `firmware/src/perform.c`: the live-performance stereo buffer and mute-gain state scale with `NTRK`; memory and latency need to be measured after expansion.
+
+This inventory is a first pass across the main audio, persistence, sequencing, MIDI, effects and UI paths. Before implementation, the remaining firmware sources and all host/target tests still need a full search for fixed track indices, four-element initializers, bit masks, project-size constants and assumptions hidden behind helper macros.
+
 ## 3. Sound-bank content plan — original ASH patches
 
 The artist names below are creative reference labels only. Every patch must be original synthesis/parameter design, not copied presets, samples or an assertion of endorsement.
