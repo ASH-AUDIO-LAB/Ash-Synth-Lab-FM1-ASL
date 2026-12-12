@@ -2246,7 +2246,7 @@ function makeMockDevice(opt = {}) {
         b(a[0]); b(u ? 1 : 0); b(u ? u.engine : 0); s(u ? u.name : "");
         for (let i = 0; i < P_COUNT; i++) v(u ? u.p[i] : 0);
         const grid = !!(u && u.grid);
-        const pair = (i) => grid ? hitsEnc(...u.grid[i]) : (u && u.pattern[i] ? [...u.pattern[i], 0] : [0, 0, 0]);
+        const pair = (i) => grid ? hitsEnc(...((u.grid[i] || [0, 0]))) : (u && u.pattern[i] ? [...u.pattern[i], 0] : [0, 0, 0]);
         for (let i = 0; i < UP.LEGACY_PAT; i++) { const x = pair(i); b(x[0]); b(x[1]); }
         b(grid ? 1 : 0);
         for (let i = 0; i < UP.LEGACY_PAT; i++) b(pair(i)[2] || 0);
