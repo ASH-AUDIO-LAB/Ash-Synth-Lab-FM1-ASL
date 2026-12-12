@@ -17,7 +17,7 @@
  *   black keys   by name, in both octaves: F# cursor left, G# SPACE, A# cursor right, C# DELETE (the character
  *                before the cursor; held: repeats, as the arrows do), D# ABC / 123.
  *   KNOB 1       the cursor; KNOB 2 the character at the cursor (SPACE A..Z 0..9 - . _ / # +; at the end: a new one).
- *   KNOB 3       (1.2, Discussion #90) USER: the sound's category (BASS LEAD PAD PLUCK KEYS DRUM FX OTHER, category.c),
+ *   KNOB 3       (1.2, Discussion #90) USER: the sound's category (sound families, artist-inspiration folders and drum/percussion types; category.c),
  *                shown in the field's title row and written with the name (PRESETS > LIST filters by it); it starts at
  *                the slot's own (a rename) or the sound's (a save: its user preset's, its factory preset's).
  *                PROJECT: a random name, a new one each detent (an adjective and a noun, NM_RA / NM_RB; the field
