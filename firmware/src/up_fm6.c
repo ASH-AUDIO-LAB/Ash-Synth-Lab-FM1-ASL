@@ -164,8 +164,8 @@ static int upf_retag_legacy(void)
                 upf.e[k].tag = next;
                 changed = 1;
             }
+            *r = tmp;                    /* keep the legacy marker until its matching patch is present */
         }
-        *r = tmp;
     }
     return (int)changed;
 }
