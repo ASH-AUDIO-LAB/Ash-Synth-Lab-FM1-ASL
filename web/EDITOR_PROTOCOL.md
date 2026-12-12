@@ -19,8 +19,16 @@ selected. The v1-v3 commands are byte for byte as before; v4 is asked for with b
 
 **v5 (the drum grid):** a step also holds lane hits and their accents (see "v5: the drum grid" below).
 `STEP_GET` / `STEP_SET` / `TRACK_STEP` replies get 3 more bytes, `STEP_SET` / `TRACK_STEP` take them
-optionally, and `UP_GET` / `UP_PUT` carry a user preset's 16-step grid after its pattern. Every
-earlier byte is where it was; an editor that reads the first bytes of a reply keeps working.
+optionally, and `UP_GET` / `UP_PUT` carry a user preset's drum grid.
+
+**64-step user presets (INFO tag `64 01 40`):** `UP_STORE` saves all 64 steps. `UP_GET` keeps the
+legacy first 16 pairs, then sends kind, 16 high bytes, category, marker 64, the remaining 48 pairs and
+their 48 high bytes. `UP_PUT` accepts both the old 16-step frame (the remaining steps become rests)
+and this extended frame. Older editors can still read the first page; the web editor sends the extension
+only when INFO advertises it. The on-flash bank uses 235-byte records (3,768 bytes per 16-slot bank);
+old 192-byte records are migrated in place, preserving their parameters, names, categories and first
+16 steps. Note steps use 12-bit packing; each drum step uses 13-bit base-3 packing to retain all eight
+lane-hit and per-lane accent states. The two banks remain below the 3,840-byte storage-object limit.
 
 **v7 (motion, chance, backup, 89 parameters):** a step gets a chance byte after its hits. `MOTION` (64) reads
 and edits a track's recorded knob moves. `BACKUP_LIST` / `BACKUP_GET` / `BACKUP_PUT` (65-67) read and
@@ -208,9 +216,9 @@ at 1..3 and hides 6 5 8: what it sets still plays the right kit, and the device 
 | 14 SMP_ERASE | slot | slot, rc (erases the whole slot, ~1 s) |
 | 15 SMP_INFO | — | slots, slot KiB, then per slot: zone count (0 = empty), name string, data KiB |
 | 16 UP_LIST | start, count (1..16) | start, count, total slots, then per slot: used (0/1), engine, name string ("" if unused); 1.2: then one category byte per slot listed (below; 0 if unused) |
-| 17 UP_GET | slot | slot, used, engine, name, P_COUNT × v14, 16 × (note, flags), then (v5) kind (0 a note pattern, 1 a drum grid) and for kind 1 16 × hi; 1.2: then the category |
-| 18 UP_PUT | slot, engine, name, P_COUNT × v14, 16 × (note, flags) [, kind 0 or 1, 16 × hi (v5) [, category (1.2)]] | slot, rc (0 ok, 1 args, 2 flash). Writes flash: allow 1 s |
-| 19 UP_STORE | slot, name | slot, rc. Stores the current sound: engine, parameters, the first 16 sequencer steps as the pattern (TIE steps → flag 4) |
+| 17 UP_GET | slot | slot, used, engine, name, P_COUNT × v14, 16 × low pairs, kind, 16 × hi, category, marker 64, 48 × low pairs, 48 × hi (64-step tag); legacy readers can stop after the first page |
+| 18 UP_PUT | slot, engine, name, P_COUNT × v14, 16 × low pairs, kind, 16 × hi, category, marker 64, 48 × low pairs, 48 × hi (64-step tag); legacy 16-step frames are still accepted | slot, rc (0 ok, 1 args, 2 flash). Writes flash: allow 1 s |
+| 19 UP_STORE | slot, name | slot, rc. Stores the current sound: engine, parameters and all 64 sequencer steps (TIE steps → flag 4) |
 | 20 UP_LOAD | slot | slot, rc (0 ok, 1 empty/invalid). Applies its sound (not its pattern; the steps stay) |
 | 21 UP_ERASE | slot | slot, rc |
 | 22 WATCH | on (0/1; v4: 3 = also `TRACK_CHANGED`) | on (0/1; v4 firmware: 3 when 3 was asked for). While on, the device pushes cmds 23, 24, 26 (and 32 with bit 1) |
@@ -280,13 +288,14 @@ is not required.
 ## v2: user presets
 
 A user preset = engine (0..NENGINES−1), name (1..12 chars, ASCII 32..126; the device shows it upper
-case), all P_COUNT instrument parameters (v14 each, the same order as `DUMP`), and a 16-step pattern:
-16 × (note 0..127 (0 = rest), flags: 1 accent, 2 slide, 4 tie, 8 | 16 the ratchet − 1 (firmware with `52 01`;
-before, 0: x1, and such firmware drops those bits when it loads the pattern)). Loading one applies the engine and
+case), all P_COUNT instrument parameters (v14 each, the same order as `DUMP`), and a 64-step pattern.
+Melodic steps store note 0..127 (0 = rest) and flags 1 accent, 2 slide, 4 tie, 8 | 16 ratchet − 1;
+DRUM steps store eight lane-hit bits and eight per-lane accent bits. Loading one applies the engine and
 the parameters of the sound, as a factory preset (the track's own parameters, the steps and LEN stay; see
 "Sound loads and undo"). The stored pattern is kept and returned by `UP_GET`; on the device SAVE > PHRASES
-lists it as "U07" and loads it, with the stored LEN (at most 16), DIV, SWING and GATE. The slots are
-numbered 0..31 (the device shows U01..U32).
+lists it as "U07" and loads it, with the stored LEN (1..64), DIV, SWING and GATE. A legacy 16-step preset
+is migrated with its first 16 steps preserved and the rest empty. The slots remain numbered 0..31
+(the device shows U01..U32).
 
 - `UP_LIST`: count is cut at 16 and at the last slot (start ≥ 32: count 0, no entries).
 - `UP_GET` of an empty slot has the same shape with used 0, engine 0, name "" and all values 0.
