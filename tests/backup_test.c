@@ -423,22 +423,33 @@ int main(void)
     reset();
     {
         static up_bank_legacy_t old;
+        static upf_t oldf;
+        uint8_t pk[FM6_PACKED];
+        uint32_t oldtag;
         memset(&old, 0, sizeof old);
         old.magic = UP_BANK_MAGIC; old.rsize = sizeof(up_rec_legacy_t); old.nslot = UP_PER_BANK;
-        old.r[0].used = UP_USED; old.r[0].ver = 4u; old.r[0].engine = ENGI_ANALOG; old.r[0].np = P_COUNT;
+        old.r[0].used = UP_USED; old.r[0].ver = 4u; old.r[0].engine = ENGI_FM6; old.r[0].np = P_COUNT;
         memcpy(old.r[0].name, "OLD BANK", 9);
         for (uint32_t i = 0; i < P_COUNT; i++) old.r[0].packed[i] = 64u;
         old.r[0].packed[UP_PMAX * 2u - 1u] = CAT_RENE_WISE;
         old.r[0].note[15] = 77u;
+        oldtag = up_legacy_tag(&old.r[0]);
         bad += check("legacy 192-byte preset bank backup restores and migrates",
                      put_all(6, &old, sizeof old, st_crc32(&old, sizeof old)) == 0 &&
                      up_bank[0].rsize == sizeof(up_rec_t) && up_used(0) && up_cat(0) == CAT_RENE_WISE &&
-                     up_rec(0)->name[0] == 'O' && !up_pat_empty(up_rec(0)));
+                     up_rec(0)->name[0] == 'O' && !up_pat_empty(up_rec(0)) &&
+                     (up_rec(0)->np & UP_NP_LEGACY_TAG));
         {
             uint8_t note, flags;
             up_pat_note_get(up_rec(0), 15, &note, &flags);
             bad += check("legacy backup migration preserves the first 16-step phrase", note == 77u);
         }
+        memset(&oldf, 0, sizeof oldf);
+        oldf.magic = UPF_MAGIC; oldf.ver = 1u; oldf.nslot = UP_SLOTS; oldf.used = 1u;
+        oldf.e[0].tag = oldtag;
+        bad += check("old FM6 patch backup restores and retags to the migrated record",
+                     put_all(9, &oldf, sizeof oldf, st_crc32(&oldf, sizeof oldf)) == 0 &&
+                     !(up_rec(0)->np & UP_NP_LEGACY_TAG) && upf_get(0, pk) == 0);
     }
     printf("backup test %s\n", bad ? "FAILED" : "passed");
     return bad != 0;
