@@ -807,7 +807,7 @@ async function editorGrid() {
     await rq(E.req.stepSet(i, { n: i === 2 ? 1 : 0, notes: [i === 2 ? 49 : 0, 0, 0, 0], time: i % 4 === 0 || i === 2 ? 0 : 2, flags: 0,
       vel: 0, hit: i % 4 === 0 ? 1 | (i === 0 ? 128 : 0) : 0, acc: i === 0 ? 128 : 0 }));
   }
-  await rq(E.req.stepSet(63, { n: 0, notes: [0, 0, 0, 0], time: 2, flags: 0, vel: 0, hit: 0x80, acc: 0x80 }));
+  await rq(E.req.stepSet(63, { n: 0, notes: [0, 0, 0, 0], time: 0, flags: 0, vel: 0, hit: 0x80, acc: 0x80 }));
   const cap = await E.capturePatch(rq, info, "MY BEAT");
   ok(cap.patch.grid && !cap.patch.pattern && cap.patch.grid[0][0] === 0x81 && cap.patch.grid[0][1] === 0x80 &&
      cap.patch.grid[2][0] === 0x80 && cap.patch.grid[1][0] === 0 && cap.patch.grid[4][0] === 1 && cap.patch.grid[63][0] === 0x80 && cap.patch.grid[63][1] === 0x80,
