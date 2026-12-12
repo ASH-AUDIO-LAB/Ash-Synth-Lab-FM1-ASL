@@ -155,6 +155,18 @@ def main():
         if values != expected_order:
             errors.append(f"engine order: expected {expected_order}, found {values}")
 
+    # LOFI's first five factory render names are part of the checked-in
+    # Golden identifiers. Keep their labels and order stable when adding banks.
+    lofi_bank = re.search(r"static const preset_t ASH_LOFI_PRESETS\\[\\]\\s*=\\s*\\{([\\s\\S]*?)\\n\\};", engines)
+    if lofi_bank is None:
+        errors.append("LOFI: ASH preset bank missing")
+    else:
+        lofi_names = re.findall(r'^\\s*\\{"([^"]+)"', lofi_bank.group(1), re.M)
+        if lofi_names[:5] != ["PULSE LD", "WAVE BASS", "ARP 8BIT", "WAVE LEAD", "STEP LEAD"]:
+            errors.append(f"LOFI: original Golden preset identifiers/order changed: {lofi_names[:5]}")
+        if len(lofi_names) != 24 or len(set(lofi_names)) != len(lofi_names):
+            errors.append(f"LOFI: expected 24 uniquely named presets, found {len(lofi_names)}")
+
     descriptors = {
         "ANALOG": ("ASH_ANALOG", engines), "PHASE": ("ASH_PHASE", engines),
         "LOFI": ("ASH_LOFI", engines), "SAMPLE": ("ENG_SAMPLE", sample_engine),
