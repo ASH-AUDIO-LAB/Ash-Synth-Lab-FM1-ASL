@@ -12,7 +12,7 @@ static const uint8_t ED_BK_IDS[13] = {0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 32, 33, 34};
 #define ED_BK_N ((uint32_t)sizeof ED_BK_IDS)
 #define ED_BK_MAX ((uint32_t)sizeof proj_wire_u.raw)
 #define ED_BK_RAW (proj_wire_u.raw)  /* reuse the existing serialized main-loop scratch */
-_Static_assert(sizeof proj_wire_u.raw >= sizeof(upf_t) && sizeof proj_wire_u.raw >= sizeof(fm6_bank_t), "backup staging");
+_Static_assert(sizeof proj_wire_u.raw >= sizeof(upf_t) && sizeof proj_wire_u.raw >= sizeof(fm6_bank_t) && sizeof proj_wire_u.raw >= sizeof(up_bank_t), "backup staging");
 static persist_t ed_bk_settings __attribute__((section(".pool")));
 static uint8_t ed_bk_valid, ed_bk_put, ed_bk_id, ed_bk_gen;
 static uint32_t ed_bk_len, ed_bk_crc, ed_bk_pos, ed_bk_ms, ed_bk_usb;
@@ -111,10 +111,14 @@ static uint32_t ed_bk_commit(void)
             p->lowcut > 2u || !leds_stored_ok(p->zoom) || !hold_stored_ok(p->bold) || p->favorites.filter > 1u || !ed_bk_panel_valid(&p->panel)) return 2;
         obj = OBJ_SETTINGS;
     } else if (ed_bk_id == 6u || ed_bk_id == 7u) {
-        const up_bank_t *p = (const up_bank_t *)raw;
-        if (ed_bk_len && (ed_bk_len != sizeof *p || p->magic != UP_BANK_MAGIC ||
-            p->rsize != sizeof(up_rec_t) || p->nslot != UP_PER_BANK)) return 2;
-        /* Unknown record versions remain inert bytes, preserving future/older bank data. */
+        if (ed_bk_len == sizeof(up_bank_t)) {
+            const up_bank_t *p = (const up_bank_t *)raw;
+            if (p->magic != UP_BANK_MAGIC || p->rsize != sizeof(up_rec_t) || p->nslot != UP_PER_BANK) return 2;
+        } else if (ed_bk_len == sizeof(up_bank_legacy_t)) {
+            const up_bank_legacy_t *p = (const up_bank_legacy_t *)raw;
+            if (p->magic != UP_BANK_MAGIC || p->rsize != sizeof(up_rec_legacy_t) || p->nslot != UP_PER_BANK) return 2;
+        } else if (ed_bk_len) return 2;
+        /* Legacy 192-byte banks are migrated by up_bank_check after restore. */
         obj = OBJ_UPRESET0 + ed_bk_id - 6u;
     } else if (ed_bk_id == 8u) {                    /* an older archive's FM6 bank: into the restored user presets */
         if (!ed_bk_len) return 0;
@@ -170,7 +174,7 @@ static uint32_t ed_bk_write(const uint8_t *a, uint32_t n)
         if (len > ED_BK_MAX || (a[1] == 0u && !proj_store_len(len)) ||
             (a[1] == 1u && len != sizeof(persist_t)) ||
             (a[1] >= 2u && a[1] <= 5u && len && !proj_store_len(len)) ||
-            ((a[1] == 6u || a[1] == 7u) && len && len != sizeof(up_bank_t)) ||
+            ((a[1] == 6u || a[1] == 7u) && len && len != sizeof(up_bank_t) && len != sizeof(up_bank_legacy_t)) ||
             (a[1] == 8u && len && len != sizeof(fm6_bank_t)) || (a[1] == 9u && len && len != sizeof(upf_t))) return 1;
         if (ed_flash_stop()) return 3;
         ed_bk_valid = 0; ed_bk_put = 1; ed_bk_id = a[1]; ed_bk_len = len; ed_bk_gen = ++proj_wire_gen;
