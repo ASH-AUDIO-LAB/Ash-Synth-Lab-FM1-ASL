@@ -9,7 +9,8 @@
  * other change of the record (UP_PUT from an editor that sends no patch, an erase, a restore of the banks, a power
  * cut between the record's write and this object's) leaves the record without one. Such a record loads as before
  * 1.0.3: SLOT F n -> that factory patch, OWN -> the init voice. The record's write comes first, this object's second
- * (up_store): a cut between them never gives a record another record's patch.
+ * (up_store): a cut between them never gives a record another record's patch. Legacy 192-byte record tags are
+ * retained in the unused tail of the migrated 64-step pattern and retagged here once the matching patch is present.
  *
  * The FM6 patch bank of 1.0..1.0.2 (OBJ_FM6BANK, 27 slots B1..B27 that SLOT 8..34 loaded; the editor's FM6 target
  * 1, backup id 8) is retired. Its patches move into the user presets that used them, once (upf_boot):
