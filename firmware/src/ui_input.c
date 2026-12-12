@@ -2092,15 +2092,12 @@ static void ui_input(void)
                                                          * letting go, LFO is held (MOMENTARY) or steps are held */
             for (k = (uint32_t)(s > 0 ? s : -s); k && !lay && !kq && !mom_down() && !lock_held(); k--)
                 page_turn(s);
-        } else if (glo || !(ui_prefs & PREF_BPM_LOCK)) {
+        } else if (glo) {
+            /* Tempo is deliberately NOT assigned to the SELECT encoder. Change it on HOME > CLOCK
+             * (KNOB 1), by tapping with GLO, or while holding GLO and turning SELECT. */
             song.g[G_BPM] = (int16_t)clamp(song.g[G_BPM] + accel(EN_SELECT, s, 200), GP[G_BPM].min, GP[G_BPM].max);
-            ui.bpm_t = 40;                              /* the header's BPM lights up; no message over the header */
-        } else {                                        /* MENU > BPM LOCK ON (#58): only with GLO held (and on HOME >
-                                                         * CLOCK, GLO's F4 TAP); a turn burst says so once */
-            if (!lock_ms || fm1_ms - lock_ms > 1000u)
-                ui_message("BPM LOCKED");
-            lock_ms = fm1_ms | 1u;
-        }
+            ui.bpm_t = 40;
+        } /* SELECT's default mode is OFF: accidental turns must never alter the tempo. */
     }
     for (k = 0; k < 4u && !kq; k++) {
         const page_t *pg = cur_page();
