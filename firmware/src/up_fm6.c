@@ -60,7 +60,7 @@ typedef struct {
     upf_ent_t e[UP_SLOTS];
 } upf_t;
 _Static_assert(sizeof(upf_t) == 3728u, "user preset FM6 patches layout (at most ST_PAYLOAD_MAX, 3840)");
-_Static_assert(sizeof(up_rec_t) == 192u && sizeof(((up_rec_t *)0)->name) == 12u, "upf_tag: the name at bytes 4..15");
+_Static_assert(sizeof(up_rec_t) == 235u && sizeof(((up_rec_t *)0)->name) == 12u, "upf_tag: the name at bytes 4..15");
 static upf_t upf __attribute__((section(".pool")));
 
 static int upf_valid(const upf_t *u) { return u->magic == UPF_MAGIC && u->ver == 1u && u->nslot == UP_SLOTS; }
@@ -139,6 +139,37 @@ static void upf_set(uint32_t k, const uint8_t *pk)
     upf.used |= 1u << k;
 }
 
+/* A migrated 16-step FM6 record carries its old 192-byte tag in the unused
+ * tail of its 64-step pattern. Retag the matching patch before releasing that
+ * marker; also recognize a tag made by upf_migrate during this same boot and
+ * the already-retagged value if power was lost before the preset bank rewrite. */
+static int upf_retag_legacy(void)
+{
+    uint32_t k, changed = 0;
+    for (k = 0; k < UP_SLOTS; k++) {
+        up_rec_t *r = up_rec(k), tmp;
+        uint32_t oldtag, current, next;
+        if (!(r->np & UP_NP_LEGACY_TAG))
+            continue;
+        oldtag = (uint32_t)r->pattern[100] | (uint32_t)r->pattern[101] << 8 |
+                 (uint32_t)r->pattern[102] << 16 | (uint32_t)r->pattern[103] << 24;
+        current = upf_tag(r);
+        tmp = *r;
+        tmp.np &= 127u;
+        memset(tmp.pattern + 100, 0, 4u);
+        next = upf_tag(&tmp);
+        if (upf_valid(&upf) && ((upf.used >> k) & 1u) &&
+            (upf.e[k].tag == oldtag || upf.e[k].tag == current || upf.e[k].tag == next)) {
+            if (upf.e[k].tag != next) {
+                upf.e[k].tag = next;
+                changed = 1;
+            }
+        }
+        *r = tmp;
+    }
+    return (int)changed;
+}
+
 /* the object to flash: 0 ok, 2 flash error, 3 no flash (kept in RAM). Its first write keeps the retired bank's
  * newest copy (see the top) */
 static int upf_save(void)
@@ -168,7 +199,7 @@ static uint32_t upf_migrate(const fm6_bank_t *b)
         int32_t s;
         if (!upf_fm6(k) || !upf_get(k, pk))
             continue;
-        s = up_value(r, r->np - 1u) - (int32_t)FM6_NFACTORY;   /* SLOT (P_E7): the record's last value */
+        s = up_value(r, up_np(r) - 1u) - (int32_t)FM6_NFACTORY;   /* SLOT (P_E7): the record's last value */
         if (s >= 0 && s < (int32_t)FM6_BANK_N && ((b->used >> s) & 1u)) {
             upf_set(k, b->v[s]);
             moved++;
@@ -181,16 +212,22 @@ static void upf_boot(void)                       /* up_boot, after the user pres
 {
 #if FELUCCA_FLASH
     st_hdr_t h;
-    if (flash_ok && st_load(OBJ_UPFM6, &upf, sizeof upf) == (int)sizeof upf && upf_valid(&upf))
+    if (flash_ok && st_load(OBJ_UPFM6, &upf, sizeof upf) == (int)sizeof upf && upf_valid(&upf)) {
+        if (upf_retag_legacy()) upf_save();
         return;
+    }
     upf_empty();
     if (flash_ok && st_current(OBJ_FM6BANK, &h) >= 0 && h.len == sizeof(fm6_bank_t) &&
         fm6_bank_valid((const fm6_bank_t *)st_buf)) {
         upf_migrate((const fm6_bank_t *)st_buf);   /* (st_buf holds the bank until upf_save) */
+        upf_retag_legacy();
         upf_save();
+    } else {
+        upf_retag_legacy();
     }
 #else
     upf_empty();
+    upf_retag_legacy();
 #endif
 }
 
