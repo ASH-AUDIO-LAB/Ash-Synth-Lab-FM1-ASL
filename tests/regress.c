@@ -479,7 +479,8 @@ static int chk_filter_delay(char *msg, uint32_t n)
 {
     enum { TEST_N = 22000 };
     static int32_t cho[TEST_N], dly[TEST_N], rev[TEST_N], wet[TEST_N];
-    uint32_t q, fd, both_filter, both_delay, original_only;
+    static const uint16_t TEMPOS[] = {134u, 138u, 140u, 144u};
+    uint32_t q, fd, both_filter, both_delay, original_only, tempo_ok = 1u, ti;
     host_tracks_init();
     song.g[G_BPM] = 134;
     song.g[G_CLOCK] = 0;
@@ -514,6 +515,23 @@ static int chk_filter_delay(char *msg, uint32_t n)
     fx_buses(cho, dly, rev, wet, TEST_N);
     original_only = q < TEST_N && wet[q] > 0 && wet[fd * 2u] == 0;
 
+    /* Check every supported project tempo, not only the 134 BPM buffer limit. */
+    for (ti = 0; ti < sizeof TEMPOS / sizeof TEMPOS[0]; ti++) {
+        uint32_t t16, t8, td;
+        song.g[G_BPM] = TEMPOS[ti];
+        q = beat_samples();
+        song.g[G_DRLVL] = 1;
+        t16 = filter_delay_samples();
+        song.g[G_DRLVL] = 2;
+        t8 = filter_delay_samples();
+        song.g[G_DRLVL] = 3;
+        td = filter_delay_samples();
+        if (t16 != q / 8u || t8 != q / 4u || td != (q * 3u) / 8u ||
+            t16 >= FDLY_LEN || t8 >= FDLY_LEN || td >= FDLY_LEN)
+            tempo_ok = 0u;
+    }
+    song.g[G_BPM] = 134;
+    q = beat_samples();
     song.g[G_DRLVL] = 1;
     fd = filter_delay_samples();
     {
@@ -522,10 +540,10 @@ static int chk_filter_delay(char *msg, uint32_t n)
         uint32_t t8 = filter_delay_samples();
         song.g[G_DRLVL] = 3;
         uint32_t td = filter_delay_samples();
-        snprintf(msg, n, "both buses: Filter Delay 1/16 echo %s, original quarter echo %s; original-only %s; divisions %u/%u/%u",
+        snprintf(msg, n, "both buses: Filter Delay 1/16 echo %s, original quarter echo %s; original-only %s; 134/138/140/144 BPM %s; divisions %u/%u/%u",
                  both_filter ? "present" : "missing", both_delay ? "present" : "missing",
-                 original_only ? "preserved" : "failed", t16, t8, td);
-        return both_filter && both_delay && original_only &&
+                 original_only ? "preserved" : "failed", tempo_ok ? "ok" : "failed", t16, t8, td);
+        return both_filter && both_delay && original_only && tempo_ok &&
                t16 == q / 8u && t8 == q / 4u && td == (q * 3u) / 8u;
     }
 }
