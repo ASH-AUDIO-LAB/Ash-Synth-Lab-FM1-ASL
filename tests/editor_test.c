@@ -632,12 +632,12 @@ static int fm6_patches(void)
     return bad;
 }
 
-/* UP_PUT -> UP_GET: every value round-trips through the v4 record (a byte each), negative ones too */
+/* UP_PUT -> UP_GET: parameters and the complete 64-step pattern round-trip, negative values too */
 static int user_preset_roundtrip(void)
 {
-    static uint8_t a[16 + 2u * P_COUNT + 32u + 18u];
+    static uint8_t a[16 + 2u * P_COUNT + 32u + 163u];
     int16_t want[P_COUNT], got[P_COUNT];
-    uint32_t k = 0, i, p, ok, n;
+    uint32_t k = 0, base_end, i, p, ok, n;
     int bad = 0;
     reset();
     a[k++] = 3; a[k++] = 0;                                /* slot U04, ANALOG */
@@ -655,9 +655,17 @@ static int user_preset_roundtrip(void)
         a[k++] = u & 127u; a[k++] = (u >> 7) & 127u;
     }
     for (i = 0; i < 16u; i++) { a[k++] = i & 1u ? 0u : (uint8_t)(48u + i); a[k++] = 0; }
+    base_end = k;
+    a[k++] = 0;                                      /* kind 0: melodic */
+    for (i = 0; i < 16u; i++) a[k++] = 0;            /* first-page high bytes */
+    a[k++] = CAT_RENE_WISE;
+    a[k++] = 64;
+    for (i = 16u; i < 64u; i++) { a[k++] = i == 63u ? 91u : 0u; a[k++] = i == 63u ? (SF_RATCH | SF_SLIDE) : 0u; }
+    for (i = 16u; i < 64u; i++) a[k++] = 0;
     request(ED_UP_PUT, a, k);
-    bad += check("UP_PUT stores a v4 record (no flash here: kept in RAM)",
-                 host_wire[6] != 1u && up_used(3) && up_rec(3)->ver == UP_VER);
+    bad += check("UP_PUT stores a 64-step record (no flash here: kept in RAM)",
+                 host_wire[6] != 1u && up_used(3) && up_version(up_rec(3)) == UP_VER &&
+                 up_cat(3) == CAT_RENE_WISE);
     up_values(up_rec(3), got);
     for (i = 0, ok = 1; i < P_COUNT; i++) ok &= got[i] == want[i];
     bad += check("UP_PUT keeps every value (PAN -20, FLT -40, min and max)", ok);
@@ -668,11 +676,15 @@ static int user_preset_roundtrip(void)
         ok &= (int32_t)(host_wire[p] | host_wire[p + 1] << 7) - 8192 == want[i];
     for (i = 0; i < 16u; i++, p += 2u)
         ok &= host_wire[p] == (i & 1u ? 0u : 48u + i);
-    bad += check("UP_GET returns the values and the pattern UP_PUT sent", ok);
-    bad += check("  .. then kind 0 and (1.2) the category: none sent, ANALOG's (OTHER)",
-                 host_wire[p] == 0u && host_wire[p + 1u] == CAT_OTHER && host_wire[p + 2u] == 0xF7);
-    {   /* 1.2 (Discussion #90): UP_PUT's category after the kind's 16 bytes; UP_LIST lists the categories after the slots */
-        uint32_t k0 = k;
+    ok &= host_wire[p] == 0u;                        /* kind 0 */
+    for (i = 0; i < 16u; i++) ok &= host_wire[p + 1u + i] == 0u;
+    ok &= host_wire[p + 17u] == CAT_RENE_WISE && host_wire[p + 18u] == 64u;
+    ok &= host_wire[p + 19u + 2u * 47u] == 91u &&
+          host_wire[p + 20u + 2u * 47u] == (SF_RATCH | SF_SLIDE) &&
+          host_wire[p + 163u] == 0xF7u;
+    bad += check("UP_GET returns all 64 steps, parameters and category", ok);
+    {   /* legacy 16-step UP_PUT remains accepted and pads the remaining 48 steps */
+        k = base_end;
         a[k++] = 0;
         for (i = 0; i < 16u; i++) a[k++] = 0;
         a[k++] = CAT_PAD;
@@ -684,7 +696,7 @@ static int user_preset_roundtrip(void)
         ok &= host_wire[6] == 1u && up_cat(3) == CAT_PAD;
         a[0] = 3;
         request(ED_UP_GET, a, 1);
-        ok &= host_wire[p] == 0u && host_wire[p + 1u] == CAT_PAD;
+        ok &= host_wire[p] == 0u && host_wire[p + 17u] == CAT_PAD && host_wire[p + 18u] == 64u;
         a[0] = 2; a[1] = 2;
         n = request(ED_UP_LIST, a, 2);
         ok &= host_wire[5] == 2u && host_wire[6] == 2u && host_wire[n - 3u] == 0u && host_wire[n - 2u] == CAT_PAD;
