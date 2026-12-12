@@ -48,6 +48,7 @@
 #define UP_USED 0xA5u
 #define UP_VER 6u                                /* 64-step note pattern */
 #define UP_VER_GRID 7u                           /* 64-step DRUM grid */
+#define UP_NP_LEGACY_TAG 0x80u                    /* migrated FM6 records carry their pre-64 tag until upf_boot */
 #define UP_BANK_MAGIC 0x31425055u                /* "UPB1" */
 typedef struct {
     uint8_t used, ver, engine, np;               /* ver low 3 bits = layout; high 5 bits = CAT_* */
@@ -85,6 +86,7 @@ static up_rec_t *up_rec(uint32_t k) { return &up_bank[k / UP_PER_BANK].r[k % UP_
 
 #include "category.c"
 static uint32_t up_version(const up_rec_t *r) { return r->ver & 7u; }
+static uint32_t up_np(const up_rec_t *r) { return r->np & 127u; }
 static uint32_t up_cat_of(const up_rec_t *r)
 {
     uint32_t c = r->ver >> 3;
@@ -98,12 +100,14 @@ static void up_set_cat(up_rec_t *r, uint32_t c)
 static int up_grid(const up_rec_t *r) { return up_version(r) == UP_VER_GRID; }
 static int up_valid(const up_rec_t *r)
 {
-    uint32_t ver = up_version(r), i, cat = r->ver >> 3;
+    uint32_t ver = up_version(r), i, cat = r->ver >> 3, np = up_np(r);
     if (!(r->used == UP_USED && (ver == UP_VER || ver == UP_VER_GRID ||
           (ver == 1u && r->engine == ENGI_PHYS)) && r->engine < NENGINES &&
-          r->np >= 8u && r->np <= UP_PARAM_BYTES && r->name[0] && cat < CAT_N))
+          np >= 8u && np <= UP_PARAM_BYTES && r->name[0] && cat < CAT_N))
         return 0;
-    for (i = 0; i < r->np; i++)
+    if ((r->np & UP_NP_LEGACY_TAG) && (r->engine != ENGI_FM6 || (ver != UP_VER && ver != UP_VER_GRID)))
+        return 0;
+    for (i = 0; i < np; i++)
         if (r->packed[i] > 191u)
             return 0;
     return 1;
@@ -143,12 +147,15 @@ static void up_pat_norm(uint8_t *note, uint8_t *flags)   /* tie: no note; rest: 
 }
 static void up_pat_note_set(up_rec_t *r, uint32_t i, uint8_t note, uint8_t flags)
 {
+    if ((r->np & UP_NP_LEGACY_TAG) && i >= 16u) return;
     up_pat_norm(&note, &flags);
     up_bits_put(r->pattern, i * 12u, 12u, (uint32_t)note | (uint32_t)(flags & 31u) << 7);
 }
 static void up_pat_note_get(const up_rec_t *r, uint32_t i, uint8_t *note, uint8_t *flags)
 {
-    uint32_t v = up_bits_get(r->pattern, i * 12u, 12u);
+    uint32_t v;
+    if ((r->np & UP_NP_LEGACY_TAG) && i >= 16u) { *note = *flags = 0; return; }
+    v = up_bits_get(r->pattern, i * 12u, 12u);
     *note = (uint8_t)(v & 127u);
     *flags = (uint8_t)(v >> 7);
     up_pat_norm(note, flags);
@@ -158,6 +165,7 @@ static void up_pat_note_get(const up_rec_t *r, uint32_t i, uint8_t *note, uint8_
 static void up_pat_grid_set(up_rec_t *r, uint32_t i, uint8_t hit, uint8_t acc)
 {
     uint32_t l, code = 0, mul = 1;
+    if ((r->np & UP_NP_LEGACY_TAG) && i >= 16u) return;
     acc &= hit;
     for (l = 0; l < 8u; l++) {
         uint32_t bit = 1u << l, digit = !(hit & bit) ? 0u : (acc & bit) ? 2u : 1u;
@@ -168,7 +176,9 @@ static void up_pat_grid_set(up_rec_t *r, uint32_t i, uint8_t hit, uint8_t acc)
 }
 static void up_pat_grid_get(const up_rec_t *r, uint32_t i, uint8_t *hit, uint8_t *acc)
 {
-    uint32_t l, code = up_bits_get(r->pattern, i * 13u, 13u);
+    uint32_t l, code;
+    if ((r->np & UP_NP_LEGACY_TAG) && i >= 16u) { *hit = *acc = 0; return; }
+    code = up_bits_get(r->pattern, i * 13u, 13u);
     *hit = *acc = 0;
     for (l = 0; l < 8u; l++) {
         uint32_t digit = code % 3u, bit = 1u << l;
@@ -193,10 +203,10 @@ static void up_migrate(up_rec_t *r)
 {
     int16_t e[8]; uint32_t k;
     if (!up_valid(r)) return;
-    for (k = 0; k < 8u; k++) e[k] = up_value(r, r->np - 8u + k);
+    for (k = 0; k < 8u; k++) e[k] = up_value(r, up_np(r) - 8u + k);
     if (drum_from_phys(r->engine, e) || drum_from_perc(r->engine, e)) {
         r->engine = ENGI_DRUM;
-        for (k = 0; k < 8u; k++) up_set_value(r, r->np - 8u + k, e[k]);
+        for (k = 0; k < 8u; k++) up_set_value(r, up_np(r) - 8u + k, e[k]);
         if (up_version(r) == 1u)
             r->ver = (uint8_t)((r->ver & 0xF8u) | UP_VER);
     }
@@ -217,6 +227,15 @@ static int16_t up_legacy_value(const up_rec_legacy_t *r, uint32_t i)
 {
     return r->ver >= 4u ? (int16_t)r->packed[i] - 64 : r->p[i];
 }
+static uint32_t up_legacy_tag(const up_rec_legacy_t *r)
+{
+    const uint8_t *b = (const uint8_t *)r;
+    uint32_t i, h = 2166136261u;
+    for (i = 0; i < sizeof *r; i++)
+        if (i < 4u || i >= 16u)
+            h = (h ^ b[i]) * 16777619u;
+    return h;
+}
 static void up_legacy_to_new(const up_rec_legacy_t *src, up_rec_t *dst)
 {
     uint32_t i, grid;
@@ -225,7 +244,7 @@ static void up_legacy_to_new(const up_rec_legacy_t *src, up_rec_t *dst)
         return;
     dst->used = UP_USED;
     dst->engine = src->engine;
-    dst->np = src->np;
+    dst->np = (uint8_t)(src->np | (src->engine == ENGI_FM6 ? UP_NP_LEGACY_TAG : 0u));
     memcpy(dst->name, src->name, sizeof dst->name);
     for (i = 0; i < src->np; i++)
         up_set_value(dst, i, up_legacy_value(src, i));
@@ -239,6 +258,13 @@ static void up_legacy_to_new(const up_rec_legacy_t *src, up_rec_t *dst)
             up_pat_grid_set(dst, i, src->note[i], src->flags[i]);
         else
             up_pat_note_set(dst, i, src->note[i], src->flags[i]);
+    }
+    if (src->engine == ENGI_FM6) {
+        uint32_t tag = up_legacy_tag(src);
+        dst->pattern[100] = (uint8_t)tag;
+        dst->pattern[101] = (uint8_t)(tag >> 8);
+        dst->pattern[102] = (uint8_t)(tag >> 16);
+        dst->pattern[103] = (uint8_t)(tag >> 24);
     }
     up_migrate(dst);
 }
@@ -292,8 +318,8 @@ static void up_bank_check(uint32_t b, int len)
 static void up_params(const up_rec_t *r, int16_t *out, const int16_t *def)
 {
     int16_t values[UP_PMAX * 2u];
-    for (uint32_t i = 0; i < r->np && i < NELEM(values); i++) values[i] = up_value(r, i);
-    params_by_count(out, values, r->np, def);
+    for (uint32_t i = 0; i < up_np(r) && i < NELEM(values); i++) values[i] = up_value(r, i);
+    params_by_count(out, values, up_np(r), def);
 }
 
 static int up_name_ok(const uint8_t *s, uint32_t n)   /* 1..12 printable ASCII */
@@ -320,6 +346,7 @@ static void up_name(uint32_t k, char *b)       /* upper case, 0-terminated: b ho
 static void up_pat_from(up_rec_t *r, const step_t *st, int grid)
 {
     uint32_t i;
+    r->np &= 127u;                         /* a fresh full 64-step pattern replaces any legacy tag trailer */
     memset(r->pattern, 0, sizeof r->pattern);
     r->ver = (uint8_t)((r->ver & 0xF8u) | (grid ? UP_VER_GRID : UP_VER));
     for (i = 0; i < 64u; i++) {
