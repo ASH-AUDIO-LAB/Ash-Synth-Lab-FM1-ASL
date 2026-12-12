@@ -1073,7 +1073,7 @@ function buildSlot(name, zonesIn) {
    Reading maps every parameter by its key, so a firmware with other ids (or more parameters) still gets
    the right values; parameters the file does not have are null (left at the engine default). Engines are
    matched by name. The old single-sound file ("felucca-patch" version 1, "Save to file") is read too. */
-const LIB = { FORMAT: "felucca-library", VERSION: 1 };
+const LIB = { FORMAT: "felucca-library", VERSION: 2 };
 
 /* parameter keys by id from the instrument DESCs */
 function paramKeys(pdesc, pe0, pcount) {
@@ -1162,7 +1162,7 @@ function libraryFile(kind, patches, ctx) {
     patches: patches.map((x) => {
       const c = cleanPatch(x);
       const o = { name: c.name, engine: c.engine, engineName: c.engineName || (ctx.engines || [])[c.engine] || "",
-        params: c.p, pattern: c.pattern, tags: c.tags, created: c.created, modified: c.modified };
+        params: c.p, pattern: c.pattern, category: c.category, tags: c.tags, created: c.created, modified: c.modified };
       if (c.grid) o.grid = c.grid;
       if (c.fm6) { o.fm6 = c.fm6; if (c.fm4) o.fm4 = c.fm4; }   /* an FM6 sound's own patch (a DIGITAL sound converted: and
                                                          the DIGITAL values) */
