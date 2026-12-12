@@ -1,47 +1,43 @@
 /* SPDX-License-Identifier: GPL-3.0-only
  * Copyright (C) 2026 Leo Kuroshita (@kurogedelic), Hügelton Instruments */
-/* User presets (editor protocol v2, cmds 16-21; the SAVE > USER page): 32
- * slots in two storage.c objects (OBJ_UPRESET0/1, A/B sectors at
- * 0xDC000..0xDFFFF), 16 records each, mirrored in RAM so browsing never
- * reads flash. A record: engine, name, the instrument parameters, a 16-step
- * pattern (factory PATTERNS[] format). An FM6 sound's patch is kept beside the record (up_fm6.c, since 1.0.3:
- * the record itself is unchanged). Loading one loads the sound only; its pattern
- * is offered by SAVE > PHRASES ("U07", up_pat_load). The format is unchanged.
+/* User presets: 32 slots in two storage.c objects (OBJ_UPRESET0/1, A/B sectors at
+ * 0xDC000..0xDFFFF), 16 records each, mirrored in RAM so browsing never reads flash.
+ * Current record versions 6/7 hold the engine, name, P_COUNT parameters and all 64
+ * sequencer steps. A 64-step melodic phrase uses 12 bits per step (7 note + 5 flags);
+ * a DRUM grid uses 13 bits per step, a base-3 code for each lane's off / hit / accented
+ * hit state. That preserves all eight lane hits and independent accents in 104 bytes.
  *
- * Versions: a bank whose magic, record size or slot count differ reads as
- * empty; so does a record with another layout version. A record keeps np =
- * the P_COUNT it was stored with; when that differs from today's it is
- * mapped by count: its last 8 values are P_E0..P_E7, the first np - 8 are
- * P_LEVEL.. in order, and parameters it does not have take their defaults.
- * That holds as long as common parameters are only ever added just before
- * P_E0 (else bump UP_VER and translate). Version 1 (before 1.0) has the
- * same layout; only its PHYS MODEL 2 meant DUST, which up_values loads as
- * MODAL bowed (eng_phys.c phys_legacy). A record of PHYS MODEL 4 (DRUM, version 2
- * until the kit became the DRUM engine) is that engine: up_migrate rewrites it
- * in the RAM mirror when a bank is read and when UP_PUT sends one (core.h
- * drum_from_phys); flash keeps the old record until its bank is written again,
- * which stores the new one. No version bump: today's PHYS has no MODEL 4, so
- * such a record cannot be anything else, and older firmware keeps reading the bank.
- * A record of SAMPLE SET 4 (PERC, the GM kit, retired after 1.0.2) is migrated the same way to the DRUM engine
- * with its default kit (core.h drum_from_perc: its E values the kit's, the rest of the sound and its pattern as
- * stored; the GM notes play the same drums).
- * Version 3 (UP_VER_GRID, since the DRUM grid) is the same record with a drum grid as its pattern: note[i] is
- * step i's lane hits (bit l = lane l), flags[i] their accents. A DRUM track whose first 16 steps strike a
- * lane is stored so (its notes on their lanes); every other sound as version 2, which older firmware reads.
- * Older firmware shows a version 3 record as empty and keeps its bytes.
- * A note pattern keeps each step's RATCH in its flags (core.h SF_RATCH, 8 | 16; 0 = x1, every older record):
- * bits firmware before RATCH drops when it loads the pattern, so the record is the same version. A drum grid
- * has no room for it (its flags are the accents): it loads x1.
- * 1.2 (P_COUNT 103: LFO 2's SYNC TRIG POL, QUANTIZE): no version bump, records map by count as above (one of 99
- * gets the four at their defaults, which play as before); firmware before reads a record of 103 by count too (its
- * 91 parameters before P_E0 and the engine's 8: the four new ones are left out). A pattern keeps no step's NUDGE (core.h
- * SF_NUDGE: its bit 4 would read as the tie here): the step on its start.
- * SPREAD (P_SPRD, #148, before 1.2's release) made it P_COUNT 104 the same way: a record of 103 gets SPREAD 0.
- * 1.5: the INSERT (P_ITYPE .. P_IMIX), ANALOG's filter TYPE and ENV SYNC (P_FTYPE, P_ESYNC) made it 111 the same way:
- * a record of 104 gets the INSERT OFF, LP and OFF; 1.2 .. 1.4 read a record of 111 by count (the seven left out).
- * A record of engine 1 (DIGITAL, retired in 1.0) stays as it is (UP_PUT takes it too): its values are DIGITAL's,
- * and every load converts them to an FM6 sound with its own patch (ui.c fm4_apply, fm4_convert.c); lists count it
- * with FM6's (up_engine).
+ * The current record is 235 bytes: four header bytes, 12 name bytes, 114 parameter
+ * bytes (P_COUNT in this firmware), and 104 pattern bytes. Sixteen records plus the
+ * bank header occupy 3,768 of the 3,840 bytes available to each storage object. The
+ * static assertions below deliberately fail if P_COUNT or the record layout grows
+ * beyond that budget. The low three bits of ver are the layout version; its high five
+ * bits hold the append-only CAT_* category.
+ *
+ * A 1.0..1.8 bank used 192-byte records and 16-step note/grid patterns. When such a
+ * bank is read, it is migrated backwards in the RAM mirror to the 235-byte layout:
+ * names, parameter bytes, categories and the original first 16 steps are preserved;
+ * steps 17..64 become rests. The flash copy is not rewritten until the next preset
+ * save, so a power loss during migration cannot destroy the old bank. Legacy UP_PUT
+ * frames are also accepted and padded to 64 steps. FM6's own patch remains beside
+ * the user record (up_fm6.c); the record itself contains its engine parameters only.
+ *
+ * Parameters keep np = the P_COUNT they were stored with; when that differs from
+ * today's count, params_by_count maps them by count: the last 8 values are P_E0..P_E7,
+ * the first np - 8 are common parameters in order, and missing parameters take their
+ * defaults. Common parameters must continue to be added immediately before P_E0;
+ * otherwise bump the format and translate. Version 1 (before 1.0) has the same value
+ * layout; only PHYS MODEL 2 meant DUST, which up_values loads as MODAL bowed
+ * (eng_phys.c phys_legacy). PHYS MODEL 4 (DRUM, legacy versions 2/3) migrates to the
+ * DRUM engine (core.h drum_from_phys). SAMPLE SET 4 (PERC, the GM kit, retired after
+ * 1.0.2) migrates to DRUM's default kit (core.h drum_from_perc).
+ *
+ * Legacy note patterns keep TIE and RATCH flags; legacy grid patterns preserve the
+ * lane-hit and per-lane accent masks. Old grid versions 3 and 5 both migrate to
+ * version 7. A note pattern uses version 6. Version 1 PHYS records that still mean
+ * the old MODEL 2 remain marked version 1 so phys_legacy is applied on load.
+ * Engine 1 (retired DIGITAL) remains readable: its values are converted to FM6 with
+ * the patch kept alongside the record (fm4_convert.c / up_fm6.c).
  *
  * With -DUP_HOST (host test) only the part above #ifndef UP_HOST is built;
  * it needs nothing but core.h. */
