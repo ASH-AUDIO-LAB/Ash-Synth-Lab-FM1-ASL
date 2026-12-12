@@ -49,6 +49,9 @@
 #define UP_VER 6u                                /* 64-step note pattern */
 #define UP_VER_GRID 7u                           /* 64-step DRUM grid */
 #define UP_NP_LEGACY_TAG 0x80u                    /* migrated FM6 records carry their pre-64 tag until upf_boot */
+#ifndef ENGI_FM6
+#define ENGI_FM6 12u                             /* eng_fm6.c: append-only engine ID, also visible to UP_HOST tests */
+#endif
 #define UP_BANK_MAGIC 0x31425055u                /* "UPB1" */
 typedef struct {
     uint8_t used, ver, engine, np;               /* ver low 3 bits = layout; high 5 bits = CAT_* */
@@ -218,10 +221,11 @@ static int up_legacy_valid(const up_rec_legacy_t *r)
     if (!(r->used == UP_USED && r->ver >= 1u && r->ver <= 5u && r->engine < NENGINES &&
           r->np >= 8u && r->np <= (r->ver >= 4u ? UP_PMAX * 2u : UP_PMAX) && r->name[0]))
         return 0;
-    if (r->ver >= 4u)
+    if (r->ver >= 4u) {
         for (i = 0; i < r->np; i++) if (r->packed[i] > 191u) return 0;
-    else
+    } else {
         for (i = 0; i < r->np; i++) if (r->p[i] < -64 || r->p[i] > 127) return 0;
+    }
     return 1;
 }
 static int16_t up_legacy_value(const up_rec_legacy_t *r, uint32_t i)
