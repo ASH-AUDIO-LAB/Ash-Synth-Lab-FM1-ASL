@@ -517,7 +517,7 @@ static int chk_filter_delay(char *msg, uint32_t n)
 
     /* Check every supported project tempo, not only the 134 BPM buffer limit. */
     for (ti = 0; ti < sizeof TEMPOS / sizeof TEMPOS[0]; ti++) {
-        uint32_t t16, t8, td;
+        uint32_t t16, t8, td, div;
         song.g[G_BPM] = TEMPOS[ti];
         q = beat_samples();
         song.g[G_DRLVL] = 1;
@@ -529,6 +529,20 @@ static int chk_filter_delay(char *msg, uint32_t n)
         if (t16 != q / 8u || t8 != q / 4u || td != (q * 3u) / 8u ||
             t16 >= FDLY_LEN || t8 >= FDLY_LEN || td >= FDLY_LEN)
             tempo_ok = 0u;
+        /* Render all three divisions at each supported tempo as well: both
+         * the Filter Delay echo and the original quarter-note echo must land. */
+        for (div = 1u; div <= 3u; div++) {
+            song.g[G_DRLVL] = (int16_t)div;
+            fd = filter_delay_samples();
+            memset(&fx, 0, sizeof fx);
+            memset(dly_buf, 0, sizeof dly_buf);
+            memset(fdly_buf, 0, sizeof fdly_buf);
+            memset(wet, 0, sizeof wet);
+            fx_buses(cho, dly, rev, wet, TEST_N);
+            if (fd * 2u >= TEST_N || q >= TEST_N ||
+                wet[fd * 2u] <= 0 || wet[q] <= 0)
+                tempo_ok = 0u;
+        }
     }
     song.g[G_BPM] = 134;
     q = beat_samples();
