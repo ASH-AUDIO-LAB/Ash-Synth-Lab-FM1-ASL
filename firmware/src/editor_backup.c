@@ -124,12 +124,14 @@ static uint32_t ed_bk_commit(void)
         if (!ed_bk_len) return 0;
         if (ed_bk_len != sizeof(fm6_bank_t) || !fm6_bank_valid((const fm6_bank_t *)raw)) return 2;
         upf_migrate((const fm6_bank_t *)raw);
+        upf_retag_legacy();                       /* old preset records may carry the matching 192-byte tag */
         sync_reload = 1; ui.force = 1;
         return upf_save() == 2 ? 4u : 0u;
     } else if (ed_bk_id == 9u) {                    /* the user presets' FM6 patches (0: none) */
         const upf_t *u = (const upf_t *)raw;
         if (ed_bk_len && (ed_bk_len != sizeof *u || !upf_valid(u) || (u->used >> (UP_SLOTS - 1u) >> 1))) return 2;
         if (ed_bk_len) memcpy(&upf, raw, sizeof upf); else upf_empty();
+        upf_retag_legacy();                       /* bank 6/7 may have been restored before this patch bank */
         sync_reload = 1; ui.force = 1;
         return upf_save() == 2 ? 4u : 0u;           /* (a failed write keeps the restored RAM copy) */
     } else return 1;
