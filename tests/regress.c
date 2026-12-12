@@ -535,6 +535,7 @@ static int chk_filter_delay(char *msg, uint32_t n)
             song.g[G_DRLVL] = (int16_t)div;
             fd = filter_delay_samples();
             memset(&fx, 0, sizeof fx);
+            rev_clear();
             memset(dly_buf, 0, sizeof dly_buf);
             memset(fdly_buf, 0, sizeof fdly_buf);
             memset(wet, 0, sizeof wet);
