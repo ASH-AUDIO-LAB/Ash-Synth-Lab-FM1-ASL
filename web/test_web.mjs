@@ -637,13 +637,14 @@ async function editorLibrarian() {
   ok(b.total === 32 && b.slots.length === 32 && b.slots[1].used && b.slots[1].name === "GLASS BELL" && !b.slots[3].used
     && b.slots[31].slot === 31, "librarian: UP_LIST, 32 slots in 2 frames");
 
+  await rq(E.req.stepSet(63, { n: 1, notes: [73, 0, 0, 0], time: 0, flags: 0, vel: 100 }));
   const cap = (await E.capturePatch(rq, info, "acid test")).patch;
-  ok(cap.engine === 0 && cap.p.length === info.pcount && cap.pattern && cap.pattern[0][0] === 45 && cap.pattern[0][1] === 1,
-    "librarian: capture = DUMP + first 16 steps");
+  ok(cap.engine === 0 && cap.p.length === info.pcount && cap.pattern && cap.pattern.length === 64 && cap.pattern[0][0] === 45 && cap.pattern[0][1] === 1,
+    "librarian: capture = DUMP + 64-step pattern");
   let rc = await E.bank.put(rq, 10, cap);
   const g = await E.bank.get(rq, info, 10);
-  ok(rc === 0 && g.used && g.name === "acid test" && g.engine === 0 && eq(g.p, cap.p) && js(g.pattern) === js(cap.pattern),
-    "librarian: UP_PUT -> UP_GET round trip");
+  ok(rc === 0 && g.used && g.name === "acid test" && g.engine === 0 && eq(g.p, cap.p) && js(g.pattern) === js(cap.pattern) && g.pattern[63][0] === 73,
+    "librarian: 64-step UP_PUT -> UP_GET round trip");
   const bad = E.parse[C.UP_PUT](await rq(E.req.upPut(60, cap), { timeout: 2500, retries: 0 }));
   ok(bad.rc === 1, "librarian: UP_PUT to a slot past the bank -> rc 1");
   ok(E.upName("") === "PATCH" && E.upName("abcdefghijklmnop") === "abcdefghijkl" && E.upName("Bäss") === "Bss", "librarian: device names (ASCII, 1..12)");
@@ -786,7 +787,7 @@ async function editorLibrarian() {
 }
 
 /* v5: the DRUM grid. Steps carry lane hits and accents (3 bytes after vel); a user preset of a DRUM track holds a
-   16-step grid (UP_GET / UP_PUT kind 1); the steps page writes them as lane names */
+   64-step grid (UP_GET / UP_PUT kind 1); the steps page writes them as lane names */
 async function editorGrid() {
   const { m, rq, done } = attachMock({});
   const C = E.CMD;
@@ -806,13 +807,14 @@ async function editorGrid() {
     await rq(E.req.stepSet(i, { n: i === 2 ? 1 : 0, notes: [i === 2 ? 49 : 0, 0, 0, 0], time: i % 4 === 0 || i === 2 ? 0 : 2, flags: 0,
       vel: 0, hit: i % 4 === 0 ? 1 | (i === 0 ? 128 : 0) : 0, acc: i === 0 ? 128 : 0 }));
   }
+  await rq(E.req.stepSet(63, { n: 0, notes: [0, 0, 0, 0], time: 2, flags: 0, vel: 0, hit: 0x80, acc: 0x80 }));
   const cap = await E.capturePatch(rq, info, "MY BEAT");
   ok(cap.patch.grid && !cap.patch.pattern && cap.patch.grid[0][0] === 0x81 && cap.patch.grid[0][1] === 0x80 &&
-     cap.patch.grid[2][0] === 0x80 && cap.patch.grid[1][0] === 0 && cap.patch.grid[4][0] === 1,
-     "grid: capture of a DRUM track = its grid (a crash 49 on BELL)");
+     cap.patch.grid[2][0] === 0x80 && cap.patch.grid[1][0] === 0 && cap.patch.grid[4][0] === 1 && cap.patch.grid[63][0] === 0x80 && cap.patch.grid[63][1] === 0x80,
+     "grid: capture of a DRUM track = its full 64-step grid");
   const rc = await E.bank.put(rq, 14, cap.patch);
   const g = await E.bank.get(rq, info, 14);
-  ok(rc === 0 && g.grid && !g.pattern && JSON.stringify(g.grid) === JSON.stringify(cap.patch.grid), "grid: UP_PUT kind 1 -> UP_GET round trip");
+  ok(rc === 0 && g.grid && !g.pattern && JSON.stringify(g.grid) === JSON.stringify(cap.patch.grid) && g.grid[63][0] === 0x80, "grid: 64-step UP_PUT kind 1 -> UP_GET round trip");
   const put = E.req.upPut(14, cap.patch), saved = JSON.stringify(m.state.bank[14]);
   const base = put[1].length - 17;
   for (const bytes of [put[1].slice(0, -1), [...put[1], 0], [...put[1].slice(0, base), 2, ...Array(16).fill(0)]]) {
