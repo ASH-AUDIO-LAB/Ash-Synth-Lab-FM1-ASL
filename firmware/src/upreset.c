@@ -684,7 +684,7 @@ static uint32_t up_pat_rank(uint32_t slot)     /* ones that hold a pattern befor
     return n;
 }
 
-/* slot k's pattern -> track t's steps 1..16 (the rest cleared), with the record's LEN (at most 16), DIV,
+/* slot k's pattern -> track t's steps 1..64 (the rest cleared), with the record's LEN (1..64), DIV,
  * SWING and GATE; the sound stays (ui.c pat_load: the undo copy) */
 static void up_pat_load(track_t *t, uint32_t k)
 {
