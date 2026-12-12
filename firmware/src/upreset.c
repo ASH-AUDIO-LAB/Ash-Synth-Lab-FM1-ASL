@@ -46,117 +46,249 @@
  * With -DUP_HOST (host test) only the part above #ifndef UP_HOST is built;
  * it needs nothing but core.h. */
 #define UP_PER_BANK 16u
-#define UP_PMAX 72u                              /* room for P_COUNT to grow */
+#define UP_PMAX 72u                              /* legacy 16-bit value capacity */
+#define UP_PARAM_BYTES 114u                      /* P_COUNT in the 1.8 layout */
+#define UP_PATTERN_BYTES 104u                    /* 64 x 13-bit grid, or 64 x 12-bit note pattern */
 #define UP_USED 0xA5u
-#define UP_VER 4u                                /* 2 since 1.0; 1 is read too (PHYS MODEL 2 was DUST) */
-#define UP_VER_GRID 5u                           /* 2 with a drum grid as the pattern (see the top) */
+#define UP_VER 6u                                /* 64-step note pattern */
+#define UP_VER_GRID 7u                           /* 64-step DRUM grid */
 #define UP_BANK_MAGIC 0x31425055u                /* "UPB1" */
 typedef struct {
-    uint8_t used, ver, engine, np;               /* UP_USED, UP_VER, engine, P_COUNT when stored */
+    uint8_t used, ver, engine, np;               /* ver low 3 bits = layout; high 5 bits = CAT_* */
     char name[12];                               /* ASCII 32..126, 0-padded (no 0 when 12 long) */
-    union { int16_t p[UP_PMAX]; uint8_t packed[UP_PMAX * 2u]; };
-    uint8_t note[16], flags[16];                 /* note 0 = rest; flags 1 accent, 2 slide, 4 tie, SF_RATCH
-                                                  * (UP_VER_GRID: lane hits, their accents) */
+    uint8_t packed[UP_PARAM_BYTES];              /* value + 64, in P_* order */
+    uint8_t pattern[UP_PATTERN_BYTES];           /* 64 x 12-bit notes, or 64 x 13-bit base-3 drum steps */
 } up_rec_t;
 typedef struct {
     uint32_t magic;
     uint16_t rsize, nslot;
     up_rec_t r[UP_PER_BANK];
 } up_bank_t;
-_Static_assert(sizeof(up_rec_t) == 192, "user preset record layout");
-_Static_assert(P_COUNT <= UP_PMAX * 2u && P_COUNT < 128, "user preset record: P_COUNT");
+/* Frozen 1.0..1.8 bank layout. A bank is migrated in-place, from its last
+ * record backwards, so a larger destination record never overwrites a source
+ * record which has not yet been copied. */
+typedef struct {
+    uint8_t used, ver, engine, np;
+    char name[12];
+    union { int16_t p[UP_PMAX]; uint8_t packed[UP_PMAX * 2u]; };
+    uint8_t note[16], flags[16];
+} up_rec_legacy_t;
+typedef struct {
+    uint32_t magic;
+    uint16_t rsize, nslot;
+    up_rec_legacy_t r[UP_PER_BANK];
+} up_bank_legacy_t;
+_Static_assert(sizeof(up_rec_legacy_t) == 192u, "legacy user preset record layout");
+_Static_assert(sizeof(up_rec_t) == 235u, "64-step user preset record layout");
+_Static_assert(sizeof(up_bank_legacy_t) == 3080u, "legacy user preset bank layout");
+_Static_assert(sizeof(up_bank_t) == 3768u && sizeof(up_bank_t) <= 3840u, "64-step user preset bank fits one storage object");
+_Static_assert(P_COUNT <= UP_PARAM_BYTES && P_COUNT < 128, "user preset record: P_COUNT");
 static up_bank_t up_bank[UP_SLOTS / UP_PER_BANK] __attribute__((section(".pool")));   /* (main loop only) */
 
 static up_rec_t *up_rec(uint32_t k) { return &up_bank[k / UP_PER_BANK].r[k % UP_PER_BANK]; }
 
-/* 1.2 (Discussion #90): the sound's category (category.c CAT_*) in the record's last byte, packed[UP_CAT_AT]: a
- * version 4 / 5 record's values take np = P_COUNT (< 128) of its 144 bytes and nothing reads the others (up_valid
- * neither), so every record of before holds 0 there (CAT_NONE: listed by its engine, cat_of_engine) and firmware
- * before keeps the byte (a bank is written whole) without reading it: no format change, no version bump. A record of
- * versions 1..3 (a 16-bit value in every pair) has none; giving it one (a rename) rewrites it as version 4 / 5 when its
- * values fit a byte (up_to_v4; not a version 1 PHYS sound, whose MODEL 2 means DUST) */
-#define UP_CAT_AT (UP_PMAX * 2u - 1u)
 #include "category.c"
+static uint32_t up_version(const up_rec_t *r) { return r->ver & 7u; }
 static uint32_t up_cat_of(const up_rec_t *r)
 {
-    uint32_t c = r->ver >= 4u && r->np <= UP_CAT_AT ? r->packed[UP_CAT_AT] : 0u;
-    return c && c < CAT_N ? c : cat_of_engine(r->engine);
+    uint32_t c = r->ver >> 3;
+    return c < CAT_N ? c : cat_of_engine(r->engine);
 }
-static int up_to_v4(up_rec_t *r)                 /* 1 = r is version 4 / 5 (now) */
+static void up_set_cat(up_rec_t *r, uint32_t c)
 {
-    int16_t v[UP_PMAX];
-    uint32_t i;
-    if (r->ver >= 4u)
-        return 1;
-    if (r->ver == 1u && r->engine == ENGI_PHYS)
-        return 0;
-    for (i = 0; i < r->np; i++)
-        if ((v[i] = r->p[i]) < -64 || v[i] > 127)
-            return 0;
-    memset(r->packed, 0, sizeof r->packed);
-    r->ver = r->ver == 3u ? UP_VER_GRID : UP_VER;
-    for (i = 0; i < r->np; i++)
-        r->packed[i] = (uint8_t)(v[i] + 64);
-    return 1;
+    if (c < CAT_N)
+        r->ver = (uint8_t)((r->ver & 7u) | (c << 3));
 }
-static void up_set_cat(up_rec_t *r, uint32_t c)  /* c CAT_BASS..CAT_OTHER; a record that cannot hold one keeps none */
-{
-    if (c && c < CAT_N && up_to_v4(r))
-        r->packed[UP_CAT_AT] = (uint8_t)c;
-}
-
+static int up_grid(const up_rec_t *r) { return up_version(r) == UP_VER_GRID; }
 static int up_valid(const up_rec_t *r)
 {
-    if (!(r->used == UP_USED && r->ver >= 1u && r->ver <= UP_VER_GRID && r->engine < NENGINES &&
-          r->np >= 8u && r->np <= (r->ver >= 4u ? UP_PMAX * 2u : UP_PMAX) && r->name[0])) return 0;
-    if (r->ver >= 4u) for (uint32_t i = 0; i < r->np; i++) if (r->packed[i] > 191u) return 0;
+    uint32_t ver = up_version(r), i, cat = r->ver >> 3;
+    if (!(r->used == UP_USED && (ver == UP_VER || ver == UP_VER_GRID ||
+          (ver == 1u && r->engine == ENGI_PHYS)) && r->engine < NENGINES &&
+          r->np >= 8u && r->np <= UP_PARAM_BYTES && r->name[0] && cat < CAT_N))
+        return 0;
+    for (i = 0; i < r->np; i++)
+        if (r->packed[i] > 191u)
+            return 0;
     return 1;
 }
-
 static int up_used(uint32_t k) { return k < UP_SLOTS && up_valid(up_rec(k)); }
+static int16_t up_value(const up_rec_t *r, uint32_t k) { return (int16_t)r->packed[k] - 64; }
+static void up_set_value(up_rec_t *r, uint32_t k, int16_t v) { r->packed[k] = (uint8_t)(v + 64); }
 
-static int up_grid(const up_rec_t *r) { return r->ver == 3u || r->ver == UP_VER_GRID; }
-static int16_t up_value(const up_rec_t *r, uint32_t k) { return r->ver >= 4u ? (int16_t)r->packed[k] - 64 : r->p[k]; }
-static void up_set_value(up_rec_t *r, uint32_t k, int16_t v)
+/* Little-endian bit fields; used only when a preset is saved, loaded or sent. */
+static void up_bits_put(uint8_t *dst, uint32_t bit, uint32_t width, uint32_t value)
 {
-    if (r->ver >= 4u) r->packed[k] = (uint8_t)(v + 64); else r->p[k] = v;
+    uint32_t i;
+    for (i = 0; i < width; i++)
+        if ((value >> i) & 1u)
+            dst[(bit + i) >> 3] |= (uint8_t)(1u << ((bit + i) & 7u));
 }
-/* Legacy PHYS drums map through decoded parameters, not their disk representation. */
+static uint32_t up_bits_get(const uint8_t *src, uint32_t bit, uint32_t width)
+{
+    uint32_t i, value = 0;
+    for (i = 0; i < width; i++)
+        value |= (uint32_t)((src[(bit + i) >> 3] >> ((bit + i) & 7u)) & 1u) << i;
+    return value;
+}
+static void up_pat_norm(uint8_t *note, uint8_t *flags)   /* tie: no note; rest: no flags */
+{
+    *note &= 127u;
+    if (*flags & 4u) {
+        *note = 0;
+        *flags = 4;
+    } else {
+        *flags = *note ? (uint8_t)(*flags & (SF_ACCENT | SF_SLIDE | SF_RATCH)) : 0u;
+    }
+}
+static void up_pat_note_set(up_rec_t *r, uint32_t i, uint8_t note, uint8_t flags)
+{
+    up_pat_norm(&note, &flags);
+    up_bits_put(r->pattern, i * 12u, 12u, (uint32_t)note | (uint32_t)(flags & 31u) << 7);
+}
+static void up_pat_note_get(const up_rec_t *r, uint32_t i, uint8_t *note, uint8_t *flags)
+{
+    uint32_t v = up_bits_get(r->pattern, i * 12u, 12u);
+    *note = (uint8_t)(v & 127u);
+    *flags = (uint8_t)(v >> 7);
+    up_pat_norm(note, flags);
+}
+/* Each of 8 drum lanes has three states (off, hit, accented hit): 3^8 = 6561,
+ * so all hits and per-lane accents fit exactly in 13 bits per step. */
+static void up_pat_grid_set(up_rec_t *r, uint32_t i, uint8_t hit, uint8_t acc)
+{
+    uint32_t l, code = 0, mul = 1;
+    acc &= hit;
+    for (l = 0; l < 8u; l++) {
+        uint32_t bit = 1u << l, digit = !(hit & bit) ? 0u : (acc & bit) ? 2u : 1u;
+        code += digit * mul;
+        mul *= 3u;
+    }
+    up_bits_put(r->pattern, i * 13u, 13u, code);
+}
+static void up_pat_grid_get(const up_rec_t *r, uint32_t i, uint8_t *hit, uint8_t *acc)
+{
+    uint32_t l, code = up_bits_get(r->pattern, i * 13u, 13u);
+    *hit = *acc = 0;
+    for (l = 0; l < 8u; l++) {
+        uint32_t digit = code % 3u, bit = 1u << l;
+        code /= 3u;
+        if (digit) *hit |= (uint8_t)bit;
+        if (digit == 2u) *acc |= (uint8_t)bit;
+    }
+}
+static void up_pat_wire(const up_rec_t *r, uint32_t i, uint8_t *a, uint8_t *b, uint8_t *hi)
+{
+    uint8_t x, y;
+    if (up_grid(r)) {
+        up_pat_grid_get(r, i, &x, &y);
+        *a = x & 127u; *b = y & 127u;
+        *hi = (uint8_t)((x >> 7) | ((y >> 7) << 1));
+    } else {
+        up_pat_note_get(r, i, &x, &y);
+        *a = x; *b = y; *hi = 0;
+    }
+}
 static void up_migrate(up_rec_t *r)
 {
     int16_t e[8]; uint32_t k;
     if (!up_valid(r)) return;
     for (k = 0; k < 8u; k++) e[k] = up_value(r, r->np - 8u + k);
-    if (drum_from_phys(r->engine, e) || drum_from_perc(r->engine, e)) {   /* (SAMPLE PERC: see the top) */
+    if (drum_from_phys(r->engine, e) || drum_from_perc(r->engine, e)) {
         r->engine = ENGI_DRUM;
         for (k = 0; k < 8u; k++) up_set_value(r, r->np - 8u + k, e[k]);
+        if (up_version(r) == 1u)
+            r->ver = (uint8_t)((r->ver & 0xF8u) | UP_VER);
     }
 }
-
-static void up_pat_norm(uint8_t *note, uint8_t *flags);
-/* after loading bank b (len bytes, -1 = none): wrong shape -> empty; each record's pattern inside its fields, as
- * UP_PUT and SAVE store it (flash or a restored backup may hold anything there) */
+static int up_legacy_valid(const up_rec_legacy_t *r)
+{
+    uint32_t i;
+    if (!(r->used == UP_USED && r->ver >= 1u && r->ver <= 5u && r->engine < NENGINES &&
+          r->np >= 8u && r->np <= (r->ver >= 4u ? UP_PMAX * 2u : UP_PMAX) && r->name[0]))
+        return 0;
+    if (r->ver >= 4u)
+        for (i = 0; i < r->np; i++) if (r->packed[i] > 191u) return 0;
+    else
+        for (i = 0; i < r->np; i++) if (r->p[i] < -64 || r->p[i] > 127) return 0;
+    return 1;
+}
+static int16_t up_legacy_value(const up_rec_legacy_t *r, uint32_t i)
+{
+    return r->ver >= 4u ? (int16_t)r->packed[i] - 64 : r->p[i];
+}
+static void up_legacy_to_new(const up_rec_legacy_t *src, up_rec_t *dst)
+{
+    uint32_t i, grid;
+    memset(dst, 0, sizeof *dst);
+    if (!up_legacy_valid(src) || src->np > UP_PARAM_BYTES)
+        return;
+    dst->used = UP_USED;
+    dst->engine = src->engine;
+    dst->np = src->np;
+    memcpy(dst->name, src->name, sizeof dst->name);
+    for (i = 0; i < src->np; i++)
+        up_set_value(dst, i, up_legacy_value(src, i));
+    if (src->ver >= 4u && src->np <= UP_PMAX * 2u - 1u && src->packed[UP_PMAX * 2u - 1u] < CAT_N)
+        up_set_cat(dst, src->packed[UP_PMAX * 2u - 1u]);
+    grid = src->ver == 3u || src->ver == 5u;
+    dst->ver = (uint8_t)((dst->ver & 0xF8u) | (grid ? UP_VER_GRID :
+                    (src->ver == 1u && src->engine == ENGI_PHYS ? 1u : UP_VER)));
+    for (i = 0; i < 16u; i++) {
+        if (grid)
+            up_pat_grid_set(dst, i, src->note[i], src->flags[i]);
+        else
+            up_pat_note_set(dst, i, src->note[i], src->flags[i]);
+    }
+    up_migrate(dst);
+}
 static void up_bank_check(uint32_t b, int len)
 {
     up_bank_t *bk = &up_bank[b];
     uint32_t i, k;
-    if (len != (int)sizeof *bk || bk->magic != UP_BANK_MAGIC || bk->rsize != sizeof(up_rec_t) ||
-        bk->nslot != UP_PER_BANK)
+    if (len == (int)sizeof(up_bank_legacy_t)) {
+        up_bank_legacy_t *old = (up_bank_legacy_t *)bk;
+        if (old->magic != UP_BANK_MAGIC || old->rsize != sizeof(up_rec_legacy_t) || old->nslot != UP_PER_BANK) {
+            memset(bk, 0, sizeof *bk);
+            return;
+        }
+        /* Copy backwards: each new record is larger, and may overlap only old
+         * records with a higher index which have already been migrated. */
+        for (i = UP_PER_BANK; i-- > 0u;) {
+            up_rec_legacy_t source = old->r[i];
+            up_legacy_to_new(&source, &bk->r[i]);
+        }
+        bk->magic = UP_BANK_MAGIC;
+        bk->rsize = sizeof(up_rec_t);
+        bk->nslot = UP_PER_BANK;
+    } else if (len != (int)sizeof *bk || bk->magic != UP_BANK_MAGIC ||
+               bk->rsize != sizeof(up_rec_t) || bk->nslot != UP_PER_BANK) {
         memset(bk, 0, sizeof *bk);
+        return;
+    }
     for (i = 0; i < UP_PER_BANK; i++) {
         up_rec_t *r = &bk->r[i];
-        if (!up_valid(r))
+        if (!up_valid(r)) {
+            memset(r, 0, sizeof *r);
             continue;
+        }
         up_migrate(r);
-        for (k = 0; k < 16u; k++)
-            if (up_grid(r))
-                r->flags[k] &= r->note[k];          /* a drum grid: accents only on its hits */
-            else
-                up_pat_norm(&r->note[k], &r->flags[k]);
+        if (up_grid(r)) {
+            for (k = 0; k < 64u; k++) {
+                uint8_t hit, acc;
+                up_pat_grid_get(r, k, &hit, &acc);
+                up_pat_grid_set(r, k, hit, acc & hit);
+            }
+        } else {
+            for (k = 0; k < 64u; k++) {
+                uint8_t note, flags;
+                up_pat_note_get(r, k, &note, &flags);
+                up_pat_note_set(r, k, note, flags);
+            }
+        }
     }
 }
 
-/* the record's values in today's P_* order (mapped by count, see above); def = the defaults */
 static void up_params(const up_rec_t *r, int16_t *out, const int16_t *def)
 {
     int16_t values[UP_PMAX * 2u];
@@ -184,88 +316,106 @@ static void up_name(uint32_t k, char *b)       /* upper case, 0-terminated: b ho
     b[i] = 0;
 }
 
-static void up_pat_norm(uint8_t *note, uint8_t *flags)   /* tie: no note; rest: no flags */
-{
-    *note &= 127u;
-    if (*flags & 4u) {
-        *note = 0;
-        *flags = 4;
-    } else {
-        *flags = *note ? (uint8_t)(*flags & (SF_ACCENT | SF_SLIDE | SF_RATCH)) : 0u;
-    }
-}
-
-static void up_pat_from(up_rec_t *r, const step_t *st)   /* the first 16 steps -> the pattern */
+static void up_pat_from(up_rec_t *r, const step_t *st, int grid)
 {
     uint32_t i;
-    for (i = 0; i < 16u; i++) {
-        r->note[i] = st[i].time == ST_NOTE && st[i].n ? st[i].note[0] : 0u;
-        r->flags[i] = st[i].time == ST_TIE ? 4u : (uint8_t)(st[i].flags & ~SF_NUDGE);   /* (no nudge: 4 is the tie here) */
-        up_pat_norm(&r->note[i], &r->flags[i]);
+    memset(r->pattern, 0, sizeof r->pattern);
+    r->ver = (uint8_t)((r->ver & 0xF8u) | (grid ? UP_VER_GRID : UP_VER));
+    for (i = 0; i < 64u; i++) {
+        if (grid)
+            up_pat_grid_set(r, i, (uint8_t)step_lanes(&st[i]), (uint8_t)step_accents(&st[i]));
+        else {
+            uint8_t note = st[i].time == ST_NOTE && st[i].n ? st[i].note[0] : 0u;
+            uint8_t flags = st[i].time == ST_TIE ? 4u :
+                            (uint8_t)(note ? st[i].flags & (SF_ACCENT | SF_SLIDE | SF_RATCH) : 0u);
+            up_pat_note_set(r, i, note, flags);
+        }
     }
 }
-
 static int up_pat_empty(const up_rec_t *r)
 {
     uint32_t i;
-    for (i = 0; i < 16u; i++)
-        if (r->note[i])
-            return 0;
+    for (i = 0; i < 64u; i++) {
+        if (up_grid(r)) {
+            uint8_t hit, acc;
+            up_pat_grid_get(r, i, &hit, &acc);
+            if (hit) return 0;
+        } else {
+            uint8_t note, flags;
+            up_pat_note_get(r, i, &note, &flags);
+            if (note) return 0;
+        }
+    }
     return 1;
 }
 
-/* UP_PUT arguments: slot, engine, name, P_COUNT x v14, 16 x (note, flags) [, kind, 16 x hi [, category]] -> *r
- * (values not yet clamped); 0 ok, 1 bad arguments. *slot gets the slot byte when there is one. kind 1 (and its 16
- * bytes): a drum grid, the pairs the low 7 bits of each step's hits and accents, hi bit 0 / 1 their bit 7 (lane 8).
- * category (1.2, category.c CAT_*, 0 none): after the kind's 16 bytes (kind 0 sends them too, ignored) */
+/* UP_PUT accepts the legacy 16-step frame, or the extended 64-step frame:
+ * 16 low pairs, kind, 16 high bytes, category, marker 64, 48 low pairs, 48 high bytes.
+ * The wire stays simple; the flash record stores a compact 12/13-bit representation. */
 static int up_parse(const uint8_t *a, uint32_t na, up_rec_t *r, uint32_t *slot)
 {
-    uint32_t i, n, k, end;
+    uint32_t i, n, k, end, kind = 0, cat = 0, extended = 0;
     if (na < 3u)
         return 1;
     *slot = a[0];
     for (n = 0; 2u + n < na && a[2 + n]; n++)
         ;
-    k = 3u + n;                                  /* after the name's 0 */
+    k = 3u + n;
     end = k + 2u * P_COUNT + 32u;
-    if (a[0] >= UP_SLOTS || a[1] >= NENGINES || 2u + n >= na || !up_name_ok(a + 2, n) ||
-        (na != end && ((na != end + 17u && na != end + 18u) || a[end] > 1u)) || (na == end + 18u && a[end + 17u] >= CAT_N))
+    if (a[0] >= UP_SLOTS || a[1] >= NENGINES || 2u + n >= na || !up_name_ok(a + 2, n))
         return 1;
+    if (na == end + 163u) {
+        if (a[end] > 1u || a[end + 17u] >= CAT_N || a[end + 18u] != 64u)
+            return 1;
+        kind = a[end]; cat = a[end + 17u]; extended = 1;
+    } else if (na == end + 17u || na == end + 18u) {
+        if (a[end] > 1u || (na == end + 18u && a[end + 17u] >= CAT_N))
+            return 1;
+        kind = a[end];
+        if (na == end + 18u) cat = a[end + 17u];
+    } else if (na != end) {
+        return 1;
+    }
     up_rec_t staged, *target = r;
     r = &staged;
     memset(r, 0, sizeof *r);
     r->used = UP_USED;
-    r->ver = UP_VER;
+    r->ver = kind ? UP_VER_GRID : UP_VER;
     r->engine = a[1];
     r->np = P_COUNT;
     for (i = 0; i < n; i++)
         r->name[i] = (char)a[2 + i];
-    for (i = 0; i < P_COUNT; i++, k += 2u)
-        {
-            int32_t value = (int32_t)((a[k] & 127u) | (a[k + 1] & 127u) << 7) - 8192;
-            if (value < -64 || value > 127) return 1;
-            up_set_value(r, i, (int16_t)value);
-        }
-    if (na >= k + 33u + 16u && a[k + 32u] == 1u) {    /* a drum grid */
-        r->ver = UP_VER_GRID;
+    for (i = 0; i < P_COUNT; i++, k += 2u) {
+        int32_t value = (int32_t)((a[k] & 127u) | (a[k + 1] & 127u) << 7) - 8192;
+        if (value < -64 || value > 127) return 1;
+        up_set_value(r, i, (int16_t)value);
+    }
+    if (kind) {
         for (i = 0; i < 16u; i++) {
-            uint32_t hi = a[k + 33u + i];
-            r->note[i] = (uint8_t)((a[k + 2u * i] & 127u) | (hi & 1u) << 7);
-            r->flags[i] = (uint8_t)(((a[k + 2u * i + 1u] & 127u) | (hi & 2u) << 6) & r->note[i]);
+            uint32_t hi = na == end ? 0u : a[end + 1u + i];
+            uint8_t hit = (uint8_t)((a[k + 2u * i] & 127u) | (hi & 1u) << 7);
+            uint8_t acc = (uint8_t)(((a[k + 2u * i + 1u] & 127u) | (hi & 2u) << 6) & hit);
+            up_pat_grid_set(r, i, hit, acc);
         }
-        if (na == end + 18u)
-            up_set_cat(r, a[end + 17u]);
-        *target = *r;
-        return 0;
+    } else {
+        for (i = 0; i < 16u; i++)
+            up_pat_note_set(r, i, a[k + 2u * i], a[k + 2u * i + 1u]);
     }
-    for (i = 0; i < 16u; i++, k += 2u) {
-        r->note[i] = a[k];
-        r->flags[i] = a[k + 1];
-        up_pat_norm(&r->note[i], &r->flags[i]);
+    if (extended) {
+        uint32_t p = end + 19u;
+        for (i = 16u; i < 64u; i++, p += 2u) {
+            if (kind) {
+                uint32_t hi = a[end + 115u + i - 16u];
+                uint8_t hit = (uint8_t)((a[p] & 127u) | (hi & 1u) << 7);
+                uint8_t acc = (uint8_t)(((a[p + 1u] & 127u) | (hi & 2u) << 6) & hit);
+                up_pat_grid_set(r, i, hit, acc);
+            } else {
+                up_pat_note_set(r, i, a[p], a[p + 1u]);
+            }
+        }
     }
-    if (na == end + 18u)
-        up_set_cat(r, a[end + 17u]);
-    up_migrate(r);                               /* (an editor of before the DRUM engine) */
+    up_set_cat(r, cat);
+    up_migrate(r);
     *target = *r;
     return 0;
 }
@@ -408,20 +558,8 @@ static int up_store_cat(uint32_t k, const char *name, uint32_t cat)
     up_set_name(&r, k, name);
     for (i = 0; i < P_COUNT; i++)
         up_set_value(&r, i, motion_base_value(TSEL, i));
-    up_pat_from(&r, TSEL->step);
+    up_pat_from(&r, TSEL->step, drum_track(TSEL));
     up_set_cat(&r, cat ? cat : track_cat(TSEL));
-    if (drum_track(TSEL)) {                             /* a DRUM track that strikes a lane: its grid */
-        uint32_t any = 0;
-        for (i = 0; i < 16u; i++)
-            any |= step_lanes(&TSEL->step[i]);
-        if (any) {
-            r.ver = UP_VER_GRID;
-            for (i = 0; i < 16u; i++) {
-                r.note[i] = (uint8_t)step_lanes(&TSEL->step[i]);
-                r.flags[i] = (uint8_t)step_accents(&TSEL->step[i]);
-            }
-        }
-    }
     {
         int rc = up_put(k, &r);                         /* the record first, then its FM6 patch (up_fm6.c) */
         if ((rc == 0 || rc == 3) && r.engine == ENGI_FM6) {
@@ -528,13 +666,36 @@ static void up_pat_load(track_t *t, uint32_t k)
         return;
     r = up_rec(k);
     up_values(r, v);
-    if (up_grid(r))
-        load_grid16(t, r->note, r->flags);
-    else
-        load_pat16(t, r->note, r->flags);
+    for (i = 0; i < 64u; i++) {
+        step_t *st = &t->step[i];
+        step_clear(st);
+        if (up_grid(r)) {
+            uint8_t hit, acc;
+            up_pat_grid_get(r, i, &hit, &acc);
+            if (hit) {
+                st->time = ST_NOTE;
+                st->hit = hit;
+                st->acc = acc & hit;
+                st->vel = 96u;
+            }
+        } else {
+            uint8_t note, flags;
+            up_pat_note_get(r, i, &note, &flags);
+            if (flags & 4u) {
+                st->time = ST_TIE;
+                st->flags = 4u;
+            } else if (note) {
+                st->time = ST_NOTE;
+                st->n = 1u;
+                st->note[0] = note;
+                st->flags = flags & (SF_ACCENT | SF_SLIDE | SF_RATCH);
+                st->vel = 96u;
+            }
+        }
+    }
     for (i = P_SDIV; i <= P_SGATE; i++)
         t->p[i] = v[i];
-    t->p[P_SLEN] = (int16_t)clamp(v[P_SLEN], 1, 16);   /* (the pattern has 16 steps) */
+    t->p[P_SLEN] = (int16_t)clamp(v[P_SLEN], 1, 64);
 }
 
 /* the engine a used slot's sound plays on (a DIGITAL record: FM6, without FELUCCA_FM4) */
