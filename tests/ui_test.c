@@ -158,6 +158,13 @@ static struct { uint32_t stage; } felucca_dbg;
 #include "../firmware/src/upreset.c"
 #include "../firmware/src/project.c"
 
+/* Pixel readback for LARGE-card host assertions. lcd_fill stores byte-swapped RGB565 in host_screen. */
+static uint16_t lg_px(int32_t x, int32_t y)
+{
+    if (x < 0 || x >= 240 || y < 0 || y >= 240) return 0;
+    { uint16_t v = host_screen[(uint32_t)y * 240u + (uint32_t)x]; return (uint16_t)((v >> 8) | (v << 8)); }
+}
+
 static int check(const char *what, int ok)
 {
     printf("ui: %-74s %s\n", what, ok ? "ok" : "FAIL");
