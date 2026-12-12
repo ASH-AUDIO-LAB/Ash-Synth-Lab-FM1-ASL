@@ -8,7 +8,7 @@
  * hit state. That preserves all eight lane hits and independent accents in 104 bytes.
  *
  * The current record is 235 bytes: four header bytes, 12 name bytes, 114 parameter
- * bytes (P_COUNT in this firmware), and 104 pattern bytes. Sixteen records plus the
+ * bytes (P_COUNT in this firmware), 104 pattern bytes and one reserved byte. Sixteen records plus the
  * bank header occupy 3,768 of the 3,840 bytes available to each storage object. The
  * static assertions below deliberately fail if P_COUNT or the record layout grows
  * beyond that budget. The low three bits of ver are the layout version; its high five
