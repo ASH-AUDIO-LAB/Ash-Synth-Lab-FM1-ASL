@@ -126,7 +126,7 @@ static int mom_turn(uint32_t k, int32_t s)
 /* 1.5.6 (#84): MENU > SELECT MODW / VEL: SELECT plays. MODW: the selected track's mod wheel 0..127, as MIDI CC1 sets it (the
  * matrix's MODW source; sent as CC1 on the track's channel, where the keys' notes go); VEL: the panel keys'
  * velocity 1..127 (100 from power-on, as before; MIDI OUT and live recording take it). Performance state, not saved, as
- * a keyboard's wheel. The value shows in the header. GLO + SELECT is the tempo, as with PAGE */
+ * a keyboard's wheel. The value shows in the header. SELECT is OFF by default; tempo is adjusted only on CLOCK. */
 static void sel_play(uint32_t m, int32_t s)
 {
     char b[8];
@@ -1834,7 +1834,7 @@ static void ui_input(void)
         if (ui.ly == LAYER_FX && ((pressed >> panel.btn[B_EDIT]) & 1u))
             fx_default();                               /* .. EDIT: its default back */
         panel_enc(EN_ALGO);                             /* (another track: OCT- puts back the layer's track only) */
-        if (glo && (sel = panel_enc(EN_SELECT)) != 0)   /* GLO + SELECT: the tempo, a combo (OCT- puts it back) */
+        if (glo && (sel = panel_enc(EN_SELECT)) != 0)   /* consume GLO+SELECT; it must not alter tempo */
             combo = 1;
     } else if ((kq = (uint32_t)layer_knobs_quiet()) != 0) {   /* a layer letting go: KNOB 1..4 are nobody's (#39) */
         for (k = 0; k < 4u; k++)
@@ -2083,16 +2083,17 @@ static void ui_input(void)
         presets_turn(s);
     if (!lay && (s = panel_enc(EN_ALGO)) != 0)     /* ALGORITHM: the selected track, on every page */
         track_select((uint32_t)clamp((int32_t)song.sel + (s > 0 ? 1 : -1), 0, NTRK - 1));
-    if ((s = glo ? sel : panel_enc(EN_SELECT)) != 0) {   /* SELECT knob = global tempo; */
-        if (!glo && sel_mode() >= SEL_MODW) {         /* MENU > SELECT MODW / VEL (1.5.6, #84): it plays */
+    if ((s = glo ? sel : panel_enc(EN_SELECT)) != 0) {
+        if (glo || sel_mode() == SEL_OFF) {       /* tempo is intentionally absent from SELECT and GLO+SELECT */
+            /* CLOCK page KNOB 1 / TAP is the dedicated tempo control. */
+        } else if (sel_mode() >= SEL_MODW) {         /* MENU > SELECT MODW / VEL (1.5.6, #84): it plays */
             sel_play(sel_mode(), s);
-        } else if (!glo && sel_mode() == SEL_PAGE) {   /* MENU > SELECT PAGE (1.5.5, #188): the pages, a detent
-                                                         * each (ui.c page_turn); the tempo is GLO + SELECT, CLOCK's
-                                                         * KNOB 1 and TAP. Not while a layer's button is down or
-                                                         * letting go, LFO is held (MOMENTARY) or steps are held */
+        } else if (sel_mode() == SEL_PAGE) {   /* MENU > SELECT PAGE: one page per detent. Tempo stays on CLOCK.
+                                                         * Not while a layer's button is down or letting go, LFO is held
+                                                         * (MOMENTARY) or steps are held. */
             for (k = (uint32_t)(s > 0 ? s : -s); k && !lay && !kq && !mom_down() && !lock_held(); k--)
                 page_turn(s);
-        } else if (glo || !(ui_prefs & PREF_BPM_LOCK)) {
+        } else if (!(ui_prefs & PREF_BPM_LOCK)) {
             song.g[G_BPM] = (int16_t)clamp(song.g[G_BPM] + accel(EN_SELECT, s, 200), GP[G_BPM].min, GP[G_BPM].max);
             ui.bpm_t = 40;                              /* the header's BPM lights up; no message over the header */
         } else {                                        /* MENU > BPM LOCK ON (#58): only with GLO held (and on HOME >
