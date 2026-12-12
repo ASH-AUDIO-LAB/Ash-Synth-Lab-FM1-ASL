@@ -703,6 +703,28 @@ static int user_preset_roundtrip(void)
         bad += check("UP_PUT with a category (after the kind's 16 bytes; past the last: rc 1), UP_GET and UP_LIST give it", ok);
         k = base_end;
     }
+    reset();
+    {
+        static up_bank_legacy_t old;
+        uint8_t pk[FM6_PACKED];
+        uint32_t oldtag;
+        memset(&old, 0, sizeof old);
+        old.magic = UP_BANK_MAGIC; old.rsize = sizeof(up_rec_legacy_t); old.nslot = UP_PER_BANK;
+        old.r[0].used = UP_USED; old.r[0].ver = 4u; old.r[0].engine = ENGI_FM6; old.r[0].np = P_COUNT;
+        memcpy(old.r[0].name, "FM6 OLD", 8);
+        for (i = 0; i < P_COUNT; i++) old.r[0].packed[i] = 64u;
+        old.r[0].packed[UP_PMAX * 2u - 1u] = CAT_OTHER;
+        oldtag = up_legacy_tag(&old.r[0]);
+        memcpy(&up_bank[0], &old, sizeof old);
+        up_bank_check(0, sizeof old);
+        upf_empty();
+        upf.used = 1u;
+        upf.e[0].tag = oldtag;
+        memset(upf.e[0].pk, 0, sizeof upf.e[0].pk);
+        ok = up_used(0) && (up_rec(0)->np & UP_NP_LEGACY_TAG) && upf_get(0, pk) == 1;
+        ok &= upf_retag_legacy() == 1 && !(up_rec(0)->np & UP_NP_LEGACY_TAG) && upf_get(0, pk) == 0;
+        bad += check("legacy FM6 user patch remains linked after 192-to-235-byte preset migration", ok);
+    }
     return bad;
 }
 
