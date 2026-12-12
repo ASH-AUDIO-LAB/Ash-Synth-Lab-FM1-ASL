@@ -123,8 +123,7 @@ static uint32_t ed_bk_commit(void)
     } else if (ed_bk_id == 8u) {                    /* an older archive's FM6 bank: into the restored user presets */
         if (!ed_bk_len) return 0;
         if (ed_bk_len != sizeof(fm6_bank_t) || !fm6_bank_valid((const fm6_bank_t *)raw)) return 2;
-        upf_migrate((const fm6_bank_t *)raw);
-        upf_retag_legacy();                       /* old preset records may carry the matching 192-byte tag */
+        upf_migrate((const fm6_bank_t *)raw);   /* upf_boot / id 9 retags after the complete patch bank is present */
         sync_reload = 1; ui.force = 1;
         return upf_save() == 2 ? 4u : 0u;
     } else if (ed_bk_id == 9u) {                    /* the user presets' FM6 patches (0: none) */
