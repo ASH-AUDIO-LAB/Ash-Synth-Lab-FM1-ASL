@@ -725,6 +725,35 @@ static int user_preset_roundtrip(void)
         ok &= upf_retag_legacy() == 1 && !(up_rec(0)->np & UP_NP_LEGACY_TAG) && upf_get(0, pk) == 0;
         bad += check("legacy FM6 user patch remains linked after 192-to-235-byte preset migration", ok);
     }
+    reset();
+    {
+        up_rec_t r;
+        memset(&r, 0, sizeof r);
+        r.used = UP_USED; r.ver = UP_VER; r.engine = ENGI_ANALOG; r.np = P_COUNT;
+        memcpy(r.name, "NOTE 64", 8);
+        for (i = 0; i < P_COUNT; i++) up_set_value(&r, i, 0);
+        up_set_value(&r, P_SLEN, 64);
+        up_pat_note_set(&r, 63, 90, SF_ACCENT);
+        up_bank[0].magic = UP_BANK_MAGIC; up_bank[0].rsize = sizeof(up_rec_t); up_bank[0].nslot = UP_PER_BANK;
+        *up_rec(0) = r;
+        up_pat_load(&trk[0], 0);
+        ok = trk[0].p[P_SLEN] == 64 && trk[0].step[63].time == ST_NOTE &&
+             trk[0].step[63].n == 1 && trk[0].step[63].note[0] == 90 &&
+             (trk[0].step[63].flags & SF_ACCENT);
+        bad += check("phrase load restores melodic step 64 and 64-step length", ok);
+
+        memset(&r, 0, sizeof r);
+        r.used = UP_USED; r.ver = UP_VER_GRID; r.engine = ENGI_DRUM; r.np = P_COUNT;
+        memcpy(r.name, "GRID 64", 8);
+        for (i = 0; i < P_COUNT; i++) up_set_value(&r, i, 0);
+        up_set_value(&r, P_SLEN, 64);
+        up_pat_grid_set(&r, 63, 0x80u, 0x80u);
+        *up_rec(1) = r;
+        up_pat_load(&trk[0], 1);
+        ok = trk[0].p[P_SLEN] == 64 && trk[0].step[63].time == ST_NOTE &&
+             trk[0].step[63].hit == 0x80u && trk[0].step[63].acc == 0x80u;
+        bad += check("phrase load restores drum lane 8 hit/accent on step 64", ok);
+    }
     return bad;
 }
 
