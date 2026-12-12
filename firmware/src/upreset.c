@@ -120,9 +120,13 @@ static void up_set_value(up_rec_t *r, uint32_t k, int16_t v) { r->packed[k] = (u
 static void up_bits_put(uint8_t *dst, uint32_t bit, uint32_t width, uint32_t value)
 {
     uint32_t i;
-    for (i = 0; i < width; i++)
+    for (i = 0; i < width; i++) {
+        uint8_t mask = (uint8_t)(1u << ((bit + i) & 7u));
         if ((value >> i) & 1u)
-            dst[(bit + i) >> 3] |= (uint8_t)(1u << ((bit + i) & 7u));
+            dst[(bit + i) >> 3] |= mask;
+        else
+            dst[(bit + i) >> 3] &= (uint8_t)~mask;
+    }
 }
 static uint32_t up_bits_get(const uint8_t *src, uint32_t bit, uint32_t width)
 {
