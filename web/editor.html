@@ -2249,11 +2249,16 @@ function makeMockDevice(opt = {}) {
         const pair = (i) => grid ? hitsEnc(...((u.grid[i] || [0, 0]))) : (u && u.pattern[i] ? [...u.pattern[i], 0] : [0, 0, 0]);
         for (let i = 0; i < UP.LEGACY_PAT; i++) { const x = pair(i); b(x[0]); b(x[1]); }
         b(grid ? 1 : 0);
-        for (let i = 0; i < UP.LEGACY_PAT; i++) b(pair(i)[2] || 0);
-        b(u ? (u.category || 0) : 0);
-        b(64);
-        for (let i = UP.LEGACY_PAT; i < UP.PAT; i++) { const x = pair(i); b(x[0]); b(x[1]); }
-        for (let i = UP.LEGACY_PAT; i < UP.PAT; i++) b(pair(i)[2] || 0);
+        if (!opt.legacy && !opt.v3 && !opt.v5) {
+          for (let i = 0; i < UP.LEGACY_PAT; i++) b(pair(i)[2] || 0);
+          b(u ? (u.category || 0) : 0);
+          b(64);
+          for (let i = UP.LEGACY_PAT; i < UP.PAT; i++) { const x = pair(i); b(x[0]); b(x[1]); }
+          for (let i = UP.LEGACY_PAT; i < UP.PAT; i++) b(pair(i)[2] || 0);
+        } else {
+          if (grid) for (let i = 0; i < UP.LEGACY_PAT; i++) b(pair(i)[2] || 0);
+          b(u ? (u.category || 0) : 0);
+        }
         break;
       }
       case CMD.UP_PUT: {
@@ -2381,8 +2386,8 @@ function makeMockDevice(opt = {}) {
           b(16);
           if (st.uiCaps) { b(0x55); b(1); b(st.uiCaps); b(0x4d); b(1); b(64); b(1); if (!opt.noFm6) { b(0x46); b(1); b(FM6.FACTORY_PK.length); b(0); }
             if (syncCaps()) { b(0x53); b(1); b(syncCaps()); if (!opt.noFm6) { b(0x50); b(1); b(3); } if (ratchetOn()) { b(0x52); b(1); b(4); } } }   /* (FM6 v2: no bank, preset patches) */
-        }
           b(0x64); b(1); b(64);   /* 64-step user preset support */
+        }
         break;
       case CMD.GET: case CMD.SET: {
         if (a.length < 2) return null;
