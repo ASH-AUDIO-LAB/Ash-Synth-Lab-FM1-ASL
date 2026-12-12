@@ -93,7 +93,7 @@ int main(void)
 
     n = frame64(a, 5, 2, "LONG BASS", 0, CAT_RENE_WISE);
     bad += check("64-step note UP_PUT parses", up_parse(a, n, &r, &slot) == 0 &&
-                 slot == 5u && r.ver == UP_VER && up_valid(&r) && r.np == P_COUNT);
+                 slot == 5u && up_version(&r) == UP_VER && up_valid(&r) && r.np == P_COUNT);
     {
         uint8_t note, flags;
         up_pat_note_get(&r, 0, &note, &flags);
@@ -111,7 +111,7 @@ int main(void)
 
     n = frame64(a, 9, ENGI_DRUM, "LONG GRID", 1, CAT_FUTURE666);
     bad += check("64-step grid UP_PUT parses", up_parse(a, n, &got, &slot) == 0 &&
-                 slot == 9u && got.ver == UP_VER_GRID && up_grid(&got) && up_valid(&got));
+                 slot == 9u && up_version(&got) == UP_VER_GRID && up_grid(&got) && up_valid(&got));
     {
         uint8_t hit, acc;
         up_pat_grid_get(&got, 0, &hit, &acc); ok = hit == 0x81u && acc == 0x80u;
@@ -124,7 +124,7 @@ int main(void)
 
     n = frame16(a, 3, 2, 0, -1);
     bad += check("legacy 16-step note UP_PUT still parses", up_parse(a, n, &r, &slot) == 0 &&
-                 r.ver == UP_VER && slot == 3u);
+                 up_version(&r) == UP_VER && slot == 3u);
     {
         uint8_t note, flags;
         up_pat_note_get(&r, 15, &note, &flags);
@@ -142,8 +142,9 @@ int main(void)
         up_pat_grid_get(&r, 63, &hit, &acc); ok &= hit == 0u && acc == 0u;
         bad += check("legacy grid pads remaining 48 steps", ok);
     }
-    bad += check("short 64-step frame rejected", up_parse(a, n - 1u, &got, &slot) == 1);
-    a[n - 1u] = 0x7Fu;
+    bad += check("short 64-step frame rejected", up_parse(a, n - 2u, &got, &slot) == 1);
+    n = frame64(a, 6, 2, "BAD MARKER", 0, CAT_RENE_WISE);
+    a[n - 145u] = 0x7Fu;
     bad += check("invalid 64-step marker rejected", up_parse(a, n, &got, &slot) == 1);
 
     bad += check("new bank fits one storage object", sizeof(up_bank_t) <= ST_PAYLOAD_MAX &&
