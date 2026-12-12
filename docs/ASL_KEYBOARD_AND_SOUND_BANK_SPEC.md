@@ -44,10 +44,13 @@ Acceptance:
 Create banks as original ASH patches and/or sample kits, not copies of other artists' released sounds or proprietary presets.
 
 ### Artist-reference folders (inspiration only)
-- Staoc Mas — dark, hypnotic, tribal/industrial textures.
+- Setaoc Mas — dark, hypnotic, restrained pressure and evolving textures.
 - Chlär — driving, tight, percussive hardgroove and rolling bass.
-- Yanamaste — deep, hypnotic, spatial and evolving textures.
+- John Amasté — rhythmic, groove-led techno with strong low-end movement.
 - Óscar Mulero — dark, restrained, atmospheric and industrial-leaning techno.
+- Future.666 — raw, forceful, hypnotic and industrial-leaning energy.
+- René Wise — deep, minimal, hypnotic groove, precise percussion and rolling low-end.
+- Yanamaste — deep, hypnotic, spatial and evolving textures.
 
 These are descriptive creative directions, not artist-endorsed packs and not exact soundalikes. Use original synthesis, parameter design and properly licensed/original samples.
 
