@@ -363,8 +363,8 @@ const CMD = { INFO: 1, GET: 2, SET: 3, DUMP: 4, DESC: 5, STEP_GET: 6, STEP_SET: 
   FM6_GET: 68, FM6_PUT: 69, FM6_LIST: 70, FM6_ERASE: 71 };
 /* frames the device sends on its own (while WATCH is on); never replies */
 const PUSH = new Set([CMD.CHANGED, CMD.RELOAD, CMD.STEP_CHANGED, CMD.TRACK_CHANGED]);
-/* user preset bank: name 1..12 printable ASCII, a 16-step pattern of (note, flags 1 acc 2 slide 4 tie) */
-const UP = { NAME_MAX: 12, PAT: 16, LIST_MAX: 16 };
+/* user preset bank: name 1..12 printable ASCII, a 64-step pattern */
+const UP = { NAME_MAX: 12, PAT: 64, LEGACY_PAT: 16, LIST_MAX: 16 };
 const F = { INT: 0, PCT: 1, BIPCT: 2, TIME: 3, LFOHZ: 4, CUTOFF: 5, DB: 6, SEMI: 7, ENUM: 8, BPM: 9, NOTE: 10, ONOFF: 11, OCT: 12, STEPS: 13 };
 
 const v14enc = (v) => { const u = Math.max(-8192, Math.min(8191, Math.round(v))) + 8192; return [u & 0x7F, (u >> 7) & 0x7F]; };
@@ -437,6 +437,7 @@ const parse = {
     if (trailer[0] === 16) o.chainRows = 16;       /* existing v6 SONG capability */
     if (trailer.length >= 4 && trailer[0] === 16 && trailer[1] === 0x55 && trailer[2] === 1)
       o.uiCaps = trailer[3] & 15;                 /* tagged preferences; never interpret old PR bytes as SONG */
+    o.up64 = trailer.length >= 3 && trailer[trailer.length - 3] === 0x64 && trailer[trailer.length - 2] === 1 && trailer[trailer.length - 1] === 64;
     o.motionMax = 0; o.chance = false; o.backupCaps = 0;
     if (o.uiCaps && trailer[4] === 0x4d && trailer[5] === 1 && trailer[6] === 64) {
       o.motionMax = 64; o.chance = trailer[7] === 1;
@@ -538,11 +539,24 @@ const parse = {
     const r = new Reader(a);
     const o = { slot: r.b(), used: r.b(), engine: r.b(), name: r.s(), p: [], pattern: [] };
     for (let i = 0; i < info.pcount; i++) o.p.push(r.v());
-    for (let i = 0; i < UP.PAT; i++) o.pattern.push([r.b(), r.b()]);
-    o.grid = null;                                   /* v5: kind 1 = a drum grid (the pairs its low 7 bits), 16 x hi */
-    if (r.i < a.length && r.b() === 1 && r.i + UP.PAT <= a.length) {
-      o.grid = o.pattern.map(([h, c]) => { const x = r.b(), hit = h | (x & 1) << 7; return [hit, (c | (x & 2) << 6) & hit]; });
+    const raw = Array.from({ length: UP.LEGACY_PAT }, () => [r.b(), r.b()]);
+    const kind = r.i < a.length ? r.b() : 0;
+    const hi = new Array(UP.PAT).fill(0);
+    if (info.up64 || kind === 1)
+      for (let i = 0; i < UP.LEGACY_PAT; i++) hi[i] = r.b();
+    o.category = r.i < a.length ? r.b() : 0;
+    const pairs = raw.slice();
+    if (info.up64 && r.i < a.length && r.b() === 64) {
+      for (let i = UP.LEGACY_PAT; i < UP.PAT; i++) pairs.push([r.b(), r.b()]);
+      for (let i = UP.LEGACY_PAT; i < UP.PAT; i++) hi[i] = r.b();
+    }
+    while (pairs.length < UP.PAT) pairs.push([0, 0]);
+    if (kind === 1) {
+      o.grid = pairs.map(([h, c], i) => { const x = hi[i] || 0, hit = h | (x & 1) << 7; return [hit, (c | (x & 2) << 6) & hit]; });
       o.pattern = null;
+    } else {
+      o.pattern = pairs.map(([n, flags]) => patNorm(n, flags));
+      o.grid = null;
     }
     return o;
   },
@@ -630,12 +644,26 @@ const req = {
   smpInfo: () => [CMD.SMP_INFO, []],
   upList: (start, count) => [CMD.UP_LIST, [start & 0x7F, Math.max(1, Math.min(UP.LIST_MAX, count | 0))]],
   upGet: (s) => [CMD.UP_GET, [s & 0x7F]],
-  /* patch: {engine, name, p: P_COUNT values, pattern: 16 x [note, flags] or grid: 16 x [hit, acc] (v5: kind 1)} */
-  upPut: (s, pt) => [CMD.UP_PUT, [s & 0x7F, pt.engine & 0x7F, ...strEnc(upName(pt.name)), ...pt.p.flatMap((v) => v14enc(v ?? 0)),
-    ...(pt.grid
-      ? [...Array.from({ length: UP.PAT }, (_, i) => hitsEnc(...(pt.grid[i] || [0, 0])).slice(0, 2)).flat(), 1,
-         ...Array.from({ length: UP.PAT }, (_, i) => hitsEnc(...(pt.grid[i] || [0, 0]))[2])]
-      : Array.from({ length: UP.PAT }, (_, i) => { const x = (pt.pattern || [])[i] || [0, 0]; return [x[0] & 0x7F, x[1] & 7]; }).flat())]],
+  /* patch: {engine, name, p, pattern: 64 x [note, flags] or grid: 64 x [hit, acc], category} */
+  upPut: (s, pt, info) => {
+    const isGrid = !!pt.grid;
+    const pair = (i) => isGrid
+      ? hitsEnc(...(pt.grid[i] || [0, 0]))
+      : [((pt.pattern || [])[i] || [0, 0])[0] & 0x7F, ((pt.pattern || [])[i] || [0, 0])[1] & 31, 0];
+    const args = [s & 0x7F, pt.engine & 0x7F, ...strEnc(upName(pt.name)), ...pt.p.flatMap((v) => v14enc(v ?? 0))];
+    for (let i = 0; i < UP.LEGACY_PAT; i++) args.push(pair(i)[0] & 0x7F, pair(i)[1] & 0x7F);
+    if (info && info.up64) {
+      args.push(isGrid ? 1 : 0);
+      for (let i = 0; i < UP.LEGACY_PAT; i++) args.push(pair(i)[2] || 0);
+      args.push((pt.category || 0) & 0x7F, 64);
+      for (let i = UP.LEGACY_PAT; i < UP.PAT; i++) args.push(pair(i)[0] & 0x7F, pair(i)[1] & 0x7F);
+      for (let i = UP.LEGACY_PAT; i < UP.PAT; i++) args.push(pair(i)[2] || 0);
+    } else if (isGrid) {
+      args.push(1);
+      for (let i = 0; i < UP.LEGACY_PAT; i++) args.push(pair(i)[2] || 0);
+    }
+    return [CMD.UP_PUT, args];
+  },
   upStore: (s, name) => [CMD.UP_STORE, [s & 0x7F, ...strEnc(name ? upName(name) : "")]],   /* "": the device names it ("ANALOG 07") */
   upLoad: (s) => [CMD.UP_LOAD, [s & 0x7F]],
   upErase: (s) => [CMD.UP_ERASE, [s & 0x7F]],
@@ -1079,7 +1107,7 @@ function tailParams(p, n, pe0) {
 /* one pattern step as the firmware keeps it (up_pat_norm): a tie has no note, a rest no flags; flags 1 accent, 2 slide,
    4 tie, 8 | 16 the ratchet - 1 (core.h SF_RATCH) */
 const patNorm = (n, f) => (f & 4 ? [0, 4] : [n & 0x7F, n ? f & 27 : 0]);
-/* sequencer steps (STEP_GET objects) -> 16-step pattern, as the firmware's UP_STORE does (up_pat_from):
+/* sequencer steps (STEP_GET objects) -> 64-step pattern, as the firmware's UP_STORE does (up_pat_from):
    the first note of a NOTE step, flag 4 for a TIE step */
 function patternFromSteps(steps) {
   return Array.from({ length: UP.PAT }, (_, i) => {
@@ -1088,7 +1116,7 @@ function patternFromSteps(steps) {
     return patNorm(s.time === 0 && s.n ? s.notes[0] : 0, s.time === 1 ? 4 : (s.flags & 3) | ((s.ratchet || 1) - 1) << 3);
   });
 }
-/* pattern -> 16 STEP_SET objects, as the firmware loads one (load_pat16; velocity 96); the ratchet is sent only with a
+/* pattern -> 64 STEP_SET objects, as the firmware loads one (velocity 96); the ratchet is sent only with a
    chance (req.stepSet) */
 function stepsFromPattern(pat) {
   return Array.from({ length: UP.PAT }, (_, i) => {
@@ -1098,7 +1126,7 @@ function stepsFromPattern(pat) {
   });
 }
 const patternUsed = (pat) => !!pat && pat.some((x) => x && x[0]);
-/* a DRUM track's first 16 steps -> a grid, as the firmware's UP_STORE stores one (its notes on their lanes) */
+/* a DRUM track's 64 steps -> a grid, as the firmware's UP_STORE stores one (its notes on their lanes) */
 const gridFromSteps = (steps) => Array.from({ length: UP.PAT }, (_, i) => (steps[i] ? [stepLanes(steps[i]), stepAccents(steps[i])] : [0, 0]));
 
 function cleanPatch(pt) {
@@ -1115,6 +1143,7 @@ function cleanPatch(pt) {
     p: Array.from(pt.p || pt.params || [], (v) => (Number.isFinite(v) ? Math.round(v) : null)),
     pattern: patternUsed(grid) ? null : patternUsed(pat) ? pat : null,
     grid: patternUsed(grid) ? grid : null,
+    category: Math.max(0, Math.min(31, pt.category | 0)),
     tags: Array.isArray(pt.tags) ? [...new Set(pt.tags.map((x) => String(x).trim()).filter(Boolean))] : [],
     created: pt.created || now, modified: pt.modified || pt.created || now,
   };
@@ -1217,7 +1246,7 @@ const bank = {
   },
   /* -> rc (0 ok); with info, an FM6 sound's patch (pt.fm6) goes with it */
   async put(rq, slot, pt, info) {
-    const rc = parse[CMD.UP_PUT](await rq(req.upPut(slot, pt), FLASH_OPT)).rc;
+    const rc = parse[CMD.UP_PUT](await rq(req.upPut(slot, pt, info), FLASH_OPT)).rc;
     if (rc || !pt.fm6 || !presetPatches(info) || info.engines[pt.engine] !== "FM6") return rc;
     return parse[CMD.FM6_PUT](await rq(req.fm6Put(FM6.TARGET.USER, slot, pt.fm6), FLASH_OPT)).rc;
   },
@@ -1226,11 +1255,12 @@ const bank = {
   async erase(rq, slot) { return parse[CMD.UP_ERASE](await rq(req.upErase(slot), FLASH_OPT)).rc; },
 };
 
-/* the current sound: DUMP + the first 16 steps */
+/* the current sound: DUMP + the complete 64-step pattern (or the legacy first page) */
 async function capturePatch(rq, info, name) {
   const dump = parse[CMD.DUMP](await rq(req.dump()), info);
   const steps = [];
-  for (let i = 0; i < UP.PAT && i < info.nstep; i++) steps.push(parse[CMD.STEP_GET](await rq(req.stepGet(i))));
+  const captureSteps = info.up64 ? UP.PAT : UP.LEGACY_PAT;
+  for (let i = 0; i < captureSteps && i < info.nstep; i++) steps.push(parse[CMD.STEP_GET](await rq(req.stepGet(i))));
   const drum = info.engines[dump.engine] === "DRUM";   /* (a DRUM track that strikes a lane: its grid) */
   let fm6 = null;                                      /* an FM6 track: its own patch (the selected track's) */
   if (info.fm6 && info.engines[dump.engine] === "FM6") {
@@ -2215,14 +2245,15 @@ function makeMockDevice(opt = {}) {
         const u = st.bank[a[0]];
         b(a[0]); b(u ? 1 : 0); b(u ? u.engine : 0); s(u ? u.name : "");
         for (let i = 0; i < P_COUNT; i++) v(u ? u.p[i] : 0);
-        if (u && u.grid) {                          /* kind 1: the grid's low 7 bits, then its bit 7s */
-          for (let i = 0; i < UP.PAT; i++) { const x = hitsEnc(...u.grid[i]); b(x[0]); b(x[1]); }
-          b(1);
-          for (let i = 0; i < UP.PAT; i++) b(hitsEnc(...u.grid[i])[2]);
-        } else {
-          for (let i = 0; i < UP.PAT; i++) { const x = u ? u.pattern[i] : [0, 0]; b(x[0]); b(x[1]); }
-          b(0);
-        }
+        const grid = !!(u && u.grid);
+        const pair = (i) => grid ? hitsEnc(...u.grid[i]) : (u && u.pattern[i] ? [...u.pattern[i], 0] : [0, 0, 0]);
+        for (let i = 0; i < UP.LEGACY_PAT; i++) { const x = pair(i); b(x[0]); b(x[1]); }
+        b(grid ? 1 : 0);
+        for (let i = 0; i < UP.LEGACY_PAT; i++) b(pair(i)[2] || 0);
+        b(u ? (u.category || 0) : 0);
+        b(64);
+        for (let i = UP.LEGACY_PAT; i < UP.PAT; i++) { const x = pair(i); b(x[0]); b(x[1]); }
+        for (let i = UP.LEGACY_PAT; i < UP.PAT; i++) b(pair(i)[2] || 0);
         break;
       }
       case CMD.UP_PUT: {
@@ -2233,19 +2264,33 @@ function makeMockDevice(opt = {}) {
           const slot = r.b(), engine = r.b(), name = r.s(), p = [], raw = [];
           let pattern = null, grid = null;
           for (let i = 0; i < P_COUNT; i++) p.push(r.v());
-          for (let i = 0; i < UP.PAT; i++) raw.push([r.b(), r.b()]);
+          for (let i = 0; i < UP.LEGACY_PAT; i++) raw.push([r.b(), r.b()]);
           const tail = a.length - r.i;
-          if (tail !== 0 && (tail !== 1 + UP.PAT || a[r.i] > 1)) throw new Error("bad preset extension");
-          if (tail && a[r.i] === 1) {              /* kind 1: a complete drum grid */
-            r.b();
-            grid = raw.map(([h, c]) => { const x = r.b(), hit = h | (x & 1) << 7; return [hit, (c | (x & 2) << 6) & hit]; });
-          } else pattern = raw.map(([n, f]) => patNorm(n, f));
+          let kind = 0, category = 0, hi = new Array(UP.PAT).fill(0);
+          if (tail === 0) {
+            pattern = raw.map(([n, f]) => patNorm(n, f));
+          } else if (tail === 1 + UP.LEGACY_PAT) {
+            kind = r.b();
+            for (let i = 0; i < UP.LEGACY_PAT; i++) hi[i] = r.b();
+            if (kind === 1) grid = raw.map(([h, c], i) => { const x = hi[i], hit = h | (x & 1) << 7; return [hit, (c | (x & 2) << 6) & hit]; });
+            else if (kind === 0) pattern = raw.map(([n, f]) => patNorm(n, f));
+            else throw new Error("bad preset kind");
+          } else if (tail === 163) {
+            kind = r.b();
+            for (let i = 0; i < UP.LEGACY_PAT; i++) hi[i] = r.b();
+            category = r.b();
+            if (r.b() !== 64 || kind > 1) throw new Error("bad 64-step preset marker");
+            for (let i = UP.LEGACY_PAT; i < UP.PAT; i++) raw.push([r.b(), r.b()]);
+            for (let i = UP.LEGACY_PAT; i < UP.PAT; i++) hi[i] = r.b();
+            if (kind === 1) grid = raw.map(([h, c], i) => { const x = hi[i], hit = h | (x & 1) << 7; return [hit, (c | (x & 2) << 6) & hit]; });
+            else pattern = raw.map(([n, f]) => patNorm(n, f));
+          } else throw new Error("bad preset extension");
           if (slot >= NB || engine >= ENG.length || !name.length || name.length > UP.NAME_MAX || /[^\x20-\x7E]/.test(name)) rc = 1;
           else {
             const saved = st.engine;                /* values clamped to the ranges of that engine */
             const pc = fromPerc({ engine, p }, ENG.map((x) => x.name), P_E0);   /* SAMPLE PERC: DRUM (upreset.c up_migrate) */
             st.engine = pc ? pc.engine : engine;
-            st.bank[slot] = { engine: st.engine, name, p: (pc ? pc.p : p).map((x, i) => { const d = desc(0, i); return clamp(x, d.min, d.max); }), pattern, grid };
+            st.bank[slot] = { engine: st.engine, name, p: (pc ? pc.p : p).map((x, i) => { const d = desc(0, i); return clamp(x, d.min, d.max); }), pattern, grid, category };
             st.engine = saved;
           }
         } catch (e) { rc = 1; }
@@ -2336,6 +2381,7 @@ function makeMockDevice(opt = {}) {
           if (st.uiCaps) { b(0x55); b(1); b(st.uiCaps); b(0x4d); b(1); b(64); b(1); if (!opt.noFm6) { b(0x46); b(1); b(FM6.FACTORY_PK.length); b(0); }
             if (syncCaps()) { b(0x53); b(1); b(syncCaps()); if (!opt.noFm6) { b(0x50); b(1); b(3); } if (ratchetOn()) { b(0x52); b(1); b(4); } } }   /* (FM6 v2: no bank, preset patches) */
         }
+          b(0x64); b(1); b(64);   /* 64-step user preset support */
         break;
       case CMD.GET: case CMD.SET: {
         if (a.length < 2) return null;
