@@ -156,9 +156,7 @@ static uint32_t ed_bk_commit(void)
         uint32_t b = ed_bk_id - 6u;
         memset(&up_bank[b], 0, sizeof up_bank[b]);
         if (ed_bk_len) memcpy(&up_bank[b], raw, ed_bk_len);
-        up_bank_check(b, (int)ed_bk_len);
-        if (upf_retag_legacy()) upf_save();       /* matching FM6 patch may be restored later in the archive */
-        up_gen++;
+        up_bank_check(b, (int)ed_bk_len); up_gen++;
     }
     sync_reload = 1; ui.force = 1;
     return 0;
