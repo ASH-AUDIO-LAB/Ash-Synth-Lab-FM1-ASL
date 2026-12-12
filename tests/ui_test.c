@@ -1680,6 +1680,19 @@ static int test_categories(void)
     pos = preset_pos(&total);
     bad += check("  user presets can be filed and browsed in individual percussion categories",
                  ok && up_cat(5) == CAT_PERC && total == 1u && preset_at(0u, &k) == NENGINES && k == 5u);
+    up_load(5);
+    name_open(NK_USER_SAVE, 6);
+    ok = name_on() && nm.cat == CAT_PERC;
+    turn(EN_K3, CAT_RENE_WISE - CAT_PERC);
+    press(B_OCTUP);
+    list_set(1u + CAT_RENE_WISE);
+    pos = preset_pos(&total);
+    bad += check("  artist-inspired user presets can be filed and browsed under RENE WISE",
+                 ok && up_cat(6) == CAT_RENE_WISE && total == 1u && preset_at(pos, &k) == NENGINES && k == 6u);
+    bad += check("  artist-reference categories remain distinct and append-only",
+                 CAT_RENE_WISE > CAT_PERC && CAT_FUTURE666 == CAT_RENE_WISE + 1u &&
+                 CAT_JOHN_AMASTE == CAT_FUTURE666 + 1u && !strcmp(CAT_NAME[CAT_STAOC], "SETAOC MAS") &&
+                 !strcmp(CAT_NAME[CAT_FUTURE666], "FUTURE.666") && !strcmp(CAT_NAME[CAT_JOHN_AMASTE], "JOHN AMASTE"));
     list_set(0);
     {   /* a record of before categories (version 2: 16-bit values) */
         up_rec_t *r = up_rec(9);
