@@ -364,7 +364,7 @@ const CMD = { INFO: 1, GET: 2, SET: 3, DUMP: 4, DESC: 5, STEP_GET: 6, STEP_SET: 
 /* frames the device sends on its own (while WATCH is on); never replies */
 const PUSH = new Set([CMD.CHANGED, CMD.RELOAD, CMD.STEP_CHANGED, CMD.TRACK_CHANGED]);
 /* user preset bank: name 1..12 printable ASCII, a 64-step pattern */
-const UP = { NAME_MAX: 12, PAT: 64, LEGACY_PAT: 16, LIST_MAX: 16 };
+const UP = { NAME_MAX: 12, PAT: 64, LEGACY_PAT: 16, LIST_MAX: 16, CAT_MAX: 24 };
 const F = { INT: 0, PCT: 1, BIPCT: 2, TIME: 3, LFOHZ: 4, CUTOFF: 5, DB: 6, SEMI: 7, ENUM: 8, BPM: 9, NOTE: 10, ONOFF: 11, OCT: 12, STEPS: 13 };
 
 const v14enc = (v) => { const u = Math.max(-8192, Math.min(8191, Math.round(v))) + 8192; return [u & 0x7F, (u >> 7) & 0x7F]; };
@@ -1143,7 +1143,7 @@ function cleanPatch(pt) {
     p: Array.from(pt.p || pt.params || [], (v) => (Number.isFinite(v) ? Math.round(v) : null)),
     pattern: patternUsed(grid) ? null : patternUsed(pat) ? pat : null,
     grid: patternUsed(grid) ? grid : null,
-    category: Math.max(0, Math.min(31, pt.category | 0)),
+    category: Math.max(0, Math.min(UP.CAT_MAX, pt.category | 0)),
     tags: Array.isArray(pt.tags) ? [...new Set(pt.tags.map((x) => String(x).trim()).filter(Boolean))] : [],
     created: pt.created || now, modified: pt.modified || pt.created || now,
   };
@@ -2278,6 +2278,7 @@ function makeMockDevice(opt = {}) {
             kind = r.b();
             for (let i = 0; i < UP.LEGACY_PAT; i++) hi[i] = r.b();
             if (tail === 2 + UP.LEGACY_PAT) category = r.b();
+            if (category > UP.CAT_MAX) throw new Error("bad preset category");
             if (kind === 1) grid = raw.map(([h, c], i) => { const x = hi[i], hit = h | (x & 1) << 7; return [hit, (c | (x & 2) << 6) & hit]; });
             else if (kind === 0) pattern = raw.map(([n, f]) => patNorm(n, f));
             else throw new Error("bad preset kind");
@@ -2285,7 +2286,7 @@ function makeMockDevice(opt = {}) {
             kind = r.b();
             for (let i = 0; i < UP.LEGACY_PAT; i++) hi[i] = r.b();
             category = r.b();
-            if (r.b() !== 64 || kind > 1) throw new Error("bad 64-step preset marker");
+            if (category > UP.CAT_MAX || r.b() !== 64 || kind > 1) throw new Error("bad 64-step preset marker/category");
             for (let i = UP.LEGACY_PAT; i < UP.PAT; i++) raw.push([r.b(), r.b()]);
             for (let i = UP.LEGACY_PAT; i < UP.PAT; i++) hi[i] = r.b();
             if (kind === 1) grid = raw.map(([h, c], i) => { const x = hi[i], hit = h | (x & 1) << 7; return [hit, (c | (x & 2) << 6) & hit]; });
