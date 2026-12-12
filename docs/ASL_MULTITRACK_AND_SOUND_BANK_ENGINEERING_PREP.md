@@ -57,7 +57,9 @@ The current firmware contains ten fixed synth-family preset tables with 24 entri
 
 The static audit in `tests/ash_sound_audit.py` checks that all ten tables exist and contain 24 entries, with unique names and parameter vectors. It also checks ADSR and FX ranges, voice-mode flags, phrase indices, and that each preset vector matches the engine's editable control schema. The separate SAMPLE audit checks 19 ASH profiles and their source-set indices.
 
-These checks validate structure and safe parameter mapping, not sound quality. Each bank still needs listening review on rendered demos and, ultimately, on the FM-1. Artist names elsewhere in this document are creative reference directions only; the patches must remain original and must not imply endorsement or copy another artist's presets.
+These checks validate structure and safe parameter mapping, not sound quality. Each bank still needs listening review on rendered demos and, ultimately, on the FM-1.
+
+The sound-design references requested for the ASH banks are Setaoc Mas, Chlär, John Amasté, Óscar Mulero, Future.666 and René Wise (with Yanamaste retained as an additional spatial/hypnotic reference). These are creative directions only: all patches remain original, with no copied released presets, no artist endorsement implied and no sound-alike marketing. User-preset category filters now expose dedicated Setaoc Mas, Chlär, Yanamaste, Mulero, René Wise, Future.666 and John Amasté folders; category IDs are append-only so existing saved preset categories retain their meaning.
 
 ## 4. 808/909-inspired drum-kit plan
 
