@@ -37,8 +37,41 @@ def main():
     fm6 = read("firmware/src/eng_fm6.c")
     fm6_core = read("firmware/src/fm6_core.c")
     sample_engine = read("firmware/src/eng_sample.c")
+    formant = read("firmware/src/eng_formant.c")
+    drum = read("firmware/src/eng_drum.c")
+    slice_engine = read("firmware/src/eng_slice.c")
+    adpcm = read("firmware/src/eng_adpcm.c")
     drum_engine = read("firmware/src/eng_drum.c")
     engines = read("firmware/src/engines.c")
+
+    # SAMPLE: validate the offset before subtracting it from data_len; avoid
+    # overflow in off + packed_length on malformed flash headers.
+    require(errors, sample_engine,
+            r"z->off\s*>\s*h->data_len[\s\S]*?\(z->n\s*\+\s*1u\)\s*/\s*2u\s*>\s*h->data_len\s*-\s*z->off",
+            "SAMPLE: packed-zone bounds must use subtraction after validating the offset")
+
+    require(errors, sample_engine, r"voice_amp\(s,\s*m,\s*i\)\s*\*\s*2",
+            "SAMPLE: sine fallback must not left-shift a possibly negative voice sample")
+    require(errors, sample_engine, r"voice_amp\(v->s\[7\],\s*m,\s*i\)\s*\*\s*2",
+            "SAMPLE: decoded output must not left-shift a possibly negative voice sample")
+    require(errors, sample_engine, r"s\s*>=\s*0\s*\?\s*\(int32_t\)\(\(uint32_t\)s\s*&\s*~mask\)\s*:\s*-\(int32_t\)\(\(\(uint32_t\)\(-s\)\s*\+\s*mask\)\s*&\s*~mask\)",
+            "SAMPLE: signed bit-depth quantization must avoid left-shifting negative samples")
+    require(errors, sample_engine, r"int32_t\s+bits\s*=\s*p\[P_E2\][\s\S]*?sh\s*=\s*bits\s*/\s*10",
+            "SAMPLE: BITS control must map to a bounded 0..12-bit quantizer shift")
+
+    require(errors, grain, r"voice_amp\(y,\s*m,\s*i\)\s*\*\s*2",
+            "GRAIN: output scaling must not left-shift a possibly negative voice sample")
+
+    require(errors, formant, r"\(x\s*\*\s*64\)",
+            "FORMANT: signed resonator input must not use a negative left shift")
+    require(errors, formant, r"voice_amp\(s,\s*m,\s*i\)\s*\*\s*2",
+            "FORMANT: output scaling must not left-shift a possibly negative sample")
+    require(errors, drum, r"voice_amp\(soft_knee\(s\s*\+\s*\(s\s*>>\s*2\),\s*24000\),\s*m,\s*i\)\s*\*\s*2",
+            "DRUM: output scaling must not left-shift a possibly negative sample")
+    require(errors, slice_engine, r"voice_amp\(v->s\[7\],\s*m,\s*i\)\s*\*\s*2",
+            "SLICE: output scaling must not left-shift a possibly negative sample")
+    require(errors, adpcm, r"voice_amp\(s,\s*m,\s*i\)\s*\*\s*\(1\s*<<\s*ADP_VOL_SH\)",
+            "ADPCM: output scaling must not left-shift a possibly negative sample")
 
     # GRAIN: bounded polyphony, bounded grain count, bounded ADPCM work and
     # a bounded seek-index / reverse-window allocation per part.
@@ -104,6 +137,10 @@ def main():
             "FM6: engine descriptor lost polyphony / block / done / memory wiring")
     require(errors, fm6_core, r"FM6_N",
             "FM6: core render quantum definition missing")
+    require(errors, fm6, r"lvl\s*\*\s*65536",
+            "FM6: signed level macro must use multiplication, not left-shift a negative value")
+    if re.search(r"lvl\s*<<\s*16", fm6):
+        errors.append("FM6: negative MLVL can reach an undefined signed left shift")
 
     # All eleven selectable synths remain reachable at their stable indices.
     # DRUM is the twelfth visible sound engine, not a pitched synth.
@@ -112,11 +149,23 @@ def main():
     if order is None:
         errors.append("engine registry: ENGINE_ORDER missing")
     else:
-        body = re.sub(r"(?m)^\s*#if[\s\S]*?^\s*#endif\s*$", "", order.group(1))
+        body = re.sub(r"(?ms)^\s*#if\b.*?^\s*#endif\s*$", "", order.group(1))
         body = re.sub(r"/\*[\s\S]*?\*/", "", body)
-        values = [int(x) for x in re.findall(r"(?m)^\s*(\d+)\s*,", body)]
+        values = [int(x) for x in re.findall(r"\b\d+\b", body)]
         if values != expected_order:
             errors.append(f"engine order: expected {expected_order}, found {values}")
+
+    # LOFI's first five factory render names are part of the checked-in
+    # Golden identifiers. Keep their labels and order stable when adding banks.
+    lofi_bank = re.search(r"static const preset_t ASH_LOFI_PRESETS\[\]\s*=\s*\{([\s\S]*?)\n\};", engines)
+    if lofi_bank is None:
+        errors.append("LOFI: ASH preset bank missing")
+    else:
+        lofi_names = re.findall(r'^\s*\{"([^"]+)"', lofi_bank.group(1), re.M)
+        if lofi_names[:5] != ["PULSE LD", "WAVE BASS", "ARP 8BIT", "WAVE LEAD", "STEP LEAD"]:
+            errors.append(f"LOFI: original Golden preset identifiers/order changed: {lofi_names[:5]}")
+        if len(lofi_names) != 24 or len(set(lofi_names)) != len(lofi_names):
+            errors.append(f"LOFI: expected 24 uniquely named presets, found {len(lofi_names)}")
 
     descriptors = {
         "ANALOG": ("ASH_ANALOG", engines), "PHASE": ("ASH_PHASE", engines),

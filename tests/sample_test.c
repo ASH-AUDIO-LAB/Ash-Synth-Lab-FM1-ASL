@@ -172,6 +172,150 @@ static int pitch_ok(const char *what, uint32_t note)
     return ok;
 }
 
+/* A stale/corrupt per-voice zone must end safely before any zone-table dereference. */
+static int invalid_zone_guard(uint32_t zi)
+{
+    track_t *t = &trk[0];
+    voice_t *v;
+    int32_t o[2 * CTL];
+    host_tracks_init();
+    host_preset(t, ENGI_SAMPLE, 0);
+    t->p[P_E0] = 0;
+    t->p[P_ATK] = 0;
+    t->p[P_SUS] = 127;
+    trk_note_on(t, 60, 100);
+    v = voice_of(t, 60);
+    if (!v)
+        return 0;
+    v->s[4] = (int32_t)zi;
+    mix_block(o, CTL);
+    return !v->active;
+}
+
+/* Exhaustively compare the production bitwise quantiser with mathematical floor
+ * quantisation for every signed 16-bit PCM value and every supported BITS shift. */
+static int quantizer_exhaustive(void)
+{
+    int32_t x;
+    uint32_t sh;
+    for (sh = 0; sh <= 12u; sh++) {
+        int32_t q = (int32_t)(1u << sh);
+        for (x = -32768; x < 32768; x++) {
+            int32_t want = x >= 0 ? (x / q) * q : -(((-x + q - 1) / q) * q);
+            if (sample_quantize(x, sh) != want)
+                return 0;
+        }
+    }
+    return 1;
+}
+
+/* Compare the branchless production IMA nibble update against the original
+ * conditional reference over every step index/code and boundary predictors. */
+static int decoder_nibble_exhaustive(void)
+{
+    static const int32_t pred[] = {-32768, -30000, -1, 0, 1, 30000, 32767};
+    uint32_t idx, code, k;
+    for (idx = 0; idx <= 88u; idx++)
+        for (code = 0; code < 16u; code++)
+            for (k = 0; k < sizeof pred / sizeof pred[0]; k++) {
+                voice_t v = {0};
+                int32_t step = IMA_STEP[idx], vd = step >> 3;
+                int32_t wantp, wanti = (int32_t)idx;
+                if (code & 4u)
+                    vd += step;
+                if (code & 2u)
+                    vd += step >> 1;
+                if (code & 1u)
+                    vd += step >> 2;
+                wantp = clamp(pred[k] + ((code & 8u) ? -vd : vd), -32768, 32767);
+                wanti = clamp(wanti + IMA_IDX[code & 7u], 0, 88);
+                v.s[0] = pred[k];
+                v.s[1] = (int32_t)idx;
+                sample_decode_code(&v, code);
+                if (v.s[0] != wantp || v.s[1] != wanti)
+                    return 0;
+            }
+    return 1;
+}
+
+/* Compare SAMPLE's paired high-pitch advance against the original one-nibble
+ * loop, including one-shot ends and ADPCM loop-point state restoration. */
+static int decoder_pair_equivalence(void)
+{
+    static const uint32_t rates[] = {32768u, 65536u, 98304u, 131072u, 196608u, 262144u, 393216u};
+    static const uint32_t starts[] = {0u, 28u, 29u, 30u, 31u};
+    uint32_t a, b, c, d;
+    const smp_zone_t *base = &SMP_ZONES[SMP_SETS[0].z0 + 2u];
+    for (a = 0; a < 2u; a++) {
+        smp_zone_t z = *base;
+        if (a) {
+            z.looped = 1u;
+            z.ls = 8u;
+            z.le = 31u;
+            z.pred = -1234;
+            z.idx = 37u;
+        }
+        for (b = 0; b < sizeof starts / sizeof starts[0]; b++)
+            for (c = 0; c < sizeof rates / sizeof rates[0]; c++) {
+                voice_t fast = {0}, scalar = {0};
+                fast.ph[0] = scalar.ph[0] = a ? starts[b] : (starts[b] ? z.n - starts[b] : 0u);
+                fast.ph[1] = scalar.ph[1] = 0u;
+                fast.s[0] = scalar.s[0] = 1200;
+                fast.s[1] = scalar.s[1] = 24;
+                fast.s[2] = scalar.s[2] = -500;
+                fast.s[3] = scalar.s[3] = 700;
+                for (d = 0; d < 256u; d++) {
+                    uint32_t ff = fast.ph[1] + rates[c], sf = scalar.ph[1] + rates[c];
+                    fast.ph[1] = ff;
+                    scalar.ph[1] = sf;
+                    while (ff >= 131072u && fast.ph[0] < z.n && z.n - fast.ph[0] >= 2u) {
+                        ff -= 131072u;
+                        fast.s[2] = fast.s[3];
+                        fast.s[3] = sample_next(&z, &fast, 1);
+                        fast.s[2] = fast.s[3];
+                        fast.s[3] = sample_next(&z, &fast, 1);
+                    }
+                    while (ff >= 65536u) {
+                        ff -= 65536u;
+                        fast.s[2] = fast.s[3];
+                        if (fast.ph[0] >= z.n) {
+                            fast.s[6] = 1;
+                            fast.s[3] = 0;
+                            if (ff >= 65536u) {
+                                fast.s[2] = 0;
+                                ff &= 65535u;
+                            }
+                            break;
+                        }
+                        fast.s[3] = sample_next(&z, &fast, 1);
+                    }
+                    while (sf >= 65536u) {
+                        sf -= 65536u;
+                        scalar.s[2] = scalar.s[3];
+                        if (scalar.ph[0] >= z.n) {
+                            scalar.s[6] = 1;
+                            scalar.s[3] = 0;
+                            if (sf >= 65536u) {
+                                scalar.s[2] = 0;
+                                sf &= 65535u;
+                            }
+                            break;
+                        }
+                        scalar.s[3] = sample_next(&z, &scalar, 1);
+                    }
+                    fast.ph[1] = ff;
+                    scalar.ph[1] = sf;
+                    if (memcmp(&fast.ph[0], &scalar.ph[0], sizeof fast.ph[0] + sizeof fast.ph[1]) ||
+                        memcmp(fast.s, scalar.s, sizeof fast.s))
+                        return 0;
+                    if (fast.s[6])
+                        break;
+                }
+            }
+    }
+    return 1;
+}
+
 int main(int argc, char **argv)
 {
     static const uint8_t NOTES[] = {36, 45, 48, 55, 59, 60, 64, 69, 72, 79, 84, 96};
@@ -184,17 +328,37 @@ int main(int argc, char **argv)
         return 2;
     }
 
+    check("SAMPLE BITS: bitwise quantiser matches floor reference for all signed 16-bit PCM values and shifts 0..12",
+          quantizer_exhaustive());
+    check("SAMPLE ADPCM: branchless nibble decoder matches the conditional reference for all 89 step indices, 16 codes and predictor boundaries",
+          decoder_nibble_exhaustive());
+    check("SAMPLE ADPCM: paired high-pitch advance is state-identical to scalar decoding at one-shot and loop boundaries",
+          decoder_pair_equivalence());
+
     /* 1: PIANO, the 5 zones of 1.0 .. 1.1.5 */
     {
         static const uint8_t ROOT[5] = {36, 48, 60, 72, 84}, LO[5] = {0, 43, 55, 67, 79}, HI[5] = {42, 54, 66, 78, 127};
         const smp_set_t *s = &SMP_SETS[0];
         const smp_zone_t *z = &SMP_ZONES[s->z0];
         uint32_t bytes = 0, ok = s->nz == 5u;
-        check("PIANO: SET 0, its aliases 1 and 4 the same zones; FLUTE 2, SAX 3, USR1..3 5..7; 4 presets",
+        check("PIANO: legacy aliases, FLUTE / SAX, USR1..3 and all 19 ASH SAMPLE profiles",
               SMP_NSETS == 5u && str_eq(SMP_SETS[0].name, "PIANO") && SMP_SETS[1].z0 == s->z0 && SMP_SETS[4].z0 == s->z0 &&
               SMP_SETS[1].nz == s->nz && SMP_SETS[4].nz == s->nz && str_eq(SMP_SETS[2].name, "FLUTE") &&
               str_eq(SMP_SETS[3].name, "SAX") && str_eq(SMP_ALL_NAMES[5], "USR1") && ENG_SAMPLE.edit[0].max == 7 &&
-              ENG_SAMPLE.npresets == 4u);
+              ENG_SAMPLE.npresets == 24u && str_eq(ENG_SAMPLE.presets[4].name, "PIANO") &&
+              str_eq(ENG_SAMPLE.presets[5].name, "ASH PIANO") && str_eq(ENG_SAMPLE.presets[11].name, "SAX GRAIN") &&
+              str_eq(ENG_SAMPLE.presets[12].name, "TRIBE HIT") &&
+              str_eq(ENG_SAMPLE.presets[13].name, "SUB PIANO") &&
+              str_eq(ENG_SAMPLE.presets[14].name, "FLUTE RITUAL") &&
+              str_eq(ENG_SAMPLE.presets[15].name, "SUB SAX") &&
+              str_eq(ENG_SAMPLE.presets[16].name, "RITUAL SAX") &&
+              str_eq(ENG_SAMPLE.presets[17].name, "SUB CHANT") &&
+              str_eq(ENG_SAMPLE.presets[18].name, "SUB PIANO EDGE") &&
+              str_eq(ENG_SAMPLE.presets[19].name, "PIANO GLASS") &&
+              str_eq(ENG_SAMPLE.presets[20].name, "FLUTE DUST") &&
+              str_eq(ENG_SAMPLE.presets[21].name, "FLUTE CUT") &&
+              str_eq(ENG_SAMPLE.presets[22].name, "SAX IRON") &&
+              str_eq(ENG_SAMPLE.presets[23].name, "SAX SHADOW"));
         for (i = 0; ok && i < 5u; i++) {
             bytes += (z[i].n + 1u) / 2u;
             ok &= z[i].rate == 32768u && z[i].root16 == ROOT[i] * 16u && z[i].lo == LO[i] && z[i].hi == HI[i] &&
@@ -260,6 +424,58 @@ int main(int argc, char **argv)
                  same, (uint32_t)sizeof NOTES);
         check(m, same == sizeof NOTES);
     }
+    /* 4: a user slot is accepted atomically and can recover after a bad header or zone.
+     * Keep a copy of the known-good legacy piano image: these are boot/upload rescans, not audio edits. */
+    {
+        smp_user_hdr_t saved = *(const smp_user_hdr_t *)host_slots;
+        uint32_t k;
+        ((smp_user_hdr_t *)host_slots)->version = 2u;
+        smp_user_scan(0);
+        check("USR1: unsupported header version rejects the whole slot",
+              !usr_nz[0] && smp_set_missing(SMP_NSETS) && !usr_zone[0][0].n && !usr_zone[0][15].n);
+        render(ENGI_SAMPLE, (int16_t)SMP_NSETS, 60, 0, &zone);
+        check("USR1: missing-slot fallback remains audible and pitched", rms(FS / 5u, FS / 4u) > 100.0 &&
+              pitch_ok("missing-slot sine fallback", 60));
+        *(smp_user_hdr_t *)host_slots = saved;
+        ((smp_user_hdr_t *)host_slots)->zone[2].off = saved.data_len + 1u;
+        smp_user_scan(0);
+        {
+            int empty = !usr_nz[0] && smp_set_missing(SMP_NSETS);
+            for (k = 0; k < 16u; k++)
+                empty &= !usr_zone[0][k].n;
+            check("USR1: one out-of-range zone rejects all zones (no partially trusted bank)", empty);
+        }
+        *(smp_user_hdr_t *)host_slots = saved;
+        ((smp_user_hdr_t *)host_slots)->zone[2].off = UINT32_MAX;
+        smp_user_scan(0);
+        check("USR1: maximum corrupt zone offset rejects the entire slot before address rebasing",
+              !usr_nz[0] && smp_set_missing(SMP_NSETS) && !usr_zone[0][0].n && !usr_zone[0][15].n);
+        *(smp_user_hdr_t *)host_slots = saved;
+        ((smp_user_hdr_t *)host_slots)->zone[0].hi = 128u;
+        smp_user_scan(0);
+        check("USR1: a key range above MIDI note 127 rejects the whole slot",
+              !usr_nz[0] && smp_set_missing(SMP_NSETS) && !usr_zone[0][0].n);
+        *(smp_user_hdr_t *)host_slots = saved;
+        ((smp_user_hdr_t *)host_slots)->zone[0].looped = 2u;
+        smp_user_scan(0);
+        check("USR1: a non-boolean loop flag rejects the whole slot",
+              !usr_nz[0] && smp_set_missing(SMP_NSETS) && !usr_zone[0][0].n);
+        *(smp_user_hdr_t *)host_slots = saved;
+        smp_user_scan(0);
+        check("USR1: restoring a valid header/data image recovers all five zones",
+              usr_nz[0] == 5u && usr_zone[0][0].n == 16537u && usr_zone[0][4].n == 16537u &&
+              !smp_set_missing(SMP_NSETS));
+        render(ENGI_SAMPLE, (int16_t)SMP_NSETS, 60, 0, &zone);
+        check("USR1: recovered slot selects its middle-C zone again", zone == 0x8000 + 2);
+    }
+    check("SAMPLE: corrupt built-in zone index ends the voice without an out-of-bounds read",
+          invalid_zone_guard(0x7FFFu));
+    check("SAMPLE: corrupt user-slot index ends the voice without an out-of-bounds read",
+          invalid_zone_guard(0x8000u | (3u << 5)));
+    check("SAMPLE: reserved high bits cannot alias a valid user zone",
+          invalid_zone_guard(0x18000u));
+    check("SAMPLE: reserved low bits cannot alias a valid user zone",
+          invalid_zone_guard(0x8010u));
     printf("sample: %s\n", fails ? "FAILED" : "all checks ok");
     return fails != 0;
 }

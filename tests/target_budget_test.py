@@ -34,12 +34,14 @@ class SpanFixtures(unittest.TestCase):
             "phase_render": (6, 4, 0, 0, 10),      # nested loop
             "lofi_render": (7, 4, 0, 0, 4),        # siblings, no nesting
             "sample_render": (6, 4, 0, 0, 4),      # split back edges, same head
-            "formant_render": (6, 4, 0, 0, 4),     # acyclic backward path: false positive
+            "formant_render": (6, 0, 0, 0, 0),     # acyclic unconditional backward path
+            "goto_loop_fixture": (6, 5, 0, 0, 5), # conditional forward exit + unconditional loop back-edge
             "trio_render": (5, 3, 0, 1, 3),        # callee's cost is not added
             "trio_pass": (4, 3, 1, 0, 11),
             "wheel_render": (5, 3, 1, 0, 11),       # outside divide gets no penalty
             "grain_render": (4, 2, 0, 0, 2),       # ordinary instruction inside loop
             "grain_block": (12, 10, 0, 0, 298),    # depth capped at four
+            "px_modal_run": (4, 0, 0, 0, 0),         # conditional branch to a return epilogue is not a loop
             "mod_begin": (3, 0, 0, 0, 0),          # no loop, even with call/divide
         }
         self.assertEqual(set(fns), set(expected))
@@ -171,11 +173,25 @@ class CommandLineFixtures(unittest.TestCase):
         self.assert_status(result, 0)
         self.assertIn("no budget (BUDGET_UPDATE=1 adds it)", result.stdout)
 
+    def test_missing_eq_baseline_fails_and_update_adds_it(self):
+        eq = ("ash_eq_sample", "ash_eq_track_block")
+        self.write_budget(omit=eq)
+        result = self.cli()
+        self.assert_status(result, 1)
+        for name in eq:
+            self.assertIn(f"FAIL required baseline missing for {name}", result.stdout)
+        result = self.cli(update="1")
+        self.assert_status(result, 0)
+        updated = self.budget.read_text()
+        for name in eq:
+            self.assertTrue(any(line.split()[:1] == [name] and len(line.split()) == 2 for line in updated.splitlines()))
     def test_missing_budget_file_warns_but_passes(self):
         self.budget.unlink()
         result = self.cli()
-        self.assert_status(result, 0)
+        self.assert_status(result, 1)
         self.assertEqual(result.stdout.count("no budget"), len(self.required) - len(ESTIMATOR["ONE_CORE"]))
+        self.assertIn("FAIL required baseline missing for ash_eq_sample", result.stdout)
+        self.assertIn("FAIL required baseline missing for ash_eq_track_block", result.stdout)
         self.assertFalse(self.budget.exists())
 
     def test_undecoded_back_edge_fails_without_rewriting(self):
