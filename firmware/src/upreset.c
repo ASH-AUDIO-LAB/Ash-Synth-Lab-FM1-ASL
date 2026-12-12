@@ -320,6 +320,7 @@ static void up_name(uint32_t k, char *b)       /* upper case, 0-terminated: b ho
     b[i] = 0;
 }
 
+#ifndef UP_HOST
 static void up_pat_from(up_rec_t *r, const step_t *st, int grid)
 {
     uint32_t i;
@@ -336,6 +337,7 @@ static void up_pat_from(up_rec_t *r, const step_t *st, int grid)
         }
     }
 }
+#endif
 static int up_pat_empty(const up_rec_t *r)
 {
     uint32_t i;
