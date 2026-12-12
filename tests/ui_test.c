@@ -406,6 +406,7 @@ static int test_sound_loads(void)
 {
     int bad = 0;
     uint32_t i, empty = 1;
+    uint8_t pat_note = 0, pat_flags = 0;
     track_t *t = &trk[0], before;
     ui_power_on();
     for (i = 0; i < NTRK; i++)
@@ -476,7 +477,8 @@ static int test_sound_loads(void)
     my_steps(&trk[0]);
     trk[0].p[P_SDIV] = 2;
     up_store(3, "MINE");
-    bad += check("a user preset keeps its pattern in the record (format unchanged)", up_has_pat(3) && up_rec(3)->note[0] == 40);
+    if (up_has_pat(3)) up_pat_note_get(up_rec(3), 0, &pat_note, &pat_flags);
+    bad += check("a user preset keeps its pattern in the 64-step record", up_has_pat(3) && pat_note == 40);
     trk[0].p[P_SDIV] = 0;
     track_defaults_steps(&trk[0]);
     trk[0].step[5].note[0] = 33;
@@ -648,7 +650,7 @@ static int test_patterns(void)
     t->p[P_SDIV] = 0;
     t->p[P_SSWING] = 0;
     up_store(6, "NOPAT");
-    memset(up_rec(6)->note, 0, sizeof up_rec(6)->note);   /* .. a record with no pattern: not listed */
+    memset(up_rec(6)->pattern, 0, sizeof up_rec(6)->pattern); /* .. a record with no pattern: not listed */
     bad += check("user presets with a pattern are listed after the factory ones", pat_count() == NPATTERNS + 1u);
     track_defaults_steps(t);
     turn(EN_K1, 20);                              /* (to the end of the list) */
@@ -1652,7 +1654,7 @@ static int test_categories(void)
     turn(EN_K3, 1);
     press(B_OCTUP);
     bad += check("  KNOB 3 steps the category (no wrap below BASS); OCT+ writes it with the name",
-                 ok && !name_on() && up_used(4) && up_cat(4) == CAT_LEAD && up_rec(4)->packed[UP_CAT_AT] == CAT_LEAD);
+                 ok && !name_on() && up_used(4) && up_cat(4) == CAT_LEAD);
     list_set(1u + CAT_LEAD);
     up_load(4);
     pos = preset_pos(&total);
@@ -1694,24 +1696,25 @@ static int test_categories(void)
                  CAT_JOHN_AMASTE == CAT_FUTURE666 + 1u && !strcmp(CAT_NAME[CAT_STAOC], "SETAOC MAS") &&
                  !strcmp(CAT_NAME[CAT_FUTURE666], "FUTURE.666") && !strcmp(CAT_NAME[CAT_JOHN_AMASTE], "JOHN AMASTE"));
     list_set(0);
-    {   /* a record of before categories (version 2: 16-bit values) */
-        up_rec_t *r = up_rec(9);
+    {   /* a record of before categories (version 2: 16-bit values), through the real legacy-bank migration */
+        up_bank_legacy_t old_bank;
+        up_rec_t *r;
         int16_t v0[P_COUNT], v1[P_COUNT];
         uint32_t c0;
-        memset(r, 0, sizeof *r);
-        r->used = UP_USED; r->ver = 2; r->engine = ENGI_DRUM; r->np = 72;
-        str_cpy(r->name, "OLD KIT", 12);
-        for (i = 0; i < 72u; i++) r->p[i] = (int16_t)(i % 100u);
-        up_bank[0].magic = UP_BANK_MAGIC; up_bank[0].rsize = sizeof(up_rec_t); up_bank[0].nslot = UP_PER_BANK;
+        memset(&old_bank, 0, sizeof old_bank);
+        old_bank.magic = UP_BANK_MAGIC; old_bank.rsize = sizeof(up_rec_legacy_t); old_bank.nslot = UP_PER_BANK;
+        old_bank.r[9].used = UP_USED; old_bank.r[9].ver = 2; old_bank.r[9].engine = ENGI_DRUM; old_bank.r[9].np = 72;
+        str_cpy(old_bank.r[9].name, "OLD KIT", 12);
+        for (i = 0; i < 72u; i++) old_bank.r[9].p[i] = (int16_t)(i % 100u);
+        memcpy(&up_bank[0], &old_bank, sizeof old_bank);
+        up_bank_check(0, (int)sizeof old_bank);
+        r = up_rec(9);
         c0 = up_cat(9);
         up_values(r, v0);
         ok = up_rename_cat(9, "OLD KIT", CAT_FX) != 1;
         up_values(r, v1);
-        bad += check("  a version 2 record: listed by its engine (DRUM); a rename with a category makes it version 4, same sound",
-                     c0 == CAT_DRUM && ok && r->ver == UP_VER && up_cat(9) == CAT_FX && !memcmp(v0, v1, sizeof v0));
-        r->ver = 1; r->engine = ENGI_PHYS;
-        bad += check("  a version 1 PHYS record keeps its version (MODEL 2 = DUST): no category",
-                     (up_set_cat(r, CAT_PAD), r->ver == 1u && up_cat(9) == cat_of_engine(ENGI_PHYS)));
+        bad += check("  a legacy version 2 bank migrates into the 64-step record and preserves its sound/category",
+                     c0 == CAT_DRUM && ok && up_version(r) == UP_VER && up_cat(9) == CAT_FX && !memcmp(v0, v1, sizeof v0));
         memset(r, 0, sizeof *r);
     }
     /* PROJECT: KNOB 3 a random name */
