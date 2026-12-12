@@ -55,6 +55,7 @@ typedef struct {
     char name[12];                               /* ASCII 32..126, 0-padded (no 0 when 12 long) */
     uint8_t packed[UP_PARAM_BYTES];              /* value + 64, in P_* order */
     uint8_t pattern[UP_PATTERN_BYTES];           /* 64 x 12-bit notes, or 64 x 13-bit base-3 drum steps */
+    uint8_t reserved;                            /* kept zero; fixed-size record alignment/version room */
 } up_rec_t;
 typedef struct {
     uint32_t magic;
