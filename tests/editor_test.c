@@ -701,7 +701,7 @@ static int user_preset_roundtrip(void)
         n = request(ED_UP_LIST, a, 2);
         ok &= host_wire[5] == 2u && host_wire[6] == 2u && host_wire[n - 3u] == 0u && host_wire[n - 2u] == CAT_PAD;
         bad += check("UP_PUT with a category (after the kind's 16 bytes; past the last: rc 1), UP_GET and UP_LIST give it", ok);
-        k = k0;
+        k = base_end;
     }
     return bad;
 }
