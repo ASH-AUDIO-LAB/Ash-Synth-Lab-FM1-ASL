@@ -2269,9 +2269,10 @@ function makeMockDevice(opt = {}) {
           let kind = 0, category = 0, hi = new Array(UP.PAT).fill(0);
           if (tail === 0) {
             pattern = raw.map(([n, f]) => patNorm(n, f));
-          } else if (tail === 1 + UP.LEGACY_PAT) {
+          } else if (tail === 1 + UP.LEGACY_PAT || tail === 2 + UP.LEGACY_PAT) {
             kind = r.b();
             for (let i = 0; i < UP.LEGACY_PAT; i++) hi[i] = r.b();
+            if (tail === 2 + UP.LEGACY_PAT) category = r.b();
             if (kind === 1) grid = raw.map(([h, c], i) => { const x = hi[i], hit = h | (x & 1) << 7; return [hit, (c | (x & 2) << 6) & hit]; });
             else if (kind === 0) pattern = raw.map(([n, f]) => patNorm(n, f));
             else throw new Error("bad preset kind");
