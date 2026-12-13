@@ -1548,8 +1548,8 @@ static int test_categories(void)
     }
     bad += check("  the PRESETS knob steps through basses only (every engine), and round", ok && preset_pos(&total) == total - 1u);
     for (i = 0; i < CAT_N - 2u; i++) turn(EN_K4, 1); /* BASS to the final appended category, one detent at a time */
-    bad += check("  .. right to the final category PERC (no wrap)", list_mode() == LIST_ENGINE - 1u &&
-                 str_eq(list_name(list_mode()), "PERC"));
+    bad += check("  .. right to the final category JOHN AMASTE (no wrap)", list_mode() == LIST_ENGINE - 1u &&
+                 str_eq(list_name(list_mode()), "JOHN AMASTE"));
     turn(EN_K4, 1);
     bad += check("  LIST ENGINE: the final browser mode is explicit and labelled", list_mode() == LIST_ENGINE &&
                  str_eq(list_name(list_mode()), "ENGINE"));
@@ -1688,7 +1688,7 @@ static int test_categories(void)
     list_set(1u + CAT_RENE_WISE);
     pos = preset_pos(&total);
     bad += check("  artist-inspired user presets can be filed and browsed under RENE WISE",
-                 ok && up_cat(6) == CAT_RENE_WISE && total == 1u && preset_at(pos, &k) == NENGINES && k == 6u);
+                 ok && up_cat(6) == CAT_RENE_WISE && total == 1u && pos == total && preset_at(0u, &k) == NENGINES && k == 6u);
     bad += check("  artist-reference categories remain distinct and append-only",
                  CAT_RENE_WISE > CAT_PERC && CAT_FUTURE666 == CAT_RENE_WISE + 1u &&
                  CAT_JOHN_AMASTE == CAT_FUTURE666 + 1u && !strcmp(CAT_NAME[CAT_STAOC], "SETAOC MAS") &&
