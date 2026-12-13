@@ -302,7 +302,8 @@ class Updater:
             fl, addr, n = r
             last = time.monotonic()
             if addr in (FINISH_CHECK, FINISH_WRITE):
-                link.send(response(addr, b"success\0"))
+                if not link.send(response(addr, b"success\0")):
+                    return served, False, True
                 if addr == finish:
                     return served, True, False
                 continue
@@ -317,7 +318,9 @@ class Updater:
     def check(self, dev, image, step):
         """step 1: the running firmware checks the package and starts the loader"""
         step("start", dev.id.text)
-        dev.link.send(UPGRADE)
+        if not dev.link.send(UPGRADE):
+            dev.link.close()
+            raise InstallError("lost", "could not send the update-start command; the FM-1 was not updated")
         time.sleep(DELAY["start"])
         served, finished, lost = self.serve(dev.link, image, FINISH_CHECK, DELAY["idle_check"],
                                             lambda k, end: step("check", k))
@@ -337,7 +340,9 @@ class Updater:
     def write(self, ota, image, step):
         """step 2: the loader reads and writes the whole package, then restarts"""
         step("write", 0)
-        ota.link.send(UPGRADE)
+        if not ota.link.send(UPGRADE):
+            ota.link.close()
+            raise InstallError("lost", "could not send the loader start command; no firmware data was written")
         time.sleep(DELAY["start"])
         served, finished, lost = self.serve(ota.link, image, FINISH_WRITE, DELAY["idle_write"],
                                             lambda k, end: step("write", min(99, end * 100 // len(image))))
