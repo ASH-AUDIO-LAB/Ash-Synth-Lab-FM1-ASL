@@ -729,7 +729,7 @@ static int user_preset_roundtrip(void)
     {
         up_rec_t r;
         memset(&r, 0, sizeof r);
-        r.used = UP_USED; r.ver = UP_VER; r.engine = ENGI_ANALOG; r.np = P_COUNT;
+        r.used = UP_USED; r.ver = UP_VER; r.engine = 0u; r.np = P_COUNT;
         memcpy(r.name, "NOTE 64", 8);
         for (i = 0; i < P_COUNT; i++) up_set_value(&r, i, 0);
         up_set_value(&r, P_SLEN, 64);
