@@ -39,21 +39,21 @@ Separate **musical track count** from **simultaneously rendered audio-part count
 
 ### Storage sizing — first-pass calculation from current source
 
-The current source has `P_COUNT=114` and `FM6_PACKED=128`. A current-format track record uses 114 parameter bytes, two engine/preset bytes and 64 nine-byte serialized steps: **692 bytes per track**. An eleven-track version therefore needs approximately **9,583 bytes** for the complete project:
+The current source has `P_COUNT=114` and `FM6_PACKED=128`. A current-format track record uses 114 parameter bytes, two engine/preset bytes and 64 nine-byte serialized steps: **692 bytes per track**. Eleven track records therefore use **7,612 bytes**.
 
-- 68-byte header/globals
-- 11 × 692-byte track records
-- 84-byte song-chain block
-- 388-byte motion block
-- 11 × 128-byte FM6 patches
-- 7-byte packed MIDI channel/route map (56 bits for eleven tracks)
-- 12-byte name and 4-byte checksum
+The other structures also need to scale correctly:
 
-This is a sizing estimate to guide the format design; the new serializer must establish the authoritative byte layout and assert every offset.
+- Song chain: each of 16 rows needs eleven track slots plus one repeat byte, so the current 84-byte four-track chain becomes **196 bytes**.
+- Motion/automation: current `place` is one byte and can only encode four tracks × 64 steps. Eleven tracks × 64 steps = 704 positions, so `place` must become at least 16 bits. With the current 128-event global cap, the motion block becomes about **516 bytes** (4-byte header + 128 four-byte events). If the event cap is increased to preserve the current average density (32 per track), 352 events require about **1,412 bytes**.
+- FM6 patches: eleven × 128 = **1,408 bytes**.
+- Packed MIDI routing: eleven five-bit channels plus the TRACK flag require **7 bytes**.
+- Header/globals 68 bytes, project name 12 bytes and checksum 4 bytes.
 
-The existing storage layer has a 3,840-byte payload limit per 4 KiB sector (`ST_PAYLOAD_MAX = ST_SECTOR - ST_PAYLOAD_OFF`). The current four project slots occupy 32 KiB total (four slots × two redundant copies × one sector). A 9,583-byte project cannot fit in one or two sectors per copy; it needs at least three sectors per copy if the current A/B power-loss protection is retained. That implies roughly **96 KiB for four project slots**, versus 32 KiB now. The two-copy autosave also needs a larger allocation (roughly 24 KiB rather than 8 KiB) if it stores the complete eleven-track project.
+That gives a first-pass serialized project size of about **9,823 bytes** while retaining 128 global motion events, or **10,719 bytes** if motion capacity scales to 32 events per track. These are engineering estimates; the new serializer must establish the authoritative byte layout and assert every offset. The motion-capacity choice is still open and must be justified by the user's automation needs and flash budget.
 
-Therefore, the eleven-track format is not just a larger struct: it requires a multi-sector storage implementation, a reviewed flash-map redesign, erase/write interruption tests and a fresh sample/user-preset/OTA collision audit. Do not change `ST_PAYLOAD_MAX` or enlarge a buffer alone; the current storage routines and sector map are one-sector-per-copy.
+The existing storage layer has a 3,840-byte payload limit per 4 KiB sector (`ST_PAYLOAD_MAX = ST_SECTOR - ST_PAYLOAD_OFF`). The current four project slots occupy 32 KiB total (four slots × two redundant copies × one sector). A 9.8–10.7 KiB project cannot fit in one or two sectors per copy; it needs at least three sectors per copy if the current A/B power-loss protection is retained. That implies roughly **96 KiB for four project slots**, versus 32 KiB now. The two-copy autosave also needs a larger allocation (roughly 24 KiB rather than 8 KiB) if it stores the complete eleven-track project.
+
+Therefore, the eleven-track format is not just a larger struct: it requires a multi-sector storage implementation, a reviewed flash-map redesign, a 16-bit motion-position encoding, erase/write interruption tests and a fresh sample/user-preset/OTA collision audit. Do not change `ST_PAYLOAD_MAX` or enlarge a buffer alone; the current storage routines and sector map are one-sector-per-copy.
 
 ## Implementation sequence
 
