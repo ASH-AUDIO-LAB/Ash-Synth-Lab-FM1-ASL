@@ -4,6 +4,8 @@
 **Development base:** continue the existing ASL repository and BETA work. BETA GOLD is the new combined target, not a second rewrite, not a replacement for BETA, and not a promise that an untested build is releasable.
 **Status:** integration and validation in progress. This document is a requirements and evidence ledger; a feature is not complete merely because it is listed here or compiles.
 
+**Scope precedence:** this BETA GOLD plan supersedes older eight-/eleven-track expansion proposals for this beta. Keep those documents as historical engineering exploration only; they do not authorize more than four simultaneous tracks in BETA GOLD.
+
 ## 1. Non-negotiable rules
 
 1. Preserve all working ASL BETA features, original sound work, preset/project data, UI behaviour, MIDI support and regression coverage.
