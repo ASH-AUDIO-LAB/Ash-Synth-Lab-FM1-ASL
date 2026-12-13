@@ -8596,6 +8596,7 @@ static int test_bpm_lock(void)
     btn_up(B_GLO); frame();
     bad += check("ASH tempo control: GLO+SELECT also cannot change BPM", ok);
 
+    frames(300);                                      /* #39: let the GLO layer's 250 ms encoder quiet window expire */
     go_title("CLOCK"); frame();                       /* the dedicated tempo page */
     b0 = song.g[G_BPM];
     turn(EN_K1, 1);
