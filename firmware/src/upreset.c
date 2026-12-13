@@ -94,7 +94,9 @@ static uint32_t up_np(const up_rec_t *r) { return r->np & 127u; }
 static uint32_t up_cat_of(const up_rec_t *r)
 {
     uint32_t c = r->ver >> 3;
-    return c < CAT_N ? c : cat_of_engine(r->engine);
+    /* CAT_NONE (zero) is deliberately not a stored category: legacy records without one
+     * inherit the engine's natural category, e.g. a migrated DRUM kit remains DRUM. */
+    return c && c < CAT_N ? c : cat_of_engine(r->engine);
 }
 static void up_set_cat(up_rec_t *r, uint32_t c)
 {
