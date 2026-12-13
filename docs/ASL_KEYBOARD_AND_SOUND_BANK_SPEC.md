@@ -19,6 +19,28 @@ The normal keyboard must remain a playable keyboard: with no modifier held, keys
 - Add a dedicated modifier gesture for selecting tracks with black keys, with one key per track. The user's target is eleven independent tracks; expand the map if 12/16 tracks pass the hardware budget.
 - Keep MUTE/UNMUTE separate from SELECT: selecting a track must never mute it, and muting must never change the selected track.
 - Add the agreed Shift-style engine-selection mode: while the modifier is held, black keys 1–11 select one of the 11 requested synthesis engines for the selected track. ENV + a black key enters/exits the selected synth's editing/selection mode as agreed. The normal keyboard remains playable when the modifier is not held.
+
+#### Proposed black-key map: eleven synth engines, DRUM kept separate
+
+The current registry has eleven synth families suitable for this selector. Keep the existing stored engine IDs unchanged; this is a UI order only:
+
+| Black key | Engine | Stored engine ID |
+|---:|---|---:|
+| 1 | ANALOG | 0 |
+| 2 | FM6 | 12 |
+| 3 | PHASE | 2 |
+| 4 | LOFI | 3 |
+| 5 | SAMPLE | 4 |
+| 6 | VOICE | 5 |
+| 7 | TRIO | 6 |
+| 8 | WHEEL | 7 |
+| 9 | GRAIN | 8 |
+| 10 | PHYS | 9 |
+| 11 | NOISE | 11 |
+
+DRUM (stored engine ID 10) is deliberately not one of the eleven synth choices because the live rig uses the Roland TR-8 for drums. Keep DRUM available in the existing PRESETS/engine browser and preserve old projects and presets that use it; do not delete or renumber it. Optional SLICE/ADPCM engines remain outside this eleven-key synth map unless a later hardware-budget and workflow decision changes it.
+
+The sound-bank audit currently expects ten fixed ASH C preset banks of 24 patches each (240), plus 19 generated ASH SAMPLE profiles: 259 ASH synth patches in total, before the separate ten DRUM kits. This is a static inventory, not a claim that every patch has been auditioned on the physical FM-1.
 - The exact physical modifier/button binding must be reconciled with the FM-1 button matrix and existing GLO/EDIT layers before implementation. Do not assign a nonexistent SHIFT button or guess that SEL/GLO/ENV is the correct physical binding.
 - Show selected track, mute state and selected engine clearly on screen and LEDs; prevent modifier combinations from generating accidental notes.
 - In the 64-step sequencer, keep the 16 white keys as the step grid on the current page; page navigation and drum-lane selection must remain available without colliding with track/engine selection.
