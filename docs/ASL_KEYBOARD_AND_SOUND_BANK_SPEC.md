@@ -131,3 +131,14 @@ Each bank should include sensible naming, tempo/key tags where relevant, categor
 - Test project versioning and migration.
 - Add automated tests for key-combo handling, track selection/mute, engine assignment, save/load, bank navigation and render/golden UI states.
 - Physical device review required before calling the workflow complete.
+
+
+## 4. Tempo workflow — contextual, never an always-on SELECT function
+
+- Keep the general SELECT control OFF by default. It must not change BPM while browsing sounds, editing synth parameters or navigating pages.
+- Do not map the general SELECT encoder to BPM. This was confusing during performance and caused accidental tempo changes.
+- At rhythm creation/start, provide a quick contextual tempo choice for **134 / 138 / 140 / 144 BPM**. The exact physical entry gesture must be reconciled with the FM-1 matrix; it must not occupy a permanent knob assignment.
+- After the quick choice, the tempo remains visible in the header but is changed deliberately from the dedicated CLOCK page (KNOB 1) or the agreed explicit tap-tempo gesture.
+- GLO + SELECT must not silently change BPM. The UI hint must identify the dedicated CLOCK control.
+- Save the selected BPM with the project and keep external MIDI clock/transport behavior consistent with the chosen tempo.
+- Regression tests must prove all four quick choices, BPM persistence, CLOCK-page adjustment, external clock behavior, and no BPM change from SELECT turns on ordinary pages or while changing engines/presets.
