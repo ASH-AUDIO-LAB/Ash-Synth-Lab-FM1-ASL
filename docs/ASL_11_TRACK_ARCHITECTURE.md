@@ -37,6 +37,24 @@ Separate **musical track count** from **simultaneously rendered audio-part count
 7. UI/input: update every selector, clamp, mask, array, LED/display view, MIDI map, mute/solo action, automation/record path and song/chain editor. Do not steal GLO/EDIT/ENV combinations until the real FM-1 matrix and existing gestures are reconciled. Preserve ordinary playing and the agreed modifier behavior.
 8. Track identity: expand the palette to eleven distinct legible identities. Use text/number as well as colour; do not make colour the only signal.
 
+### Storage sizing — first-pass calculation from current source
+
+The current source has `P_COUNT=114` and `FM6_PACKED=128`. A current-format track record uses 114 parameter bytes, two engine/preset bytes and 64 nine-byte serialized steps: **692 bytes per track**. An eleven-track version therefore needs approximately **9,583 bytes** for the complete project:
+
+- 68-byte header/globals
+- 11 × 692-byte track records
+- 84-byte song-chain block
+- 388-byte motion block
+- 11 × 128-byte FM6 patches
+- 7-byte packed MIDI channel/route map (56 bits for eleven tracks)
+- 12-byte name and 4-byte checksum
+
+This is a sizing estimate to guide the format design; the new serializer must establish the authoritative byte layout and assert every offset.
+
+The existing storage layer has a 3,840-byte payload limit per 4 KiB sector (`ST_PAYLOAD_MAX = ST_SECTOR - ST_PAYLOAD_OFF`). The current four project slots occupy 32 KiB total (four slots × two redundant copies × one sector). A 9,583-byte project cannot fit in one or two sectors per copy; it needs at least three sectors per copy if the current A/B power-loss protection is retained. That implies roughly **96 KiB for four project slots**, versus 32 KiB now. The two-copy autosave also needs a larger allocation (roughly 24 KiB rather than 8 KiB) if it stores the complete eleven-track project.
+
+Therefore, the eleven-track format is not just a larger struct: it requires a multi-sector storage implementation, a reviewed flash-map redesign, erase/write interruption tests and a fresh sample/user-preset/OTA collision audit. Do not change `ST_PAYLOAD_MAX` or enlarge a buffer alone; the current storage routines and sector map are one-sector-per-copy.
+
 ## Implementation sequence
 
 ### Phase A — exhaustive inventory and invariants
