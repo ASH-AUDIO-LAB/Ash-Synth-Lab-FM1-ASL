@@ -7,9 +7,10 @@
  *    and the corners of STRC, BRIT, DAMP, POS, BOW and EXC (full accent), one strike / pluck / hit each: the
  *    model output (Q20, before the engine's gain and knee) stays within +-16 (the strings +-24: they clip at
  *    +-20 by design, DaisySP's clamp; SYMP +-32: that string and its sympathetic strings), the mode states
- *    never reach their clamp; from C1 no DC above 2 % of the peak, and from C3 with DAMP 0 (not bowed) the
- *    sound has decayed by 20 dB in 1.5 s (SYMP 14 dB: its sympathetic strings ring on) (no hang; how
- *    fast is DaisySP's: a bright string rings on, its loop filter opens with BRIGHTNESS); then per model a
+ *    never reach their clamp; from C1 no DC above 2 % of the peak. With DAMP 0 (not bowed), the 20 dB
+ *    decay gate applies through B6; at C7 and above the pinned DaisySP STRING reference itself can sustain/ring
+ *    beyond 1.5 s, so high notes retain peak, state-clamp and DC checks without an artificial decay requirement.
+ *    SYMP keeps its 14 dB decay gate (its sympathetic strings ring on); then per model a
  *    6 s torture render: every parameter and the pitch swept over their whole range with a retrigger every
  *    0.1 s and the model switching under the notes.
  * 2. cost: the heaviest settings of each model (8 notes asked, the engine's 3 voices, as regress.c's CPU
@@ -101,7 +102,7 @@ static void stab_render(uint32_t md, uint32_t note, const int32_t *q, uint32_t n
     }
 }
 
-/* Diagnostic only: map the accent dependency of the known STRING high-note hang.
+/* Diagnostic only: map the accent dependency of high-note STRING sustain against the pinned DaisySP behavior.
  * Does not alter pass/fail thresholds or the production DSP. */
 static void string_accent_diag(void)
 {
