@@ -239,21 +239,44 @@ static int presets(void)
     t->step[5].flags = SF_ACCENT;
     step_set_ratchet(&t->step[5], 4);
     memset(&r, 0, sizeof r);
-    up_pat_from(&r, t->step);
+    up_pat_from(&r, t->step, 0);
     track_defaults_steps(t);
-    load_pat16(t, r.note, r.flags);
-    bad += check("user preset note pattern: x3 and an accented x4 stored in its flags and loaded back",
-                 step_ratchet(&t->step[2]) == 3u && step_ratchet(&t->step[5]) == 4u && t->step[5].flags & SF_ACCENT &&
-                 step_ratchet(&t->step[0]) == 1u && r.flags[2] == 2u << SF_RATCH_SH);
+    for (i = 0; i < 16u; i++) {
+        uint8_t note, flags;
+        up_pat_note_get(&r, i, &note, &flags);
+        t->step[i].time = note ? ST_NOTE : ST_REST;
+        t->step[i].n = note ? 1u : 0u;
+        t->step[i].note[0] = note;
+        t->step[i].flags = flags;
+    }
+    {
+        uint8_t note, flags;
+        up_pat_note_get(&r, 2u, &note, &flags);
+        bad += check("user preset note pattern: x3 and an accented x4 stored in its packed flags and loaded back",
+                     step_ratchet(&t->step[2]) == 3u && step_ratchet(&t->step[5]) == 4u &&
+                     (t->step[5].flags & SF_ACCENT) && step_ratchet(&t->step[0]) == 1u &&
+                     flags == 2u << SF_RATCH_SH);
+    }
     k = 0;                                           /* UP_PUT: slot, engine, name, values, 16 x (note, flags) */
     a[k++] = 3; a[k++] = (uint8_t)t->eng_req;
     memcpy(a + k, "RAT", 4); k += 4;
     for (i = 0; i < P_COUNT; i++) { a[k++] = (uint8_t)((t->p[i] + 8192) & 127); a[k++] = (uint8_t)((t->p[i] + 8192) >> 7); }
-    for (i = 0; i < 16u; i++) { a[k++] = r.note[i]; a[k++] = r.flags[i]; }
+    for (i = 0; i < 16u; i++) {
+        uint8_t note, flags;
+        up_pat_note_get(&r, i, &note, &flags);
+        a[k++] = note; a[k++] = flags;
+    }
     n = k;
     memset(&r, 0, sizeof r);
-    bad += check("  UP_PUT keeps a pattern's ratchet", !up_parse(a, n, &r, &slot) && r.flags[2] == 2u << SF_RATCH_SH &&
-                 r.flags[5] == (SF_ACCENT | 3u << SF_RATCH_SH));
+    {
+        uint8_t note2, flags2, note5, flags5;
+        int parsed = !up_parse(a, n, &r, &slot);
+        up_pat_note_get(&r, 2u, &note2, &flags2);
+        up_pat_note_get(&r, 5u, &note5, &flags5);
+        bad += check("  UP_PUT keeps a pattern's ratchet", parsed &&
+                     flags2 == 2u << SF_RATCH_SH &&
+                     flags5 == (SF_ACCENT | 3u << SF_RATCH_SH));
+    }
     set_engine_of(t, ENGI_DRUM);                     /* a drum grid record: no room, x1 */
     t->engine = t->eng_req;
     track_defaults_steps(t);
