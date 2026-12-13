@@ -24,7 +24,8 @@ static const struct { const char *title, *hint; } HELP_PAGE[] = {
     {"SLICER", "[K1]ON[K2]PATTERN[FX]INSERT"},
     {"INSERT", "[K1]TYPE[FX]DRY / WET"},
     {"INSERT 2", "[K1]DRY / WET[FX]DLY"},
-    {"DLY", "[K1-4]ALL TRACKS[FX]REVERB"},
+    {"DLY", "[K1-4]ALL TRACKS[FX]FILTER DLY"},
+    {"FILTER DLY", "[K1]TIME[K2]FEEDBACK[FX]REVERB"},
     {"REVERB", "[K1]ROOM SPRING HALL[FX]CHORUS"},
     {"CHORUS", "[K1-4]ALL TRACKS[FX]FX"},
     {"SCL", "[K2]SCALE[K3]QUANTIZE[SCL]CHORDS"},
@@ -49,7 +50,7 @@ static const struct { const char *title, *hint; } HELP_PAGE[] = {
     {"TOOLS", "[K1]CLEAR[K2]INIT, CLEAN[OCT+]DO"},   /* (1.5.5, #190: KNOB 2 on, CLEAN INIT) */
     {"ARP", "[K1]MODE[KEYS]CHORD[ARP]ARP 2"},
     {"ARP 2", "[K3]HOLD[K4]ORDER[ARP]ARP"},   /* (1.8: as its card) */
-    {"STEP", "[REC]WRITE[K1]STEP[SEQ]DETAIL"},   /* (1.5.1: SEQ to DETAIL; 1.8: the keys write once armed) */
+    {"STEP", "[EDIT]CLEAR STEP[SAVE]UNDO"},   /* selected step: clear it; hold SAVE to undo */
     {"DETAIL", "[PRESETS]STEP[K1]CHANCE, 1:4, FILL"},   /* (1.5.5: the conditions past 100 %) */
     {"AUTOMATION", "[K1]ROW[OCT+]DO[EDIT]DELETE"},
     {"MIXER", "[K4]MUTE[ALGO]TRACK[HOME]CLOCK"},
@@ -72,6 +73,8 @@ static const char *help_page(void)
     const char *t;
     if (ui.home)
         return home_levels() ? H_LEVELS : H_HOME;
+    if (melodic_grid_on())
+        return "WHITE STEPS: LAST NOTE";
     if (grid_on() && !detail_on())
         return H_GRID;
     t = cur_page()->title;

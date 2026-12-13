@@ -96,9 +96,8 @@ enum {                          /* global parameters */
     G_RTYPE,                    /* REVERB TYPE: 0 ROOM, 1 SPRING, 2 HALL (1.2, the power-on default) (fx.c). Was
                                  * G_DRCH, the GM drum part's MIDI channel (inert since 1.0, never read); projects
                                  * of formats before FUN7 load it as ROOM (project.c proj_rtype_room) */
-    G_DRLVL, G_DRREV,           /* inert (label "-", on no page): the GM drum part they set is gone; kept
-                                 * because the ids and G_COUNT are fixed by the formats and the protocol (only
-                                 * the import of an old project reads them: proj_drums_to_part) */
+    G_DRLVL, G_DRREV,           /* legacy GM drum values, now FILTER DELAY TIME / FEEDBACK (fx.c, params.c);
+                                 * the old project importer copies them to track 4 before resetting them */
     G_COUNT
 };
 
@@ -345,8 +344,7 @@ _Static_assert(sizeof(track_t) % 16u == 0, "track_t: a multiple of 16 bytes (a c
 typedef struct {
     int16_t g[G_COUNT];
     uint8_t playing, seq_mode;
-    uint8_t grid;                /* 1: the keys are the DRUM grid (ui.c grid_on): only the lane keys play (seq.c);
-                                  * 2: NAME (ui_name.c): no key plays; 3: SONG, A..D are its (seq.c song_key) */
+    uint8_t grid;                /* 1: DRUM step grid; 2: NAME (silent); 3: SONG keys; 4: ASH melodic step grid (silent) */
     uint8_t rec;                 /* live recording armed: bit per track */
     uint8_t sel;                 /* selected track 0..NTRK-1: keys, pages, editor */
     int8_t octave;
@@ -399,3 +397,10 @@ static volatile uint32_t fm1_ms;  /* milliseconds since boot (TIMER4-based, TIME
 /* boot-loop guard (main.c): two boots in a row that die in the first 30 s -> UBOOT */
 #define BOOTGUARD_MAGIC 0x42475244u
 struct { uint32_t magic, failed, pending; } bootguard __attribute__((section(".noinit")));
+
+/* ASH SYNTH LAB: sequencer UI helpers, shared with host regression tests. */
+void seq_loop_text(const track_t *t, char *b, uint32_t size);
+uint8_t seq_last_note(const track_t *t);
+void seq_set_last_note(const track_t *t, uint8_t note);
+void seq_record_modes_reset(void);
+int seq_step_recording(void);

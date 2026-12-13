@@ -196,7 +196,7 @@ int main(void)
     bad += check("FUN2 -> FUN6: converted, valid format 5 slot", ok && proj_ok(&q) && q.magic == PROJ_MAGIC);
     ok = q.sel == 2;
     for (i = 0; i < G_COUNT; i++)
-        ok &= q.g[i] == (i == G_RTYPE ? 0 : (int16_t)(500 + i));
+        ok &= q.g[i] == (i == G_RTYPE ? 0 : i == G_DRLVL ? GP[G_DRLVL].def : i == G_DRREV ? GP[G_DRREV].def : (int16_t)(500 + i));
     bad += check("FUN2 -> FUN6: globals (id 24, the old drum channel: ROOM) and selected track", ok);
     ok = 1;
     for (t = 0; t < NTRK; t++)
@@ -227,7 +227,7 @@ int main(void)
     ok = proj_import(&q, &buf, (int)sizeof v3) && proj_ok(&q) && q.magic == PROJ_MAGIC && q.sel == 3 &&
          q.parts == NPART;
     for (i = 0; i < G_COUNT; i++)
-        ok &= q.g[i] == (i == G_RTYPE ? 0 : (int16_t)(600 + i));
+        ok &= q.g[i] == (i == G_RTYPE ? 0 : i == G_DRLVL ? GP[G_DRLVL].def : i == G_DRREV ? GP[G_DRREV].def : (int16_t)(600 + i));
     for (t = 0; t < NTRK; t++)
         ok &= track_v3_ok(&q.t[t], &v3.t[t], t);
     bad += check("FUN3 -> FUN6: every parameter kept, the matrix OFF, steps, globals (24: ROOM)", ok);
@@ -469,13 +469,37 @@ int main(void)
         }
         memcpy(a.name, "FM SONG", 7);
         a.sum = proj_sum(&a);
-        ok = proj_pack(&st, &a) && ((uint32_t *)st.raw)[0] == 0x46554E41u && proj_import(&c, &st, sizeof st);
+        ok = proj_pack(&st, &a) && ((uint32_t *)st.raw)[0] == PROJ_MAGIC && proj_import(&c, &st, sizeof st);
         for (k = 0; k < NTRK; k++)
             ok &= !memcmp(c.fm6[k], FM6_FACTORY[k * 2u], FM6_PACKED) && c.t[k].engine == ENGI_FM6 &&
                   !memcmp(st.raw + PROJ_FM6_OFF + k * FM6_PACKED, FM6_FACTORY[k * 2u], FM6_PACKED);
-        bad += check("FUN10: the four FM6 patches round trip (bytes at PROJ_FM6_OFF)", ok && !memcmp(c.name, "FM SONG", 7));
+        bad += check("FUN11: the four FM6 patches round trip (bytes at PROJ_FM6_OFF)", ok && !memcmp(c.name, "FM SONG", 7));
+
+         /* FUN10's two drum globals were inert; they must not enable Filter Delay. */
+         {
+             project_store_t legacy = st;
+             int16_t old_time = 3, old_feedback = 88;
+             uint32_t sum, old_magic = PROJ_MAGIC_V10;
+             memcpy(legacy.raw, &old_magic, 4);
+             memcpy(legacy.raw + 8u + 2u * G_DRLVL, &old_time, 2);
+             memcpy(legacy.raw + 8u + 2u * G_DRREV, &old_feedback, 2);
+             sum = proj_hash(legacy.raw, PROJ_STORE_SIZE - 4u);
+             memcpy(legacy.raw + PROJ_STORE_SIZE - 4u, &sum, 4);
+             ok = proj_import(&c, &legacy, sizeof legacy) &&
+                  c.g[G_DRLVL] == GP[G_DRLVL].def && c.g[G_DRREV] == GP[G_DRREV].def &&
+                  c.t[3].engine == ENGI_FM6;
+             bad += check("FUN10 -> FUN11: old inert globals initialise Filter Delay OFF", ok);
+             legacy.raw[63] = 0u;                 /* historical GM drum part */
+             sum = proj_hash(legacy.raw, PROJ_STORE_SIZE - 4u);
+             memcpy(legacy.raw + PROJ_STORE_SIZE - 4u, &sum, 4);
+             ok = proj_import(&c, &legacy, sizeof legacy) &&
+                  c.t[3].engine == ENGI_DRUM && c.t[3].p[P_LEVEL] == old_time &&
+                  c.t[3].p[P_REV] == old_feedback &&
+                  c.g[G_DRLVL] == GP[G_DRLVL].def && c.g[G_DRREV] == GP[G_DRREV].def;
+             bad += check("FUN10 legacy drum part keeps LEVEL/REV; Filter Delay starts OFF", ok);
+         }
         st.raw[PROJ_FM6_OFF + 5] ^= 1u;
-        bad += check("FUN10: a patch byte changed: the hash refuses it", !proj_import(&c, &st, sizeof st));
+        bad += check("FUN11: a patch byte changed: the hash refuses it", !proj_import(&c, &st, sizeof st));
         st.raw[PROJ_FM6_OFF + 5] ^= 1u;
         {   /* FUN8 as 1.0.x wrote it (3584 bytes, 91 parameters: E0..E7 at 83..90, the patches at 3056): the DRUM
              * lane levels 100 %, E0..E7 and their motion at today's P_E0.., the patches and the name kept */
@@ -493,7 +517,7 @@ int main(void)
                 f.motion.event[3] = (motion_event_t){3u << 6 | 6u, (uint8_t)(P_E5 | MOTION_LOCK), -3};
                 f.sum = proj_sum(&f);
                 ok = proj_pack(&st, &f) && proj_import(&g, &st, sizeof st) && !memcmp(&f.motion, &g.motion, sizeof f.motion);
-                bad += check("FUN10 round trip: locks on a lane level (P_LN2) and an engine value (P_E5) kept", ok &&
+                bad += check("FUN11 round trip: locks on a lane level (P_LN2) and an engine value (P_E5) kept", ok &&
                              st.raw[68u + NTRK * (P_COUNT + 2u + NSTEP * 9u) + sizeof(chain_config_t) + 4u + 6u + 1u] ==
                              (P_LN2 | MOTION_LOCK) && g.motion.event[3].param == (P_E5 | MOTION_LOCK));
             }
@@ -522,7 +546,7 @@ int main(void)
         ok = old_pack(v7, &a, OLD_FUN7, 91u) == sizeof v7 && proj_import(&c, v7, sizeof v7);
         for (k = 0; k < NTRK; k++)
             init &= !memcmp(c.fm6[k], FM6_INIT, FM6_PACKED);
-        bad += check("FUN7 -> FUN10: the music and name kept, every track the init patch",
+        bad += check("FUN7 -> FUN11: the music and name kept, every track the init patch",
                      ok && init && c.t[2].engine == ENGI_FM6 && c.t[2].p[P_E7] == 4 && !memcmp(c.name, "FM SONG", 7));
         {   /* REVERB TYPE (id 24) of a FUN7 holding the old drum channel (10): ROOM; SPRING (1) kept */
             int16_t g24 = 10;
@@ -684,6 +708,77 @@ int main(void)
         ok = proj_import(&c, &buf, (int)sizeof w4) && PERC_OK(c);
         bad += check("FUN4 with a SAMPLE PERC track: DRUM's kit, the same", ok);
 #undef PERC_OK
+    }
+    {   /* Both pack and import defend runtime selectors, including forged valid-checksum records. */
+        static project_t a;
+        static project_store_t st;
+        uint32_t k, sum;
+        memset(&a, 0, sizeof a);
+        a.magic = PROJ_MAGIC; a.size = sizeof a; a.parts = NPART; a.phys = PROJ_PHYS;
+        chain_defaults(&a.chain);
+        for (t = 0; t < NTRK; t++) {
+            a.t[t].engine = 0u; /* ANALOG is engine-table index 0 */
+            for (k = 0; k < P_COUNT; k++) a.t[t].p[k] = param_desc_of(0u, k)->def;
+            memcpy(a.fm6[t], FM6_INIT, FM6_PACKED);
+            for (k = 0; k < NSTEP; k++) a.t[t].step[k].time = ST_REST;
+        }
+        a.sum = proj_sum(&a);
+        ok = proj_pack(&st, &a) && proj_import(&q, &st, sizeof st);
+        bad += check("valid current project selectors accepted", ok);
+        a.sel = NTRK;
+        bad += check("pack refuses selected track out of range", !proj_pack(&st, &a));
+        a.sel = 0; a.parts = NPART + 1u;
+        bad += check("pack refuses invalid part count", !proj_pack(&st, &a));
+        a.parts = NPART; a.phys = PROJ_PHYS + 1u;
+        bad += check("pack refuses unknown PHYS schema", !proj_pack(&st, &a));
+        a.phys = PROJ_PHYS; a.t[2].engine = NENGINES;
+        bad += check("pack refuses unknown engine", !proj_pack(&st, &a));
+        a.t[2].engine = 0u; /* ANALOG is engine-table index 0 */
+        ok = proj_pack(&st, &a);
+        st.raw[62] = NTRK; sum = proj_hash(st.raw, PROJ_STORE_SIZE - 4u);
+        memcpy(st.raw + PROJ_STORE_SIZE - 4u, &sum, 4);
+        ok &= !proj_import(&q, &st, sizeof st);
+        bad += check("import refuses forged checksum-valid selected track", ok);
+        ok = proj_pack(&st, &a);
+        st.raw[63] = NPART + 1u; sum = proj_hash(st.raw, PROJ_STORE_SIZE - 4u);
+        memcpy(st.raw + PROJ_STORE_SIZE - 4u, &sum, 4);
+        ok &= !proj_import(&q, &st, sizeof st);
+        bad += check("import refuses forged checksum-valid part count", ok);
+        ok = proj_pack(&st, &a);
+        st.raw[64] = PROJ_PHYS + 1u; sum = proj_hash(st.raw, PROJ_STORE_SIZE - 4u);
+        memcpy(st.raw + PROJ_STORE_SIZE - 4u, &sum, 4);
+        ok &= !proj_import(&q, &st, sizeof st);
+        bad += check("import refuses forged checksum-valid PHYS schema", ok);
+        ok = proj_pack(&st, &a);
+        st.raw[68u + 2u * (P_COUNT + 2u + NSTEP * 9u) + P_COUNT] = NENGINES; sum = proj_hash(st.raw, PROJ_STORE_SIZE - 4u);
+        memcpy(st.raw + PROJ_STORE_SIZE - 4u, &sum, 4);
+        ok &= !proj_import(&q, &st, sizeof st);
+        bad += check("import refuses forged checksum-valid engine", ok);
+
+        /* The same runtime-selector defenses apply to the older FUN4 schema,
+         * after conversion and before a project can reach the live tracks. */
+        {
+            project_v4_t legacy;
+            to_v4(&legacy, &a);
+            ok = proj_import(&q, &legacy, sizeof legacy);
+            bad += check("valid FUN4 selectors accepted", ok);
+            to_v4(&legacy, &a);
+            legacy.sel = NTRK;
+            legacy.sum = proj_hash(&legacy, sizeof legacy - 4u);
+            bad += check("FUN4 refuses invalid selected track", !proj_import(&q, &legacy, sizeof legacy));
+            to_v4(&legacy, &a);
+            legacy.parts = NPART + 1u;
+            legacy.sum = proj_hash(&legacy, sizeof legacy - 4u);
+            bad += check("FUN4 refuses invalid part count", !proj_import(&q, &legacy, sizeof legacy));
+            to_v4(&legacy, &a);
+            legacy.phys = PROJ_PHYS + 1u;
+            legacy.sum = proj_hash(&legacy, sizeof legacy - 4u);
+            bad += check("FUN4 refuses unknown PHYS schema", !proj_import(&q, &legacy, sizeof legacy));
+            to_v4(&legacy, &a);
+            legacy.t[2].engine = NENGINES;
+            legacy.sum = proj_hash(&legacy, sizeof legacy - 4u);
+            bad += check("FUN4 refuses unknown engine", !proj_import(&q, &legacy, sizeof legacy));
+        }
     }
     printf("%s\n", bad ? "PROJECT FORMAT TEST FAILED" : "project format test passed");
     return bad != 0;

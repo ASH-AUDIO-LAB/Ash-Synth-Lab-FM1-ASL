@@ -39,6 +39,11 @@
 
 extern "C" void phys_fixed_render(int model, double hz, double structure, double brightness, double damping,
                                   double accent, double bow, const float *exc, float *out, int n);
+extern "C" void phys_fixed_render_seed(int model, double hz, double structure, double brightness, double damping,
+                                       double accent, double bow, const float *exc, float *out, int n, uint32_t seed);
+extern "C" void phys_fixed_stability_render(uint32_t note, int32_t structure, int32_t brightness,
+                                           int32_t damping, int32_t accent, int32_t position,
+                                           int32_t exc_level, float *out, int n);
 extern "C" void phys_fixed_svf(double f, double res, double pre_drive, int band, const float *in, float *out, int n);
 
 static const double FS = 44100.0;
@@ -191,9 +196,71 @@ static int svf_cases(int *cases)
     return fails;
 }
 
+
+/* Focused float-vs-fixed check at the high-note STRING corner.
+ * Diagnostic only: reports both decay measurements; it does not alter pass/fail thresholds. */
+static void string_c8_reference_diag(void)
+{
+    static const int NOTES[] = {96, 108};
+    static const double STRUCTURES[] = {0.25, 0.26, 0.6};
+    static const double BRIGHTNESSES[] = {0.60, 0.625, 0.65, 0.6625, 0.675, 0.6875, 0.70, 1.0};
+    const int n = (int)(FS * 2u);
+    /* Exact output/parameter mirror of phys_test.c for the failing stability corners. */
+    const int stability_n = (int)(FS * 3u / 2u);
+    static const int32_t STABILITY_STRC[] = {0, 16384, 17039, 39321};
+    for (int note : NOTES)
+        for (int32_t st : STABILITY_STRC)
+            for (int pos : {0, 65535}) {
+                std::vector<float> mirror(stability_n);
+                phys_fixed_stability_render((uint32_t)note, st, 65535, 0, 65535, pos, 65535,
+                                            mirror.data(), stability_n);
+                double peak = 0, tail = 0;
+                for (int i = 0; i < stability_n; i++) {
+                    double x = fabs(mirror[i]);
+                    peak = std::max(peak, x);
+                    if (i >= stability_n - stability_n / 6)
+                        tail = std::max(tail, x);
+                }
+                printf("phys_ref: STRING_STABILITY_MIRROR note=%d strc=%d pos=%d peak=%.4f tail=%.4f ratio=%.6f\n",
+                       note, st, pos, peak, tail, peak > 0 ? tail / peak : 0.0);
+            }
+    for (int note : NOTES)
+        for (double st : STRUCTURES)
+            for (double br : BRIGHTNESSES) {
+                double hz = 440.0 * pow(2.0, (note - 69) / 12.0);
+                std::vector<float> a(n), b(n), c(n), d(n), ex(n);
+                daisysp::StringVoice v;
+                v.Init((float)FS);
+                v.SetFreq((float)hz);
+                v.SetStructure((float)st);
+                v.SetBrightness((float)br);
+                v.SetDamping(0.0f);
+                v.SetAccent(1.0f);
+                v.Trig();
+                for (int i = 0; i < n; i++) {
+                    a[i] = v.Process(false);
+                    ex[i] = v.GetAux();
+                }
+                double aux_peak = 0, aux_tail = 0;
+                for (int i = 0; i < n; i++) {
+                    double x = fabs(ex[i]);
+                    aux_peak = std::max(aux_peak, x);
+                    if (i >= n - n / 6)
+                        aux_tail = std::max(aux_tail, x);
+                }
+                phys_fixed_render(1, hz, st, br, 0.0, 1.0, 0, ex.data(), b.data(), n);
+                phys_fixed_render(1, hz, st, br, 0.0, 1.0, 0, nullptr, c.data(), n);
+                phys_fixed_render_seed(1, hz, st, br, 0.0, 1.0, 0, nullptr, d.data(), n, 0x2468ACEu + (uint32_t)note);
+                printf("phys_ref: STRING_C8_DIAG note=%d strc=%.2f bright=%.4f float_decay=%.2f dB fixed_float_exc_decay=%.2f dB fixed_internal_exc_decay=%.2f dB fixed_stability_seed_decay=%.2f dB float_aux_peak=%.6f float_aux_tail=%.6f\n",
+                       note, st, br, decay(a), decay(b), decay(c), decay(d), aux_peak, aux_tail);
+            }
+}
+
 int main(int argc, char **argv)
 {
     const char *dir = argc > 1 ? argv[1] : 0;
+    if (getenv("STRING_C8_REF_DIAG"))
+        string_c8_reference_diag();
     static const int NOTES[] = {24, 36, 48, 60, 72, 96};
     static const double ST_M[] = {0.0, 0.27, 0.5, 0.95}, ST_S[] = {0.1, 0.25, 0.6, 0.9};
     static const double BR[] = {0.3, 0.8}, DM[] = {0.3, 0.7, 0.97};
@@ -209,7 +276,8 @@ int main(int argc, char **argv)
                         std::vector<float> a(n), b(n), ex(n), a2;
                         char why[256] = "", name[96];
                         int strict = model ? st >= 0.24 && hz >= 88 : st >= 0.25;
-                        double noise_tol = 0;
+                        double noise_tol = 0, pitch_noise_tol = 0;
+                        size_t N = note < 40 ? 131072 : 65536;
                         if (model) {
                             daisysp::StringVoice v;
                             v.Init((float)FS);
@@ -223,8 +291,8 @@ int main(int argc, char **argv)
                                 a[i] = v.Process(false);
                                 ex[i] = v.GetAux();
                             }
-                            if (st > 0.82) {   /* dispersion noise (random): the float model against itself, */
-                                double lo = decay(a), hi = lo;   /* 5 more renders: the spread of its decay */
+                            if (st > 0.82) {   /* dispersion noise (random): measure float run-to-run spread */
+                                double lo = decay(a), hi = lo, pitch_lo = 1e9, pitch_hi = -1e9;
                                 a2.resize(n);
                                 for (int r = 0; r < 5; r++) {
                                     daisysp::StringVoice w;
@@ -239,8 +307,20 @@ int main(int argc, char **argv)
                                         a2[i] = w.Process(false);
                                     lo = std::min(lo, decay(a2));
                                     hi = std::max(hi, decay(a2));
+                                    auto p2 = peaks(a2, 441, N, 50);
+                                    double f2 = 0, m2 = -1e9;
+                                    for (auto &p : p2)
+                                        if (fabs(1200 * log2(p.f / hz)) < 300 && p.db > m2)
+                                            m2 = p.db, f2 = p.f;
+                                    if (f2 > 0) {
+                                        double cents = 1200 * log2(f2 / hz);
+                                        pitch_lo = std::min(pitch_lo, cents);
+                                        pitch_hi = std::max(pitch_hi, cents);
+                                    }
                                 }
                                 noise_tol = 1.5 * (hi - lo);
+                                if (pitch_lo <= pitch_hi)
+                                    pitch_noise_tol = 1.5 * (pitch_hi - pitch_lo);
                             }
                         } else {
                             daisysp::ModalVoice v;
@@ -266,20 +346,31 @@ int main(int argc, char **argv)
                             snprintf(why + strlen(why), sizeof why - strlen(why), " blow-up (peak %.1f);", peak_b);
                         if (fabs(dc) > 0.01 * peak_b + 1e-4)
                             snprintf(why + strlen(why), sizeof why - strlen(why), " DC %.4f;", dc);
-                        size_t N = note < 40 ? 131072 : 65536;
                         auto pa = peaks(a, 441, N, model ? 50 : 40), pb = peaks(b, 441, N, 60);
+                        /* A missing float-reference spectrum means the comparison itself is invalid, not a
+                         * known fixed-point deviation. Fail every case rather than silently accepting it. */
+                        if (!model && pa.empty()) {
+                            fprintf(stderr, "phys_ref: no spectral peaks in DaisySP ModalVoice reference "
+                                            "(note %d, structure %.2f, brightness %.2f, damping %.2f)\n",
+                                    note, st, br, dm);
+                            return 2;
+                        }
                         if (model) {   /* the fundamental */
                             double fa = 0, ma = -1e9, best = 1e9;
                             for (auto &p : pa)
                                 if (fabs(1200 * log2(p.f / hz)) < 300 && p.db > ma)
                                     ma = p.db, fa = p.f;
+                            /* At high damping the pluck can suppress the fundamental itself.
+                             * In that case compare the strongest audible reference partial instead. */
+                            if (fa == 0 && !pa.empty())
+                                fa = pa[0].f;
                             for (auto &p : pb)
                                 if (fa > 0 && fabs(1200 * log2(p.f / fa)) < fabs(best))
                                     best = 1200 * log2(p.f / fa);
                             if (fa > 0 && fabs(best) < 1e8)
                                 ct = best;
                             else
-                                snprintf(why + strlen(why), sizeof why - strlen(why), " no fundamental;");
+                                snprintf(why + strlen(why), sizeof why - strlen(why), " no matching fixed spectral peak;");
                         } else {       /* the three strongest float peaks, each found in the fixed render */
                             for (size_t k = 0; k < pa.size() && k < 3; k++) {
                                 double best = 1e9;
@@ -292,8 +383,8 @@ int main(int argc, char **argv)
                                     ct = best;
                             }
                         }
-                        if (fabs(ct) > PEAK_CT)
-                            snprintf(why + strlen(why), sizeof why - strlen(why), " peak off by %.1f ct;", ct);
+                        if (fabs(ct) > std::max(PEAK_CT, pitch_noise_tol))
+                            snprintf(why + strlen(why), sizeof why - strlen(why), " peak off by %.1f ct (tol %.1f);", ct, std::max(PEAK_CT, pitch_noise_tol));
                         da = decay(a);
                         db = decay(b);
                         if (fabs(da - db) > std::max(DECAY_TOL * std::max(fabs(da), fabs(db)) + 1.0, noise_tol))

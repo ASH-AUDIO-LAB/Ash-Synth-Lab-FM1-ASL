@@ -94,7 +94,8 @@
  *
  * Built on the Mac too (tests/project_test.c, -DPROJ_HOST): the part above the #ifndef
  * PROJ_HOST needs core.h, params.c (TP) and engines.c. */
-#define PROJ_MAGIC 0x46554E41u                 /* "FUNA" (FUN10): 104 (1.5: 111) parameters, 128 motion records, nudges */
+#define PROJ_MAGIC 0x46554E42u                 /* "FUNB" (FUN11): Filter Delay has its own project schema */
+#define PROJ_MAGIC_V10 0x46554E41u              /* "FUNA": FUN10, before Filter Delay reused the two legacy drum globals */
 #define PROJ_MAGIC_V9 0x46554E39u              /* "FUN9": FUN8, 64 bytes longer (the DRUM lane levels, 99 parameters) */
 #define PROJ_MAGIC_V8 0x46554E38u              /* "FUN8": FUN7 + the tracks' FM6 patches */
 #define PROJ_MAGIC_V7 0x46554E37u              /* "FUN7": serialized (byte params, packed steps), chain, motion */
@@ -284,13 +285,17 @@ static void proj_trk_from_v2(proj_trk_t *d, const proj_trk_v2_t *s)
 static void proj_drums_to_part(project_t *q)
 {
     proj_trk_t *d = &q->t[NTRK - 1u];
-    if (q->parts == NPART)
-        return;
+    if (q->parts != 0u)
+        return;                                  /* only the historical zero means the retired GM drum part */
     d->engine = ENGI_DRUM;                      /* DRUM's first kit: independent of today's power-on drum sound */
     d->preset = PROJ_DEF_KEEP;
     d->p[P_LEVEL] = (int16_t)clamp(q->g[G_DRLVL], 0, 127);   /* the drum part's level and reverb send */
     d->p[P_REV] = (int16_t)clamp(q->g[G_DRREV], 0, 127);
     q->parts = NPART;
+    /* These two legacy drum globals now control the independent FILTER DLY.
+     * Preserve the old drum values above, then give imported projects safe defaults. */
+    q->g[G_DRLVL] = GP[G_DRLVL].def;
+    q->g[G_DRREV] = GP[G_DRREV].def;
     q->sum = proj_sum(q);
 }
 
@@ -490,6 +495,9 @@ static int proj_import_any(project_t *q, const void *b, int n);
 static int proj_engines_ok(const project_t *q)
 {
     uint32_t t;
+    /* A valid checksum does not make runtime selectors safe. */
+    if (q->sel >= NTRK || (q->parts != 0u && q->parts != NPART) || q->phys > PROJ_PHYS)
+        return 0;
     for (t = 0; t < NTRK; t++)
         if (q->t[t].engine >= NENGINES)
             return 0;
@@ -507,7 +515,8 @@ static int proj_import(project_t *q, const void *b, int n)
 }
 static int proj_import_any(project_t *q, const void *b, int n)
 {
-    if (n == PROJ_STORE_SIZE && ((const uint32_t *)b)[0] == PROJ_MAGIC)
+    if (n == PROJ_STORE_SIZE && (((const uint32_t *)b)[0] == PROJ_MAGIC ||
+                                  ((const uint32_t *)b)[0] == PROJ_MAGIC_V10))
         return proj_unpack(q, b, PROJ_STORE_SIZE);
     if (n == PROJ_STORE_SIZE && ((const uint32_t *)b)[1] >= 8u && ((const uint32_t *)b)[1] < PROJ_STORE_SIZE)
         n = (int)((const uint32_t *)b)[1];      /* a retained slot holding an older, shorter record: its own size
@@ -557,6 +566,12 @@ static int proj_import_old(project_t *q, const void *b, int n)
             }
             if (bytes == sizeof *v6) q->chain = c6; else chain_defaults(&q->chain);
             q->sum = proj_sum(q); proj_drums_to_part(q); proj_phys(q);
+            /* G_DRLVL / G_DRREV were inert in every project written before Filter Delay.
+             * Preserve the old drum values above for the legacy part conversion, then initialise
+             * the new effect to its safe defaults (OFF, feedback 60). */
+            q->g[G_DRLVL] = GP[G_DRLVL].def;
+            q->g[G_DRREV] = GP[G_DRREV].def;
+            q->sum = proj_sum(q);
             return 1;
         }
     }
@@ -564,6 +579,11 @@ static int proj_import_old(project_t *q, const void *b, int n)
         proj_from_v2(q, (const project_v2_t *)b, n) || proj_from_v1(q, (const project_v1_t *)b, n)) {
         proj_phys(q);                          /* (formats 1..3 had no PHYS track: only the byte) */
         proj_grid(q);                          /* (after it: a PHYS DRUM track is DRUM now) */
+        /* The two legacy drum globals have been consumed by proj_drums_to_part where applicable.
+         * In all older formats they were otherwise inert; do not unexpectedly enable Filter Delay. */
+        q->g[G_DRLVL] = GP[G_DRLVL].def;
+        q->g[G_DRREV] = GP[G_DRREV].def;
+        q->sum = proj_sum(q);
         return 1;
     }
     return 0;
@@ -623,7 +643,10 @@ static int proj_pack(project_store_t *out, const project_t *q)
     for (t = 0; t < NTRK; t++)
         for (i = 0; i < FM6_PACKED; i++)
             if (q->fm6[t][i] > 127u) return 0;
-    if (!chain_valid(&q->chain) || !motion_valid(&q->motion) || P_COUNT > 127u) return 0;
+    if (q->sel >= NTRK || (q->parts != 0u && q->parts != NPART) || q->phys > PROJ_PHYS ||
+        !chain_valid(&q->chain) || !motion_valid(&q->motion) || P_COUNT > 127u) return 0;
+    for (t = 0; t < NTRK; t++)
+        if (q->t[t].engine >= NENGINES) return 0;
     memset(out, 0, sizeof *out); memcpy(b, &magic, 4); memcpy(b + 4, &size, 4);
     memcpy(b + 8, q->g, sizeof q->g); b[62] = q->sel; b[63] = q->parts; b[64] = q->phys; b[66] = P_COUNT;
     for (t = 0; t < NTRK; t++) {
@@ -701,13 +724,16 @@ static int proj_motion_v9(motion_store_t *m, const uint8_t *b)
 static int proj_unpack(project_t *q, const uint8_t *b, uint32_t st)
 {
     uint32_t pos = 68u, t, i, magic, size, sum, np = b[66], v7 = st == PROJ_STORE_V7, v10 = st == PROJ_STORE_SIZE;
+    uint32_t legacy_filter_delay;
     uint32_t name_off = st - 4u - PROJ_NAME_LEN, end = v7 ? name_off : name_off - NTRK * FM6_PACKED;
     uint32_t mot = v10 ? sizeof q->motion : PROJ_MOTION_V9, chn = v10 ? sizeof q->chain : sizeof(chain_v9_t);
     memcpy(&magic, b, 4); memcpy(&size, b + 4, 4); memcpy(&sum, b + st - 4u, 4);
-    if (magic != (v7 ? PROJ_MAGIC_V7 : st == PROJ_STORE_V8 ? PROJ_MAGIC_V8 : st == PROJ_STORE_V9 ? PROJ_MAGIC_V9 : PROJ_MAGIC) ||
+    if ((v7 ? magic != PROJ_MAGIC_V7 : st == PROJ_STORE_V8 ? magic != PROJ_MAGIC_V8 :
+         st == PROJ_STORE_V9 ? magic != PROJ_MAGIC_V9 : (magic != PROJ_MAGIC && magic != PROJ_MAGIC_V10)) ||
         size != st || sum != proj_hash(b, st - 4u) ||
         np < 8u || np > P_COUNT || 68u + NTRK * (np + 2u + NSTEP * 9u) + chn + mot > end)
         return 0;
+    legacy_filter_delay = magic == PROJ_MAGIC_V10 || !v10;
     memset(q, 0, sizeof *q); q->magic = PROJ_MAGIC; q->size = sizeof *q;
     memcpy(q->g, b + 8, sizeof q->g); q->sel = b[62]; q->parts = b[63]; q->phys = b[64];
     if (v7 && (q->g[G_RTYPE] < 0 || q->g[G_RTYPE] > 1))   /* a FUN7 may still hold the old drum channel there */
@@ -764,6 +790,11 @@ static int proj_unpack(project_t *q, const uint8_t *b, uint32_t st)
         memcpy(q->name, n, proj_name_get(n, b + name_off));
     }
     q->sum = proj_sum(q); proj_drums_to_part(q); proj_phys(q);
+    if (legacy_filter_delay) {                 /* old globals were inert; never enable a new effect on import */
+        q->g[G_DRLVL] = GP[G_DRLVL].def;
+        q->g[G_DRREV] = GP[G_DRREV].def;
+        q->sum = proj_sum(q);
+    }
     return 1;
 }
 
@@ -1069,6 +1100,7 @@ static int project_restore_runtime(const project_t *input)
     panic_req = (1u << NTRK) - 1u;
     fm1_irq_off();                                      /* the audio ISR must not see half a project */
     seq_stop();
+    seq_record_modes_reset();                 /* STEP / LIVE REC are transient, never inherited by a project */
     transport_req = 0;
     chain_config = p->chain;
     motion = p->motion;
@@ -1230,6 +1262,8 @@ static uint32_t chain_prepare(void)
     uint32_t i, k, j, used = 0;
     if (transport_busy())
         return 2;
+    if (seq_step_recording())
+        return 3;                         /* STEP REC edits the live pattern, not SONG's prepared copies */
     if (!chain_valid(&chain_config) || !chain_config.count)
         return 1;
     for (i = 0; i < chain_config.count; i++)            /* the slots the lanes play (not the silent ones) */
@@ -1238,7 +1272,7 @@ static uint32_t chain_prepare(void)
             if (s >= 4u || ((used >> s) & 1u))
                 continue;
             if (!project_used(s))
-                return 3u + s;
+                return 4u + s;
             used |= 1u << s;
         }
     chain.config = chain_config;

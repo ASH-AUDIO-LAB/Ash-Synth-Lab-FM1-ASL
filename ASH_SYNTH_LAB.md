@@ -1,62 +1,143 @@
 # ASH SYNTH LAB
 
-**ASH AUDIO LAB — firmware project for the M-VAVE FM-1**
+**ASH AUDIO LAB — custom firmware and sound-design project for the M-VAVE FM-1**
 
-ASH SYNTH LAB is an independent firmware project developed by ASH AUDIO LAB for the M-VAVE FM-1. It builds on the open-source firmware project **Felucca**.
+- Project: **ASH SYNTH LAB**
+- Brand: **ASH AUDIO LAB**
+- Artist / sound-design identity: **ASH** (`@ash_techno`)
+- Firmware base: Felucca by Leo Kuroshita / Hügelton Instruments
 
-- **Brand:** ASH AUDIO LAB
-- **Firmware:** ASH SYNTH LAB (ASL)
-- **Sound-design identity:** ASH — [Instagram](https://instagram.com/ash_techno)
-- **Hardware target:** M-VAVE FM-1
-- **Upstream project and required attribution:** [Hügelton Instruments / Felucca](https://github.com/hugelton/Felucca)
+## Goal
 
-The musical direction is dark hypnotic techno, hardgroove, tribal textures, deep basses, metallic stabs and evolving sequences. Artist and instrument references are sound-design inspiration only.
+Deliver a stable, complete ASH SYNTH LAB firmware for the M-VAVE FM-1. The FM-1 is now in hand; the remaining release gate is a safe, backed-up physical installation and live hardware verification. No document or host test is a substitute for that physical check.
 
-## Hardware and architecture
+## Current verified snapshot — 2026-12-10
 
-The project targets the real FM-1 hardware and must respect its audio, CPU, RAM, flash and physical-control limits.
+- **Active branch:** `ash-synth-lab/filter-delay`; PR #18 remains draft and unmerged.
+- **Latest completed full CI:** run #364, commit `a46816e920d12a011d66bf71c446d999667d191e`, successful build and regression suite. The latest test-only changes add direct Filter Delay coverage and a dedicated DARK PLUCK audition render; the follow-up CI is required to validate those additions.
+- **Golden:** 296 tracked render entries. Two intentional PHYS hash changes versus the base branch remain under review: `02_PLUCK` and `11_DARK_PLUCK`. The PHYS audio generator now renders both `pluck.wav` and `dark_pluck.wav`; no subjective approval is implied.
+- **PHYS reference:** the previous completed run reported 5,760 stability renders and 298 DaisySP comparison cases, 0 failed and 108 informational. High-note STRING decay diagnostics remain informational; no unsupported production change is justified by stochastic reference spread.
+- **Filter Delay:** retained as a separate bus alongside the original DLY. New host tests cover 1/16, 1/8 and dotted 1/8 at 134, 138, 140 and 144 BPM, maximum feedback stability, and unchanged original-DLY timing.
+- **Target budget:** prior target audit reported `sample_render` 110/128 and `filter_delay_block` 39/39. Static RAM was 62,588/73,728 bytes; pool 342,660/368,640 bytes. These are build estimates, not physical cycle measurements.
+- **SAMPLE decoder:** the production path remains the single-nibble `sample_next()` path. The paired-advance simulation is not an integrated fast path; it is not a release blocker while the current render path remains within its target budget.
+- **M-Flasher package review:** the latest downloaded package parsed as `FM-1_900`; header, file-list and flash CRCs passed, and the M-Flasher-equivalent app-file CRC checks returned OK. The firmware source and M-Flasher board table both recognize JEDEC IDs `0x856014` and `0xB36014`.
+- **Storage-map warning:** this ASL package uses the older FM-1 map (`VM 0x93000`, `BTIF 0xE9000`, `USR 0xEA000`). Official FM-1 V16 uses a different map (`VM 0xBA000`, `SEQ64 0xDA000`, `BTIF 0xEC000`). M-Flasher may warn; do not write until a full-flash backup exists and the plan is understood.
+- **Installer identity:** the package must remain internally identified as `FM-1_900` for FM-1 recognition. The user-facing firmware and downloadable filename are branded **ASH SYNTH LAB**.
 
-- Four simultaneous musical tracks/parts.
-- The 11 synth engines are sound-generation choices, not 11 simultaneous tracks.
-- Preserve the existing sequencer, project storage, user-preset storage, USB MIDI and TRS MIDI facilities.
-- Extend the existing firmware architecture rather than replacing working storage, bootloader or update paths.
-- Any additional DSP or effects must be measured against CPU and memory budgets and covered by regression tests.
+## Physical release gates
 
-## Product goals
+1. Read the actual flash JEDEC ID and installed firmware/data-map in M-Flasher.
+2. Make and verify a full-flash backup before writing anything.
+3. Review the M-Flasher plan. It must not write the bootloader or factory/MAC range. Stop on an unexpected storage-map warning.
+4. Install only the ASH SYNTH LAB `.fwsc` package, then verify the write and first boot.
+5. Check all four parts sounding simultaneously, MIDI USB/TRS clock and transport, original DLY and Filter Delay independently, presets/projects, and persistence after a power cycle.
 
-- Independent sound design on each of the four tracks.
-- Per-track EQ, alongside a separate master EQ.
-- Usable performance effects, retaining both Delay and Filter Delay as separate effects.
-- Reliable preset and project save/recall, without breaking existing formats.
-- Pattern lengths of 16, 32, 48 and 64 steps where supported by the complete sequencer path.
-- MIDI clock and transport synchronisation with external hardware, including the Roland TR-8.
-- A clear interface mapped to the actual FM-1 controls and display.
+The stock V15 and V16 packages are SHA-verified during CI, but that does not replace a unit-specific full backup. Do not call the firmware hardware-certified until these physical gates pass.
 
-These are project goals; their presence in this document does not mean every item is already implemented or verified.
+## Target sound families
 
-## Sound design
+The intended 11 main sound families reuse existing Felucca engines:
 
-The target is original ASH sound design: dark, hypnotic techno, hardgroove, tribal percussion and evolving textures. References to commercial instruments or artists describe sonic direction only. Do not copy proprietary plug-in code, samples or protected presets.
+1. ANALOG — basses and leads
+2. FM6 — metallic and digital tones
+3. PHASE — hypnotic phase-distortion sounds
+4. TRIO — three-oscillator basses, stabs and sync textures
+5. LOFI — degraded digital tones and textures
+6. GRAIN — granular atmospheres and evolving textures
+7. PHYS — plucks, resonances and physical-model sounds
+8. VOICE — synthetic formants and vocal-like tones
+9. WHEEL — harmonic and organ-like layers
+10. NOISE — noise, drones and transitions
+11. SAMPLE — sample-based sounds, limited to samples actually present in the firmware
 
-## Testing and installation safety
+DRUM, SLICE and ADPCM remain utility engines/features where enabled; do not delete them merely to make the main list contain eleven entries.
 
-A successful automated build is not proof of correct operation on a physical FM-1. Before treating any build as a release candidate:
 
-1. Run the full build and regression suite.
-2. Inspect the generated firmware package and its integrity.
-3. Check CPU, RAM and flash constraints.
-4. Verify MIDI, storage, sequencer, effects and audio behaviour.
-5. Make and retain a complete device backup and a known-good recovery path.
-6. Test on physical FM-1 hardware before calling the firmware stable.
+## ASH step-sequencer (implemented; automated host validation passed, hardware validation pending)
 
-Experimental builds must not be presented as GOLD or stable releases until these checks are complete.
+The pitched-track step grid is implemented as an explicit extension of Felucca's existing sequencer. It uses only the FM-1's existing controls and does not add imaginary STEP/LIVE buttons.
 
-## Upstream credits and licensing
+- LIVE remains the normal playing state when STEP REC is not active.
+- SEQ keeps its existing navigation behaviour. In the piano-roll page, the existing SEQ + REC gesture explicitly activates STEP REC.
+- While STEP REC is active on a pitched track, the original cursor/chord note-entry behaviour remains the default. Press the existing ACC black key to switch to the 16-step grid; the 16 white keys then toggle the last note played in LIVE at each step. Press ACC again to return to note entry.
+- Existing black page-navigation keys move through the pattern. P_SLEN supports up to 64 steps, shown as up to four pages of 16.
+- The footer shows the selected mode and loop length; LEDs show the selected note's hits and the page's playhead.
+- The selected track owns its own step data. The FM-1 has four simultaneous parts/tracks; the eleven ASH engines are selectable sound engines, not eleven simultaneous sequencer tracks.
+- This first grid pass uses one selected LIVE note at a time. Chords and detailed pitch editing remain available in the original piano roll.
+- The original DRUM lane grid, piano-roll workflow, REC tap/hold behaviour, SEQ tools, parameter locks, detail editing, undo and project format must remain intact.
 
-ASH SYNTH LAB is an independent modification based on **Felucca**, distributed under **GPL-3.0-only**. Original Felucca copyright notices, GPL terms, third-party notices and applicable component licences must be preserved. Modified versions must be identified as modified versions.
+### Regression coverage being added
 
-The project also uses components with their own licences, including [Felucca-Engines](https://github.com/hugelton/Felucca-Engines) (MIT) and [felucca-bsp](https://github.com/hugelton/felucca-bsp) (MPL-2.0). See [LICENSE](LICENSE), [CREDITS.md](CREDITS.md) and [LICENSING.md](LICENSING.md).
+- Explicit STEP REC entry and return to normal keyboard mode.
+- Toggling a note on/off at a step.
+- Navigation through pages 2, 3 and 4 for 32-, 48- and 64-step patterns, including page wrap.
+- Per-track isolation, including independent LIVE-note memory and footer display.
+- Exact loop length for all ten stored divisions.
+- Fixed preset-count checks for the ten static ASH banks; SAMPLE is checked as a data-driven bank. Host regression also walks every ASH preset's engine parameter ranges, ADSR, FX sends, filter-envelope and voice-mode values, verifies FM6 factory-patch references, checks GRAIN/SAMPLE sample sources and checks category-table lengths.
+- ENGINE preset-browser scope: only the selected engine's factory and user presets appear, the filter follows engine changes, and its 0xFF settings sentinel survives a PER5 round trip while unknown values still normalize safely.
+- EQ numeric-boundary checks at INT32 signal limits with all four bands at maximum cut/boost.
+- Full regression coverage of the original Felucca recording and DRUM-grid behaviours.
 
-M-VAVE and FM-1 are trademarks of their respective owners. ASH SYNTH LAB is independent and is not affiliated with, endorsed by or supported by M-VAVE.
+The CI regression suite passed on commit `d112088f8b592d32a3c3eb0b17e9b34565387bc6`. This is host/automated validation only; do not describe the grid as hardware-validated until an FM-1 is available.
 
-**© 2026 ASH AUDIO LAB — ASH SYNTH LAB original contributions and branding.**
+## Physical control mapping audit
+
+The FM-1 has no dedicated SHIFT button. Do not invent one or reassign a control without checking the existing firmware gestures.
+
+- **EDIT held / locked:** existing engine-selection layer. The white keys select engines in the displayed PRESETS order; KNOB 1 changes engine, KNOB 2 changes preset, and KNOB 3 changes favourite. The ASH regression test now checks that all eleven ASH engines are reachable this way and that changing one track does not alter another.
+- **EDIT tap:** continues to navigate the EDIT pages; preserve this behaviour.
+- **SEQ layer:** existing sequence tools and LEN / DIV / SWING / GATE controls remain in place.
+- **REC layer:** existing recording shortcuts and click / count-in controls remain in place.
+- **OCT+ + OCT- held for 1.5 s:** opens the four-band EQ for the selected track, or MASTER EQ from HOME. The four knobs set 60 Hz, 250 Hz, 2.5 kHz and 10 kHz from -12 to +12 dB. Repeat the hold to close; other controls also leave the EQ screen.
+- **ENV + black key:** selects one of the eleven ASH engines using the black-key positions in the ASH bank order. Repeating the gesture for the currently selected engine returns to MASTER. A regression test covers all eleven selections and verifies other tracks stay unchanged.
+- In pitched STEP REC, the ACC black key switches between original note entry and the ASH 16-step grid.
+- **LIVE / REC / STEP:** the footer indicators and sequencer gestures are separate from physical button labels; do not add fictional dedicated mode buttons.
+
+This is an audit of existing mappings plus a regression test, not a claim that the final ASH control layout is complete.
+
+## Work remaining
+
+- Confirm the PHYS seed correction restores the four existing golden hashes identically in all three render configurations.
+- Generate and inspect the complete golden candidate: all 296 render names and hashes, including the 198 newly covered renders. Only update the baseline after review confirms the changes are intentional.
+- Re-run the complete host suite, sanitizers, CPU-budget checks and target disassembly audit; investigate any warning or failure rather than suppressing it.
+- Re-verify the SAMPLE ADPCM optimization and the complete FM-1 app / OTA loader / .fwsc build. Download the new artifact only after CI publishes it, then verify its size and SHA-256.
+- Refresh the golden review and project documentation with the actual results from the successful validation commit.
+- Before any physical install, establish and verify a full original-flash backup, identify the unit's flash revision, and test the recovery route. No hardware validation has yet occurred.
+
+## Hardware constraints
+
+- Target: M-VAVE FM-1 only.
+- Four musical parts/tracks; each part runs one selected engine at a time.
+- The engine interface exposes up to eight voices per part, subject to allocator and engine polyphony limits.
+- Seven physical encoders: four parameter knobs plus SELECT, ALGORITHM and PRESETS. Pages/macros can remap them but cannot create extra controls.
+- Preserve sequencer, project storage, user presets, USB MIDI, TRS MIDI and editor SysEx protocol.
+- GRAIN and some effects have high CPU cost; measure combined worst-case use.
+- SAMPLE depends on the actual sample set; do not claim a sound is available unless its sample exists.
+- Do not change flash layout, JEDEC handling, bootloader or update behaviour without physical regression tests and a verified recovery route.
+
+## Tempo targets
+
+Common working tempos are **134, 138, 140 and 144 BPM**. Keep the firmware's supported tempo range; do not restrict it to only these four values.
+
+## Release criteria
+
+ASH SYNTH LAB is complete only when:
+
+1. All 11 banks contain varied, valid presets and matching categories.
+2. Preset navigation and save/recall work without damaging existing projects or user data.
+3. Gestures do not interfere with notes, sequencer, EDIT layers, DRUM quick actions or MIDI.
+4. EQ and sound processing pass CPU, memory and audio regression tests.
+5. The full automated build and regression suite pass on the release commit.
+6. The installable firmware artifact is published and verified.
+7. Once the user's FM-1 is available, installation, controls, sound, MIDI sync and recovery are physically tested.
+
+An automated build is not proof of device-level operation. Until the last item is complete, hardware validation remains pending.
+
+## Licensing and attribution
+
+Felucca is GPL-3.0-only. Preserve upstream copyright and licence notices, identify modifications, and retain third-party notices. ASH branding identifies this fork and original contributions; it does not erase upstream authorship or restrict rights granted by the GPL.
+
+
+## Golden candidate review (2026-12-05)
+
+A golden candidate is generated only by an explicitly marked `[golden-candidate]` push or a manual workflow dispatch with `update_golden=true`. The generated file is an artifact for review; it is not automatically committed or accepted as the new sound baseline.

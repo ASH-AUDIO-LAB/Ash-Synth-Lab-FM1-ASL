@@ -23,7 +23,8 @@
  *    no hanging note after the note-offs on any routing (USB channels 1..4, others while the
  *    selected track changes, the keys while the selected track changes, with ARP and the voice modes).
  * env: GOLDEN_UPDATE=1 rewrites GOLDEN_FILE, BUDGET_UPDATE=1 rewrites CPU_FILE (on purpose: review the
- * diff), VERBOSE=1 prints every render's numbers, JOBS=n children at once (default 8). */
+ * diff); only the exact value "1" enables either update. VERBOSE=1 prints every render's numbers,
+ * JOBS=n children at once (default 8). */
 #ifdef C1_HOST
 #include "c1_host.h"              /* a thread as the second core, every split of the parts in turn (run_tests.sh) */
 #endif
@@ -473,6 +474,95 @@ static void midi_pkt(uint32_t st, uint32_t d1, uint32_t d2)   /* as usb.c: the q
     midi_in_q[mi_w++ % MQ] = (st >> 4) | st << 8 | d1 << 16 | d2 << 24;
 }
 
+/* Exercise both tempo-synced delay paths together, then prove the original still works alone. */
+static int chk_filter_delay(char *msg, uint32_t n)
+{
+    enum { TEST_N = 22000 };
+    static int32_t cho[TEST_N], dly[TEST_N], rev[TEST_N], wet[TEST_N];
+    static const uint16_t TEMPOS[] = {134u, 138u, 140u, 144u};
+    uint32_t q, fd, both_filter, both_delay, original_only, tempo_ok = 1u, ti;
+    host_tracks_init();
+    song.g[G_BPM] = 134;
+    song.g[G_CLOCK] = 0;
+    song.g[G_DTIME] = 0;                       /* original: quarter note */
+    song.g[G_DFDBK] = 0;
+    song.g[G_DCOLOR] = 0;
+    song.g[G_DMIX] = 127;
+    song.g[G_DRLVL] = 1;                       /* Filter Delay: 1/16 */
+    song.g[G_DRREV] = 0;                       /* one clean echo, no feedback */
+    song.g[G_RTYPE] = 0;
+    q = beat_samples();
+    fd = filter_delay_samples();
+    memset(&fx, 0, sizeof fx);
+    memset(dly_buf, 0, sizeof dly_buf);
+    memset(fdly_buf, 0, sizeof fdly_buf);
+    memset(cho, 0, sizeof cho);
+    memset(dly, 0, sizeof dly);
+    memset(rev, 0, sizeof rev);
+    memset(wet, 0, sizeof wet);
+    dly[0] = 16000;
+    fx_buses(cho, dly, rev, wet, TEST_N);
+    both_filter = fd && wet[fd * 2u] > 0;
+    both_delay = q < TEST_N && wet[q] > 0;
+
+    /* Turn only Filter Delay off. The original quarter-note echo must remain,
+     * and no echo may appear at Filter Delay's former 1/16 position. */
+    song.g[G_DRLVL] = 0;
+    memset(&fx, 0, sizeof fx);
+    memset(dly_buf, 0, sizeof dly_buf);
+    memset(fdly_buf, 0, sizeof fdly_buf);
+    memset(wet, 0, sizeof wet);
+    fx_buses(cho, dly, rev, wet, TEST_N);
+    original_only = q < TEST_N && wet[q] > 0 && wet[fd * 2u] == 0;
+
+    /* Check every supported project tempo, not only the 134 BPM buffer limit. */
+    for (ti = 0; ti < sizeof TEMPOS / sizeof TEMPOS[0]; ti++) {
+        uint32_t t16, t8, td, div;
+        song.g[G_BPM] = TEMPOS[ti];
+        q = beat_samples();
+        song.g[G_DRLVL] = 1;
+        t16 = filter_delay_samples();
+        song.g[G_DRLVL] = 2;
+        t8 = filter_delay_samples();
+        song.g[G_DRLVL] = 3;
+        td = filter_delay_samples();
+        if (t16 != q / 8u || t8 != q / 4u || td != (q * 3u) / 8u ||
+            t16 >= FDLY_LEN || t8 >= FDLY_LEN || td >= FDLY_LEN)
+            tempo_ok = 0u;
+        /* Render all three divisions at each supported tempo as well: both
+         * the Filter Delay echo and the original quarter-note echo must land. */
+        for (div = 1u; div <= 3u; div++) {
+            song.g[G_DRLVL] = (int16_t)div;
+            fd = filter_delay_samples();
+            memset(&fx, 0, sizeof fx);
+            rev_clear();
+            memset(dly_buf, 0, sizeof dly_buf);
+            memset(fdly_buf, 0, sizeof fdly_buf);
+            memset(wet, 0, sizeof wet);
+            fx_buses(cho, dly, rev, wet, TEST_N);
+            if (fd * 2u >= TEST_N || q >= TEST_N ||
+                wet[fd * 2u] <= 0 || wet[q] <= 0)
+                tempo_ok = 0u;
+        }
+    }
+    song.g[G_BPM] = 134;
+    q = beat_samples();
+    song.g[G_DRLVL] = 1;
+    fd = filter_delay_samples();
+    {
+        uint32_t t16 = fd;
+        song.g[G_DRLVL] = 2;
+        uint32_t t8 = filter_delay_samples();
+        song.g[G_DRLVL] = 3;
+        uint32_t td = filter_delay_samples();
+        snprintf(msg, n, "both buses: Filter Delay 1/16 echo %s, original quarter echo %s; original-only %s; 134/138/140/144 BPM %s; divisions %u/%u/%u",
+                 both_filter ? "present" : "missing", both_delay ? "present" : "missing",
+                 original_only ? "preserved" : "failed", tempo_ok ? "ok" : "failed", t16, t8, td);
+        return both_filter && both_delay && original_only && tempo_ok &&
+               t16 == q / 8u && t8 == q / 4u && td == (q * 3u) / 8u;
+    }
+}
+
 /* the shared budget: 4 POLY parts (ANALOG, DIGITAL (without FELUCCA_FM4 its BELL converted: FM6), VOICE, SAMPLE PIANO)
  * play random notes on and off for
  * 6 s, up to 8 held each; after every block: at most 8 part voices active, none still fading (a stolen voice
@@ -737,6 +827,7 @@ static int chk_sample_end(char *msg, uint32_t n)
     static const uint32_t FRAC[4] = {0, 16384, 32768, 65535};
     static const int32_t PITCH[5] = {0, 96, 192, 384, 576};
     const smp_zone_t saved = usr_zone[0][0];
+    const uint8_t saved_nz = usr_nz[0];
     track_t *t = &trk[0];
     voice_t *v = &t->v[0];
     uint32_t a, b, c, bad = 0, cases = 0;
@@ -745,6 +836,7 @@ static int chk_sample_end(char *msg, uint32_t n)
     t->p[P_E1] = t->p[P_E2] = t->p[P_E3] = t->p[P_E6] = 0;
     t->p[P_E4] = 127;
     usr_zone[0][0] = (smp_zone_t){.n = 1, .rate = 65536, .root16 = 960};
+    usr_nz[0] = 1;                                      /* the test's synthetic user slot has one valid zone */
     for (a = 0; a < NELEM(SAMPLE); a++)
         for (b = 0; b < NELEM(FRAC); b++)
             for (c = 0; c < NELEM(PITCH); c++) {
@@ -765,6 +857,7 @@ static int chk_sample_end(char *msg, uint32_t n)
                 cases++;
             }
     usr_zone[0][0] = saved;
+    usr_nz[0] = saved_nz;
     memset(v, 0, sizeof *v);
     snprintf(msg, n, "%u one-shot ends, both polarities and full scale, 1x..8x rate: terminal interpolation bounded",
              cases);
@@ -998,7 +1091,7 @@ static void slug(char *d, const char *s, size_t n)
 }
 
 /* ------------------------------------------------------------- main --- */
-#define MAXJ 512
+#define MAXJ 1024
 static job_t J[MAXJ];
 static uint32_t nj;
 static job_t *add(uint32_t kind, const char *name)
@@ -1010,11 +1103,17 @@ static job_t *add(uint32_t kind, const char *name)
     return j;
 }
 
+static int env_is_one(const char *name)
+{
+    const char *value = getenv(name);
+    return value && value[0] == '1' && value[1] == '\0';
+}
+
 int main(int argc, char **argv)
 {
     const char *gpath = argc > 1 ? argv[1] : "tests/golden.txt";
     const char *cpath = argc > 2 ? argv[2] : "tests/cpu_baseline.txt";
-    int gupd = getenv("GOLDEN_UPDATE") != 0, cupd = getenv("BUDGET_UPDATE") != 0, verbose = getenv("VERBOSE") != 0;
+    int gupd = env_is_one("GOLDEN_UPDATE"), cupd = env_is_one("BUDGET_UPDATE"), verbose = env_is_one("VERBOSE");
     uint32_t jobs_at_once = getenv("JOBS") ? (uint32_t)atoi(getenv("JOBS")) : 8u;
     static const char *const MN[4] = {"POLY", "MONO", "LEGATO", "UNISON"};
     static const char *const SN[6] = {"dry", "chorus", "delay", "reverb", "all", "dist"};
@@ -1096,6 +1195,7 @@ int main(int argc, char **argv)
     add(J_CHECK, "voices: UNISON keeps its note")->check = chk_keep_unison;
     add(J_CHECK, "voices: VOICE engine cap")->check = chk_voice_cap;
     add(J_CHECK, "routing: no hanging notes")->check = chk_hang;
+    add(J_CHECK, "FX: independent Filter Delay and original Delay buses")->check = chk_filter_delay;
     run_jobs(J, nj, jobs_at_once);
 
     /* 3: CPU, one child at a time (the ns are for information; the instruction counts do not care) */
@@ -1309,5 +1409,5 @@ int main(int argc, char **argv)
     if (!gupd && (g_changed || g_gone))
         printf("regress: the sound changed. If that is intended: GOLDEN_UPDATE=1 sh tests/run_tests.sh, "
                "then review and commit tests/golden.txt\n");
-    return (!gupd && (g_changed || g_gone)) || h_fail || k_fail || (!cupd && c_fail) || crash;
+    return (!gupd && (g_changed || g_gone || g_new)) || h_fail || k_fail || (!cupd && c_fail) || crash;
 }

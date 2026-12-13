@@ -88,8 +88,9 @@ static void smp_user_scan(uint32_t k)
         for (nz = h->nz, i = 0; i < nz; i++) {
             smp_zone_t *z = &zt[i];
             *z = h->zone[i];
-            if (z->off > h->data_len || z->n > 2u * SMP_USER_SIZE || z->off + (z->n + 1u) / 2u > h->data_len ||
-                z->idx > 88u || !z->rate || z->rate > 4u << 16 || z->ls > z->le || z->le >= z->n || z->lo > z->hi) {
+            if (z->off > h->data_len || z->n > 2u * SMP_USER_SIZE || (z->n + 1u) / 2u > h->data_len - z->off ||
+                z->idx > 88u || !z->rate || z->rate > 4u << 16 || z->ls > z->le || z->le >= z->n ||
+                z->lo > z->hi || z->hi > 127u || z->looped > 1u) {
                 nz = 0;                             /* zone outside the data or malformed: slot unusable */
                 break;
             }
@@ -115,7 +116,7 @@ static void smp_sine(int32_t *out, uint32_t n, const vmod_t *m, int32_t d16, int
     int32_t s = *y;
     for (i = 0; i < n; i++, p += inc) {
         s += mulq15((sine_i(p) >> 1) - s, lp);
-        out[i] += voice_amp(s, m, i) << 1;
+        out[i] += voice_amp(s, m, i) * 2;
     }
     *ph = p;
     *y = s;
@@ -136,19 +137,26 @@ static inline const smp_zone_t *smp_zone(uint32_t zi)
 
 /* voice: ph[0] position (samples), ph[1] fraction Q16, s[0] predictor, s[1] step
  * index, s[2] previous sample, s[3] current sample, s[4] zone, s[5] step Q16 */
+/* IMA ADPCM nibble update. Use sign masks instead of three data-dependent
+ * branches; exact shift/add rounding is retained from the reference decoder. */
+static inline void sample_decode_code(voice_t *v, uint32_t code)
+{
+    int32_t step = IMA_STEP[(uint32_t)v->s[1] <= 88u ? v->s[1] : 88];
+    int32_t vd = step >> 3;
+    int32_t sign;
+    vd += step & -(int32_t)((code >> 2) & 1u);
+    vd += (step >> 1) & -(int32_t)((code >> 1) & 1u);
+    vd += (step >> 2) & -(int32_t)(code & 1u);
+    sign = -(int32_t)(code >> 3);
+    v->s[0] = clamp(v->s[0] + ((vd ^ sign) - sign), -32768, 32767);
+    v->s[1] = clamp(v->s[1] + IMA_IDX[code & 7u], 0, 88);
+}
+
 static inline int32_t sample_next(const smp_zone_t *z, voice_t *v, int loop)
 {
     uint32_t pos = v->ph[0], b = SMP_DATA[z->off + (pos >> 1)];
     uint32_t code = (pos & 1u) ? (b >> 4) : (b & 15u);
-    int32_t step = IMA_STEP[(uint32_t)v->s[1] <= 88u ? v->s[1] : 88], vd = step >> 3;
-    if (code & 4u)
-        vd += step;
-    if (code & 2u)
-        vd += step >> 1;
-    if (code & 1u)
-        vd += step >> 2;
-    v->s[0] = clamp(v->s[0] + ((code & 8u) ? -vd : vd), -32768, 32767);
-    v->s[1] = clamp(v->s[1] + IMA_IDX[code & 7u], 0, 88);
+    sample_decode_code(v, code);
     pos++;
     if (pos > z->le && z->looped && loop) {
         pos = z->ls;
@@ -192,19 +200,51 @@ static void sample_note_on(track_t *t, voice_t *v)
         v->s[6] = 2;             /* 2 = no sample data: the sine (smp_sine; ph[0] its phase) */
 }
 
+/* Floor-quantise signed PCM to a 2^sh step without division in the audio loop.
+ * SAMPLE input is signed 16-bit audio; sh is 0..12 (BITS / 10). */
+static int32_t sample_quantize(int32_t s, uint32_t sh)
+{
+    if (sh) {
+        uint32_t mask = (1u << sh) - 1u;
+        s = s >= 0 ? (int32_t)((uint32_t)s & ~mask)
+                   : -(int32_t)(((uint32_t)(-s) + mask) & ~mask);
+    }
+    return s;
+}
+
 static void sample_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, const vmod_t *m)
 {
     const int16_t *p = t->p;
-    const smp_zone_t *z = smp_zone((uint32_t)v->s[4]);
-    uint32_t i, frac = v->ph[1];
-    int32_t d16 = clamp(m->pitch16 + p[P_E1] * 16 - z->root16, -1536, 576);   /* <= 3 octaves up: bounded decode load */
-    uint32_t r = pow2_q16(d16), stepq = (r >> 8) * (z->rate >> 8);   /* Q16 samples per output */
-    int32_t bits = p[P_E2], lp = 4000 + ((clamp((p[P_E4] << 8) + m->cutoff, 0, 127 << 8) * 28767) >> 15);
-    int32_t drv = p[P_E6], sh = bits / 10;
+    uint32_t zi = (uint32_t)v->s[4], i, frac = v->ph[1];
+    const smp_zone_t *z;
+    int32_t lp = 4000 + ((clamp((p[P_E4] << 8) + m->cutoff, 0, 127 << 8) * 28767) >> 15);
+    int32_t bits = p[P_E2], drv = p[P_E6], sh = bits / 10, d16;
+    uint32_t r, stepq;
     if (v->s[6] == 2) {                               /* no sample data: the sine at the note's pitch + TUNE */
         smp_sine(out, n, m, p[P_E1] * 16, lp, &v->ph[0], &v->s[7]);
         return;
     }
+    /* A voice normally receives its zone in sample_note_on. Validate the stored index before
+     * dereferencing it: an interrupted/corrupt state or a future slot-layout change must end the
+     * voice cleanly rather than reading beyond SMP_ZONES / usr_zone. */
+    if (zi < 0x8000u) {
+        if (zi >= NELEM(SMP_ZONES)) {
+            v->active = 0;
+            return;
+        }
+    } else {
+        uint32_t slot = (zi >> 5) & 3u, zone = zi & 31u;
+        if ((zi & ~0x806Fu) || slot >= SMP_USER_SLOTS || zone >= 16u || zone >= usr_nz[slot]) {
+            v->active = 0;
+            return;
+        }
+    }
+    z = smp_zone(zi);
+    d16 = clamp(m->pitch16 + p[P_E1] * 16 - z->root16, -1536, 576);   /* <= 3 octaves up: bounded decode load */
+    r = pow2_q16(d16);
+    stepq = (r >> 8) * (z->rate >> 8);   /* Q16 samples per output */
+    if (stepq > 131072u)
+        stepq = 131072u;                 /* cap at 2 source samples per output: bounded render work */
     if (v->s[6] || !z->n) {
         v->active = 0;
         return;
@@ -214,27 +254,33 @@ static void sample_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, cons
     for (i = 0; i < n; i++) {
         int32_t s;
         frac += stepq;
-        while (frac >= 65536u) {
+        /* stepq is capped at two source samples per output: unroll both advances. */
+        if (frac >= 65536u) {
             frac -= 65536u;
             v->s[2] = v->s[3];
-            if (v->ph[0] >= z->n) {                   /* one-shot reached its end */
+            if (v->ph[0] >= z->n) {
                 v->s[6] = 1;
                 v->s[3] = 0;
-                if (frac >= 65536u) {                /* past the last sample-to-zero interval */
-                    v->s[2] = 0;
-                    frac &= 65535u;
-                }
-                break;
+            } else {
+                v->s[3] = sample_next(z, v, p[P_E3]);
             }
-            v->s[3] = sample_next(z, v, p[P_E3]);
+        }
+        if (frac >= 65536u) {
+            frac -= 65536u;
+            v->s[2] = v->s[3];
+            if (v->ph[0] >= z->n) {
+                v->s[6] = 1;
+                v->s[3] = 0;
+            } else {
+                v->s[3] = sample_next(z, v, p[P_E3]);
+            }
         }
         s = v->s[2] + (((v->s[3] - v->s[2]) * (int32_t)(frac >> 1)) >> 15);
-        if (sh)                                       /* BITS: 0 = clean, up to 12 bits removed */
-            s = (s >> sh) << sh;
+        s = sample_quantize(s, (uint32_t)sh);
         if (drv)
             s = softclip(s + (((s >> 2) * (drv * 150)) >> 11));   /* = s * drv * 600 / 32768, no overflow */
         v->s[7] += mulq15(s - v->s[7], lp);           /* gentle tone control (CUT) */
-        out[i] += voice_amp(v->s[7], m, i) << 1;
+        out[i] += voice_amp(v->s[7], m, i) * 2;
         if (v->s[6])
             break;
     }
