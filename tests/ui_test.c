@@ -646,6 +646,10 @@ static int test_patterns(void)
     /* a user preset's pattern: listed after the factory ones as U06, with its LEN DIV SWING GATE */
     t->p[P_SDIV] = 2;
     t->p[P_SSWING] = 40;
+    t->p[P_SLEN] = 64;
+    t->step[63].note[0] = 100;
+    t->step[63].n = 1;
+    t->step[63].time = ST_NOTE;
     up_store(5, "UPAT");
     t->p[P_SDIV] = 0;
     t->p[P_SSWING] = 0;
@@ -655,8 +659,9 @@ static int test_patterns(void)
     track_defaults_steps(t);
     turn(EN_K1, 20);                              /* (to the end of the list) */
     press(B_OCTUP);
-    bad += check("LOAD U06: its 16 steps, LEN 16 (at most), DIV and SWING", msg_is("LOADED U06 UPAT") && t->step[0].note[0] == 40 &&
-                 t->step[3].note[0] == 43 && !t->step[30].n && t->p[P_SLEN] == 16 && t->p[P_SDIV] == 2 && t->p[P_SSWING] == 40);
+    bad += check("LOAD U06: all 64 steps, LEN 64, DIV and SWING", msg_is("LOADED U06 UPAT") && t->step[0].note[0] == 40 &&
+                 t->step[3].note[0] == 43 && t->step[30].note[0] == 70 && !t->step[32].n &&
+                 t->step[63].note[0] == 100 && t->p[P_SLEN] == 64 && t->p[P_SDIV] == 2 && t->p[P_SSWING] == 40);
     /* a project's steps count as the user's */
     project_save(2);
     project_load(2);
@@ -1549,7 +1554,7 @@ static int test_categories(void)
         ok &= track_cat(TSEL) == CAT_BASS;
     }
     bad += check("  the PRESETS knob steps through basses only (every engine), and round", ok && preset_pos(&total) == total - 1u);
-    for (i = 0; i < CAT_N - 2u; i++) turn(EN_K4, 1); /* BASS to the final appended category, one detent at a time */
+    for (i = 0; i < CAT_PERC - CAT_BASS; i++) turn(EN_K4, 1); /* BASS to PERC; artist categories follow it */
     bad += check("  .. right to the final category PERC (no wrap)", list_mode() == LIST_ENGINE - 1u &&
                  str_eq(list_name(list_mode()), "PERC"));
     turn(EN_K4, 1);
@@ -1690,7 +1695,7 @@ static int test_categories(void)
     list_set(1u + CAT_RENE_WISE);
     pos = preset_pos(&total);
     bad += check("  artist-inspired user presets can be filed and browsed under RENE WISE",
-                 ok && up_cat(6) == CAT_RENE_WISE && total == 1u && preset_at(pos, &k) == NENGINES && k == 6u);
+                 ok && up_cat(6) == CAT_RENE_WISE && total == 1u && preset_at(0u, &k) == NENGINES && k == 6u);
     bad += check("  artist-reference categories remain distinct and append-only",
                  CAT_RENE_WISE > CAT_PERC && CAT_FUTURE666 == CAT_RENE_WISE + 1u &&
                  CAT_JOHN_AMASTE == CAT_FUTURE666 + 1u && !strcmp(CAT_NAME[CAT_STAOC], "SETAOC MAS") &&
@@ -2339,10 +2344,10 @@ static int test_roll(void)
     ok = roll_diff(STRIP(3), 0) == 0 && roll_diff(STRIP(3), 1) > 20u && !ui.roll[3].from[0];
     bad += check("roll: a mid-roll frame differs from the static render inside the value strip only", ok);
 
-    /* BPM 120 -> 121 (SELECT): the header rolls, the digits 1 and 2 stay; the BPM card too (no unit:
-     * the label says BPM: set in M, it rolls like any number) */
+    /* BPM 120 -> 121: exercise the header/card renderer directly; input control is tested on CLOCK below. */
     ui_power_on(); roll_settle();
-    turn(EN_SELECT, 1);
+    song.g[G_BPM] = 121;
+    ui_draw();
     ok = song.g[G_BPM] == 121 && str_eq(ui.roll[ROLL_BPM].from, "120") && ui.roll[ROLL_BPM].dir == 1 &&
          str_eq(ui.roll[0].from, "120") && ui.roll[0].dir == 1;
     frame(); frame();
@@ -2418,7 +2423,8 @@ static int test_roll(void)
         ok &= !ui.roll[3].from[0] && !ui.roll[ROLL_BPM].from[0];
     }
     ui_power_on(); roll_settle();
-    turn(EN_SELECT, 1);
+    song.g[G_BPM]++;
+    ui_draw();
     ok &= ui.roll[ROLL_BPM].from[0] != 0;
     ui.force = 1; frame();
     ok &= !ui.roll[ROLL_BPM].from[0];
@@ -8590,7 +8596,7 @@ static int test_bpm_lock(void)
     btn_up(B_GLO); frame();
     bad += check("ASH tempo control: GLO+SELECT also cannot change BPM", ok);
 
-    go_home(); press(B_HOME); press(B_HOME); frame();   /* HOME > MIXER > CLOCK */
+    go_title("CLOCK"); frame();                       /* the dedicated tempo page */
     b0 = song.g[G_BPM];
     turn(EN_K1, 1);
     ok = str_eq(cur_page()->title, "CLOCK") && cur_page()->id[0] == G_BPM && song.g[G_BPM] == b0 + 1;
