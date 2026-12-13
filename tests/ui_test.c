@@ -1554,9 +1554,9 @@ static int test_categories(void)
         ok &= track_cat(TSEL) == CAT_BASS;
     }
     bad += check("  the PRESETS knob steps through basses only (every engine), and round", ok && preset_pos(&total) == total - 1u);
-    for (i = 0; i < CAT_PERC - CAT_BASS; i++) turn(EN_K4, 1); /* BASS to PERC; artist categories follow it */
-    bad += check("  .. right to the final category PERC (no wrap)", list_mode() == LIST_ENGINE - 1u &&
-                 str_eq(list_name(list_mode()), "PERC"));
+    for (i = 0; i < CAT_OTHER - CAT_BASS; i++) turn(EN_K4, 1); /* BASS through the appended artist categories to OTHER */
+    bad += check("  .. right to the final category OTHER (no wrap)", list_mode() == LIST_ENGINE - 1u &&
+                 str_eq(list_name(list_mode()), "OTHER"));
     turn(EN_K4, 1);
     bad += check("  LIST ENGINE: the final browser mode is explicit and labelled", list_mode() == LIST_ENGINE &&
                  str_eq(list_name(list_mode()), "ENGINE"));
