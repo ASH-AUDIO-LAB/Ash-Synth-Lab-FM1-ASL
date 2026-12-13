@@ -18,17 +18,19 @@
 
 - Exactly four independent simultaneous parts/tracks (T1–T4), each with its own engine selection, sound parameters, pattern, level/mute/pan, routing and state. Keep the shared eight-voice sounding budget; no 8-track/11-track expansion in BETA GOLD.
 - Persistent track identity: T1 red, T2 amber, T3 green, T4 blue, always accompanied by a track number/marker. Carry the identity through sequencer steps, keyboard/note activity, mixer, editing, EQ and effects; colour must not be the only indication.
-- Eleven selectable synth motors, with the agreed physical black-key selector interaction. Preserve the normal keyboard playing behaviour; SHIFT selects the synth motor, and ENV + black key enters/exits the selected synth workflow as specified in the control contract.
+- Eleven selectable synth motors on the black-key workflow, for the selected one of the four tracks: 1 ANALOG, 2 FM6, 3 PHASE, 4 LOFI, 5 SAMPLE, 6 VOICE, 7 TRIO, 8 WHEEL, 9 GRAIN, 10 PHYS, 11 NOISE. DRUM remains separately available in PRESETS and existing projects; it is not one of the eleven synth choices because the live rig uses the Roland TR-8 for drums. Preserve stored engine IDs.
+- Preserve normal keyboard playing with no modifier. Use the agreed Shift-style modifier behaviour for motor selection and ENV + black key for the engine enter/exit or confirmation gesture. The exact physical modifier binding must be reconciled with the FM-1 panel matrix; do not assume a dedicated SHIFT button exists and do not repurpose existing GLO/EDIT gestures without explicit mapping.
 - All existing synth, PHYS, DRUM, SAMPLE, GRAIN, SLICE and SLICER engines and their existing factory/user sound data.
-- Original ASH sound banks: multiple distinct presets per motor, no duplicated or merely renamed presets. Preserve the current bank and its compatibility aliases.
+- Original ASH sound banks: multiple distinct presets per motor, no duplicated or merely renamed presets. The current inventory targets ten fixed synth-family banks × 24 entries (240) plus 19 generated ASH SAMPLE profiles (259 ASH synth patches total), before ten separate DRUM kits. Preserve existing factory sounds, user banks, category IDs and compatibility aliases. These are structural counts, not proof every patch has passed listening review.
+- Sound-design directions: Setaoc Mas, Chlär, John Amasté, Óscar Mulero, Future.666, René Wise and Yanamaste; inspiration only, with original ASH synthesis and no copied presets or implied artist endorsement.
 - Pattern lengths 16/32/48/64, accessible in 16-step pages from the actual FM-1 controls; reliable pattern selection, copy, clear, save and load.
 - Live recording, step recording, note entry, drum grid, keyboard/chord/arpeggiator behaviour, song/pattern workflow, transport and live performance controls.
 - Independent per-track EQ plus a separate master EQ. Track EQ must never be only a master-EQ alias.
 - Dedicated Filter Delay independent of the original Delay; preserve all existing effects and routing.
 - USB MIDI and TRS MIDI, MIDI clock/transport, external sync with the Roland TR-8, start/stop/continue and stable tempo following.
 - Project/preset save-load, backup/restore, song chain and backward-compatible migration.
-- Full physical-control coverage. Every encoder, key and modifier must have a deliberate, documented purpose; no hidden dependence on a non-existent STEP key.
-- BPM is not to sit on a continuously exposed knob that can be changed accidentally. Tempo must be deliberately selected/edited in the appropriate clock/pattern workflow and be easy to reach without being a permanent accidental control.
+- Full physical-control coverage. Every encoder, key and modifier must have a deliberate, documented purpose; no hidden dependence on a non-existent STEP key. Preserve existing GLO + black keys 1–4 mute toggles, GLO + white keys F3–B3 held solos, GLO + C4 unmute-all, and EDIT + black-key DRUM lane mutes unless a separately agreed replacement is proven on the real panel.
+- BPM is not to sit on a continuously exposed knob that can be changed accidentally. Keep general SELECT OFF by default and never map it to BPM. At rhythm creation/start, provide a contextual quick choice of 134 / 138 / 140 / 144 BPM; after that, tempo remains visible but is changed deliberately on HOME > CLOCK (KNOB 1) or by GLO + F4 TAP. GLO + SELECT must not alter tempo. Save BPM with the project and preserve external MIDI clock following.
 
 ## 3. Advanced BETA GOLD additions (Octatrack-inspired, original ASL design)
 
@@ -40,6 +42,7 @@
 - Retrigs/repeats, advanced swing and per-track length/division.
 - Automation/motion lanes with predictable restore after probability/condition misses, pattern changes, stop/restart and undo.
 - Pattern variations, fills, performance mutations and non-destructive live editing.
+- Track colours remain fixed and consistent: T1 red, T2 amber, T3 green, T4 blue. Always pair colour with the track number/marker across the sequencer, keyboard/note activity, mixer, editing, EQ and effects.
 
 ### Modulation and performance
 - Independent per-track LFOs with tempo-sync/free modes and useful destinations.
@@ -50,7 +53,7 @@
 
 ### Sampling and sound transformation
 - Retain and expand SAMPLE, GRAIN, SLICE and SLICER.
-- Retain the existing eight-lane modeled/synthesized DRUM engine (kick, snare, clap, hats, toms, rim, bell and percussion). Add compact original 808/909-inspired percussion options only where flash/RAM/CPU measurements allow; do not describe modeled kits as WAV sample kits.
+- Retain the existing eight-lane modeled/synthesized DRUM engine (kick, snare, clap, closed/open hats, tom, rim and bell). Keep the existing ten-kit inventory and original ASH 808/909-inspired model kits; add or refine options only where flash/RAM/CPU measurements allow. Do not describe modeled kits as WAV sample kits.
 - Evaluate sample start/end, reverse, slice editing, retrigger/stutter, loop manipulation and resampling.
 - Evaluate time-stretch and other heavy transformations only after proving buffer RAM, decoder CPU, flash bandwidth, latency and UI/storage costs. Do not claim full Octatrack-style time-stretch before it is implemented and measured on the FM-1.
 - Larger WAV banks must be original or properly licensed and must fit measured flash/RAM/CPU. Synthesized DRUM kits must not be described as WAV sample kits.
@@ -91,7 +94,7 @@ Current evidence is four parts and a shared eight-voice budget. The eight-track 
 4. Integrate the successful four-part sound-bank/UI/effect work without merging incompatible history wholesale.
 5. Reconcile 64-step user presets with current record layout; repair robust tests and all editor protocol/UI regressions before treating it as integrated.
 6. Keep tempo off the default SELECT encoder; retain the deliberate HOME > CLOCK tempo control and GLO+F4 TAP, with regression coverage for the post-layer quiet window.
-7. Verify all 11 motor selection mappings and every real FM-1 control against the agreed interaction contract.
+7. Verify all 11 motor selection mappings and every real FM-1 control against the agreed interaction contract, while preserving the existing GLO mute/solo and EDIT DRUM-lane gestures.
 8. Complete Trigless Locks, scenes/crossfader, LFOs, performance macros and sample manipulation in compatible groups, each with tests and measured resource costs.
 9. Preserve four-part/eight-voice safety unless a measured, fully tested alternative is demonstrated.
 10. Run the full host suite, golden renders, UI tests, sanitizer tests, target build, disassembly budget, resource report and artifact hash on the exact release commit.
