@@ -1006,7 +1006,8 @@ static int menu_protocol(void)
               it.tab == TAB[i] && !strcmp(it.tabname, TABN[TAB[i]]) && !it.rest;
         if (i == 0)
             for (k = 0; k < NPALETTES; k++) ok &= !strcmp(it.names[k], UI_PALETTES[k].name);
-        if (!ok) { printf("  MENU_DESC %u: %s [%s] value %d max %d tab %u %s\n", i, it.name, joined, it.value, it.max, it.tab, it.tabname); break; }
+        if (!ok) { printf("  MENU_DESC %u: %s [%s] index %u id %u kind %u value %d min %d max %d names %u tab %u %s rest %u unit %s\n",
+                             i, it.name, joined, it.index, it.id, it.kind, it.value, it.min, it.max, it.nnames, it.tab, it.tabname, it.rest, it.unit); break; }
         if (jf) {
             fprintf(jf, "%s\n {\"id\":%u,\"kind\":%u,\"min\":%d,\"max\":%d,\"value\":%d,\"name\":\"%s\",\"names\":[", i ? "," : "",
                     it.id, it.kind, it.min, it.max, it.value, it.name);
