@@ -1706,22 +1706,38 @@ static void draw_ash_eq(void)
         fmt_int(title + str_len(title), (int32_t)(ui.eq_track % NTRK) + 1);
     }
     draw_text_box(0, 34, 240, &AF_M, title, title_colour, 1);
-    for (i = 0; i < 4u; i++) {
-        int32_t x = 3 + (int32_t)i * 59;
-        int32_t v = clamp(g[i], -12, 12);
-        lcd_fill(x, 76, 54, 88, T_SURF);
-        draw_text_box(x, 84, 54, &AF_S, band_name[i], T_MID, 1);
-        if (v > 0) {
-            value[0] = '+';
-            fmt_int(value + 1, v);
-        } else {
-            fmt_int(value, v);
+
+    /* Four fixed-frequency gain points, drawn as a response curve. Each knob
+     * still changes only its own band; the master and each part stay separate. */
+    {
+        static const int16_t band_x[4] = {34, 91, 149, 206};
+        int32_t point_y[4];
+        cv_line(18, 73, 222, 73, T_GRID);
+        cv_line(18, 109, 222, 109, T_RAISE);
+        cv_line(18, 145, 222, 145, T_GRID);
+        for (i = 0; i < 4u; i++) {
+            int32_t v = clamp(g[i], -12, 12);
+            point_y[i] = 109 - v * 3;
+            cv_line(band_x[i], 69, band_x[i], 149, T_GRID);
         }
-        str_cpy(value + str_len(value), " dB", sizeof value - str_len(value));
-        draw_text_box(x, 112, 54, &AF_M, value, T_THEME, 1);
+        for (i = 1; i < 4u; i++)
+            cv_line_t(band_x[i - 1u], point_y[i - 1u], band_x[i], point_y[i], T_THEME, 2);
+        for (i = 0; i < 4u; i++) {
+            int32_t x = band_x[i], v = clamp(g[i], -12, 12);
+            cv_rrect(x - 5, point_y[i] - 5, 10, 10, 5, T_ACCENT, T_BG);
+            if (v > 0) {
+                value[0] = '+';
+                fmt_int(value + 1, v);
+            } else {
+                fmt_int(value, v);
+            }
+            str_cpy(value + str_len(value), " dB", sizeof value - str_len(value));
+            draw_text_box(x - 27, 153, 54, &AF_S, band_name[i], T_MID, 1);
+            draw_text_box(x - 27, 171, 54, &AF_M, value, T_THEME, 1);
+        }
     }
-    draw_text_box(0, 178, 240, &AF_S, "KNOBS 1-4: -12 TO +12 dB", T_MID, 1);
-    draw_text_box(0, 206, 240, &AF_S, "HOLD OCT- + OCT+ TO EXIT", T_THEME, 1);
+    draw_text_box(0, 202, 240, &AF_S, "KNOBS 1-4: ADJUST EACH POINT", T_MID, 1);
+    draw_text_box(0, 220, 240, &AF_S, "HOLD OCT- + OCT+ TO EXIT", T_THEME, 1);
 }
 
 static void ui_draw_page(uint32_t counting);
