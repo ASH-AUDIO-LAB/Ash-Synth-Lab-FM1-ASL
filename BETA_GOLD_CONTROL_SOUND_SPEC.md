@@ -94,7 +94,19 @@ Creative directions for original ASH sound design: Setaoc Mas, Chlär, John Amas
 - Retain SAMPLE, GRAIN, SLICE and SLICER; evaluate reverse, start/end, slicing, stutter/retrigger, loop manipulation and resampling.
 - Do not claim full Octatrack-style time-stretch until its latency, memory, flash bandwidth and CPU costs are implemented and measured on the FM-1.
 
-## 9. Acceptance on physical FM-1
+## 9. Source implementation status (14 Dec 2026)
+
+- **Four tracks / eight shared voices:** existing architecture; do not expand.
+- **64-step sequencer and 16/32/48/64 lengths:** source and host-test evidence present; physical controls still require FM-1 verification.
+- **Per-track EQ and master EQ:** implemented in source, settings migration tests and OCT-pair hold tests present. The integrated branch now draws the four gains as four connected points on the response curve.
+- **Track colours:** T1 red, T2 amber, T3 green, T4 blue are already represented in the current four-track UI work; complete screen-by-screen visual regression remains required.
+- **SELECT OFF / deliberate tempo:** current source defaults SELECT to OFF; HOME > CLOCK / KNOB 1 is the deliberate BPM control and GLO + F4 TAP is tap tempo. GLO + SELECT must not change BPM.
+- **134 / 138 / 140 / 144 quick-choice menu at rhythm creation:** required but not yet evidenced as implemented. Do not claim this menu exists yet; implement it without making BPM a permanently exposed knob.
+- **Eleven synth motors on black keys with a Shift-style modifier:** engine inventory is specified, but the exact modifier-to-panel mapping and complete physical selection workflow are not yet certified. Do not invent a SHIFT button or break GLO mute/solo / EDIT DRUM-lane gestures.
+- **A/B scenes and crossfader:** not implemented; see `BETA_GOLD_SCENE_STORAGE_DESIGN.md`.
+- **SAMPLE / GRAIN / SLICE:** see `BETA_GOLD_SAMPLER_AUDIT.md`; true resampling and pitch-preserving time-stretch are not evidenced.
+
+## 10. Acceptance on physical FM-1
 
 - [ ] Four tracks only; shared eight-voice budget remains stable.
 - [ ] All eleven synth motors select correctly with the agreed modifier.
