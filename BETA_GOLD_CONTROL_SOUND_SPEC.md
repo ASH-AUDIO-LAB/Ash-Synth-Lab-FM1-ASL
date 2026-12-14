@@ -96,7 +96,7 @@ Creative directions for original ASH sound design: Setaoc Mas, Chlär, John Amas
 
 ## 9. Source implementation status (14 Dec 2026)
 
-- **Four tracks / eight shared voices:** existing architecture; do not expand.
+- **8 tracks minimum / 11 target:** required redesign. Existing four-track/eight-voice architecture is baseline only; see `BETA_GOLD_MULTITRACK_REDESIGN.md`.
 - **64-step sequencer and 16/32/48/64 lengths:** source and host-test evidence present; physical controls still require FM-1 verification.
 - **Per-track EQ and master EQ:** implemented in source, settings migration tests and OCT-pair hold tests present. The integrated branch now draws the four gains as four connected points on the response curve.
 - **Track colours:** T1 red, T2 amber, T3 green, T4 blue are already represented in the current four-track UI work; complete screen-by-screen visual regression remains required.
