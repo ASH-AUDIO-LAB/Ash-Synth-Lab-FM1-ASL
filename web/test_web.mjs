@@ -648,8 +648,12 @@ async function editorLibrarian() {
     "librarian: capture = DUMP + 64-step pattern");
   let rc = await E.bank.put(rq, 10, cap);
   const g = await E.bank.get(rq, info, 10);
-  ok(rc === 0 && g.used && g.name === "acid test" && g.engine === 0 && eq(g.p, cap.p) && js(g.pattern) === js(cap.pattern) && g.pattern[63][0] === 73,
-    "librarian: 64-step UP_PUT -> UP_GET round trip");
+  const roundOk = rc === 0 && g.used && g.name === "acid test" && g.engine === 0 && eq(g.p, cap.p) && js(g.pattern) === js(cap.pattern) && g.pattern[63][0] === 73;
+  if (!roundOk) console.log("DEBUG librarian 64-step roundtrip", { rc, used: g.used, name: g.name, engine: g.engine,
+    pLength: g.p && g.p.length, pDiff: g.p ? g.p.map((v, i) => v === cap.p[i] ? -1 : i).filter(i => i >= 0).slice(0, 20) : [],
+    patternLength: g.pattern && g.pattern.length, pattern0: g.pattern && g.pattern[0], pattern63: g.pattern && g.pattern[63],
+    expected63: cap.pattern && cap.pattern[63], requestLength: E.req.upPut(10, cap, info)[1].length });
+  ok(roundOk, "librarian: 64-step UP_PUT -> UP_GET round trip");
   const bad = E.parse[C.UP_PUT](await rq(E.req.upPut(60, cap), { timeout: 2500, retries: 0 }));
   ok(bad.rc === 1, "librarian: UP_PUT to a slot past the bank -> rc 1");
   ok(E.upName("") === "PATCH" && E.upName("abcdefghijklmnop") === "abcdefghijkl" && E.upName("Bäss") === "Bss", "librarian: device names (ASCII, 1..12)");
@@ -819,10 +823,15 @@ async function editorGrid() {
      "grid: capture of a DRUM track = its full 64-step grid");
   const rc = await E.bank.put(rq, 14, cap.patch);
   const g = await E.bank.get(rq, info, 14);
-  ok(rc === 0 && g.grid && !g.pattern && JSON.stringify(g.grid) === JSON.stringify(cap.patch.grid) && g.grid[63][0] === 0x80, "grid: 64-step UP_PUT kind 1 -> UP_GET round trip");
-  const put = E.req.upPut(14, cap.patch), saved = JSON.stringify(m.state.bank[14]);
-  const base = put[1].length - 17;
-  for (const bytes of [put[1].slice(0, -1), [...put[1], 0], [...put[1].slice(0, base), 2, ...Array(16).fill(0)]]) {
+  const gridOk = rc === 0 && g.grid && !g.pattern && JSON.stringify(g.grid) === JSON.stringify(cap.patch.grid) && g.grid[63][0] === 0x80;
+  if (!gridOk) console.log("DEBUG DRUM grid roundtrip", { rc, gridLength: g.grid && g.grid.length,
+    grid0: g.grid && g.grid[0], grid2: g.grid && g.grid[2], grid63: g.grid && g.grid[63],
+    expected0: cap.patch.grid && cap.patch.grid[0], expected63: cap.patch.grid && cap.patch.grid[63],
+    requestLength: E.req.upPut(14, cap.patch, info)[1].length });
+  ok(gridOk, "grid: 64-step UP_PUT kind 1 -> UP_GET round trip");
+  const put = E.req.upPut(14, cap.patch, info), saved = JSON.stringify(m.state.bank[14]);
+  const base = put[1].length - 163;
+  for (const bytes of [put[1].slice(0, -1), [...put[1], 0], [...put[1].slice(0, base), 2, ...Array(162).fill(0)]]) {
     const rejected = E.parse[C.UP_PUT](await rq([C.UP_PUT, bytes]));
     ok(rejected.rc === 1 && JSON.stringify(m.state.bank[14]) === saved,
        "grid: malformed preset extension rejected without changing saved data");
