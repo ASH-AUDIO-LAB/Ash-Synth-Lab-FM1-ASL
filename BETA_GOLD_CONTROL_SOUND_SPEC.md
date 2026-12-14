@@ -37,7 +37,7 @@ DRUM is stored engine ID 10 and is deliberately separate from these eleven synth
 - Holding the agreed Shift-style modifier changes the black-key function to select one of the eleven synth motors for the selected track.
 - ENV + black key enters/exits or confirms the selected motor's editing workflow as agreed.
 - Selecting a motor must not mute a track. Muting must not change the selected track.
-- The physical modifier binding is not yet certified. Audit the real FM-1 button/key matrix and the existing GLO/EDIT layers before implementation. Do not assume a dedicated SHIFT button exists; do not guess that SEL, GLO or ENV alone is the modifier.
+- The source panel enum lists FX, SCL, ENV, LFO, EDIT, GLO, HOME, SAVE, ARP, SEQ, PLAY, REC, OCT- and OCT+; it does not expose a dedicated SHIFT button. The physical modifier binding is therefore not certified. Audit the real FM-1 button/key matrix and all existing layers before implementation. Do not guess that SEL, GLO or ENV alone is the modifier.
 - Preserve the existing gestures until a physical replacement is mapped and tested:
   - GLO + black keys 1–4: mute/unmute T1–T4.
   - GLO + white keys F3–B3: solo T1–T4 while held.
