@@ -81,7 +81,7 @@ static int ml_clear_all(void)
     uint32_t i, n = 0;
     for (i = 0; i < ML_N; i++)
         if (ml_get(i)) {
-            ml_put(i, 0);
+            ml_put(i, 0, 0);
             n++;
         }
     if (n) {
