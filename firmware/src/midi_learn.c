@@ -115,10 +115,11 @@ static void ml_knob(const track_t *t, uint32_t id)
 /* the picked parameter's name: "T2 CUT" (b: 12 bytes) */
 static void ml_name(char *b)
 {
+    uint32_t n = ui.ml.trk + 1u;
     b[0] = 'T';
-    b[1] = (char)('1' + ui.ml.trk);
-    b[2] = ' ';
-    str_cpy(b + 3, track_desc(&trk[ui.ml.trk % NTRK], ui.ml.id)->label, 9);
+    fmt_int(b + 1, (int32_t)n);                  /* T1..T11: never turn track 10 into punctuation */
+    str_cpy(b + 1u + str_len(b + 1u), " ", 2);
+    str_cpy(b + str_len(b), track_desc(&trk[ui.ml.trk % NTRK], ui.ml.id)->label, n >= 10u ? 7u : 9u);
 }
 /* each frame: a CC heard for the picked parameter is learned */
 static void ml_poll(void)
