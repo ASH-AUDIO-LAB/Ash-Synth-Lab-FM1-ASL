@@ -1,0 +1,80 @@
+# ASH SYNTH LAB — BETA GOLD scene and crossfader storage design
+
+**Status:** engineering design only; A/B scenes and crossfader are not yet implemented or release-verified.
+**Target:** the four-track / eight-shared-voice M-VAVE FM-1 architecture.
+**Do not change:** the existing project format, flash map, or audio ISR path until the storage and CPU gates below are satisfied.
+
+## 1. Verified constraints from the current source
+
+- Exactly four simultaneous parts: `NPART = NTRK = 4`.
+- Current parameter bank is bounded below 128 IDs; user-preset storage currently reserves 114 parameter positions.
+- Existing project format FUN11 uses the 3,840-byte storage payload ceiling (`ST_PAYLOAD_MAX = 4096 - 256`). The earlier FUN10 comment documents the packed project layout reaching that 3,840-byte limit.
+- Existing flash map is already allocated:
+  - project A/B sectors: `0x97000..0x9EFFF`;
+  - FM6 patch copies: `0x9F000` and `0xFE000`;
+  - user sample slots: `0xA0000..0xDBFFF`;
+  - user preset banks: `0xDC000..0xDFFFF`;
+  - OTA staging: `0xE0000..0xE4FFF`;
+  - autosave A/B: `0xE5000..0xE6FFF`;
+  - FM6 voice bank: `0xE7000`;
+  - settings A/B: `0xFC000..0xFDFFF`.
+- The storage writer uses A/B sector copies and commit headers with payload CRC. A scene store must preserve this power-loss safety.
+- The measured target pool has only about 25,980 bytes free in the cited candidate report. No unmeasured full-track copies or dynamic allocation may be introduced.
+
+## 2. Scene content contract
+
+Each scene A/B should capture only performance-morphable state for the four existing tracks:
+
+- Continuous sound parameters that are safe to interpolate.
+- Per-track four-band EQ and master four-band EQ.
+- Track level, pan, sends and supported effect parameters.
+- Selected performance macro values and scene metadata.
+
+Do not capture or morph:
+- Engine identity / engine switching.
+- Project or sample-slot identity, sample loading, sample-bank writes or other flash operations.
+- Sequencer steps, pattern length, song chain, transport state or note-held state.
+- Parameters that are discrete, unsafe to interpolate, or require engine reinitialization. Those remain scene recall actions with a defined safe transition, not continuous crossfade values.
+
+Scene A and B must be independently editable and recallable. Crossfader position is 0..127, with A at 0, B at 127, and deterministic interpolation in between.
+
+## 3. Storage design gate
+
+Do not append two full copies of all four tracks to FUN11: the project payload is already at its storage ceiling.
+
+Before implementation, select and prove one of these approaches:
+
+1. **Versioned scene sidecar object:** one independently committed object associated with each project slot, using an explicitly reserved flash region confirmed against the complete FM-1 flash map and sample-slot allocator. Use the existing A/B sector commit pattern, sequence number and CRC. A project without a sidecar loads with scenes A/B initialized from its current track state.
+2. **Sparse bounded scene delta:** store only values that differ from the project baseline, with fixed maximum entry counts, strict overflow reporting, and a versioned schema. Prove worst-case size for all four tracks and both scenes; never silently truncate a scene.
+3. **Hybrid:** a compact sidecar stores scene metadata and sparse deltas; the existing project remains the base state. This is the preferred direction only if the flash map and worst-case encoded size prove it.
+
+No scene storage may overlap user sample slots, user presets, OTA staging, autosave, FM6 banks, or settings. No flash address may be assumed free because it appears unused by one source file.
+
+## 4. Audio and morph implementation gate
+
+- Keep interpolation out of per-sample processing.
+- Precompute or update morph targets at a bounded audio-block/control boundary.
+- Use fixed-point arithmetic and bounded work; no heap allocation.
+- Do not disable interrupts while copying a whole four-track parameter bank.
+- Maintain per-track isolation: moving the crossfader cannot write one track's state into another.
+- A discrete parameter must not pass through invalid intermediate enum values.
+- Preserve external MIDI clock, TR-8 transport, automation, locks and pattern playback during morphing.
+- Test scene changes during playback, scene changes while recording, repeated rapid crossfader movement, stop/start, power loss during sidecar write, and recovery from a corrupt newest copy.
+
+## 5. Acceptance tests required before calling scenes complete
+
+- Save/load A and B independently for all four tracks.
+- Scene sidecar CRC and A/B fallback after simulated power cuts.
+- Backward compatibility: old projects with no scene object still load unchanged.
+- Round-trip all captured parameter classes with negative, zero and maximum values.
+- Confirm discrete parameters are excluded from interpolation.
+- Crossfader 0 / 64 / 127 exact endpoint and midpoint tests.
+- No note drop, timing drift, lock loss, MIDI clock drift, audio discontinuity or voice-routing regression during a morph.
+- Worst-case CPU, RAM, flash and encoded-size measurements on the FM-1 target.
+- Physical FM-1 testing before release approval.
+
+## 6. Current status
+
+- Four-track engine, 64-step sequencer, parameter locks/automation, per-track LFO, per-track EQ and master EQ already have source/test evidence in the integrated branch.
+- A/B scenes, scene crossfader and morphing remain **not implemented / not verified**.
+- This document deliberately records the storage and ISR constraints before code is added, to avoid breaking project compatibility or risking the FM-1 flash layout.
