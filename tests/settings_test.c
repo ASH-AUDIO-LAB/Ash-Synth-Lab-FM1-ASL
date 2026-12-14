@@ -201,7 +201,13 @@ int main(void)
         assert(settings_import(&p, sizeof p - sizeof p.favorites - sizeof p.eq_track - sizeof p.eq_master) == 2);
         for (i = 0; i < 32u; i++) assert(favorites.factory[14][i] == 0u);
         p = original;
+        p.magic = PERSIST_MAGIC_V5;
         for (i = 0; i < 32u; i++) p.favorites.factory[14][i] = (uint8_t)(i * 29u + 3u);
+        assert(settings_import(&p, sizeof p - sizeof p.favorites.midi_learn_track_hi) == 2);
+        for (i = 0; i < 4u; i++) assert(favorites.midi_learn_track_hi[i] == 0u);
+        p = original;
+        for (i = 0; i < 32u; i++) p.favorites.factory[14][i] = (uint8_t)(i * 29u + 3u);
+        for (i = 0; i < 4u; i++) p.favorites.midi_learn_track_hi[i] = (uint8_t)(0xE4u ^ i);
         assert(settings_import(&p, sizeof p) == 1);
         for (i = 0; i < 32u; i++) assert(favorites.factory[14][i] == (uint8_t)(i * 29u + 3u));
         assert(!memcmp(favorites.factory[13], original.favorites.factory[13], 32) &&
@@ -230,7 +236,7 @@ int main(void)
         assert(settings_import(&p, sizeof p) == 1 && ash_eq_track[2][1] == -7 && ash_eq_master[2] == 5);
 
         p = original; p.magic = 0x50455234u;
-        assert(settings_import(&p, (int)(sizeof p - sizeof p.eq_track - sizeof p.eq_master)) == 2);
+        assert(settings_import(&p, (int)(sizeof p - sizeof p.eq_track - sizeof p.eq_master - sizeof p.favorites.midi_learn_track_hi)) == 2);
         for (t = 0; t < NTRK; t++)
             for (k = 0; k < 4u; k++) assert(ash_eq_track[t][k] == 0);
         for (k = 0; k < 4u; k++) assert(ash_eq_master[k] == 0);

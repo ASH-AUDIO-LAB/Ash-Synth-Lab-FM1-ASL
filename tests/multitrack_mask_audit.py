@@ -33,6 +33,8 @@ class MultitrackMaskAudit(unittest.TestCase):
 
     def test_midi_ownership_and_activity_masks_are_wide(self):
         self.assertIn("uint16_t targets;", self.midi)
+        self.assertIn("ml_track_index(uint32_t i)", self.midi.replace("static uint32_t ml_track_index(uint32_t entry);", ""))
+        self.assertIn("ml_track_index(i)", self.midi)
         self.assertIn("static volatile uint16_t midi_seen;", self.seq)
         self.assertIn("static uint16_t mf_seen;", self.ui)
         self.assertNotIn("c->targets |= (uint8_t)", self.midi)
