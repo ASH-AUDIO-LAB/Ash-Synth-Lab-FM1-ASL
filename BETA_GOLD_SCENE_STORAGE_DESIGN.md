@@ -118,3 +118,29 @@ ASH SYNTH LAB may offer a comparable performance workflow—scenes, crossfader-s
 ## 10. Flash allocation finding — 14 Dec 2026
 
 The deeper audit of firmware/src/slice_store.c confirms that the last sector of each user sample slot is already conditionally used for its MAN slice-table record, and explicitly states that every free sector in the current map is taken. The storage.c map also assigns the project A/B pairs, three user sample slots, preset banks, FM6 patch/voice banks, OTA staging, autosave and settings. Therefore a new scene sidecar must not be allocated from an apparently blank address range. The current safe direction is a bounded compact extension/migration of project data only if a rigorous worst-case encoding, compatibility and power-loss proof fits the existing project object; otherwise scene persistence stays blocked.
+
+
+## 11. Revised persistence candidate — bounded per-slot scene bank in SETTINGS
+
+A new flash sidecar is blocked because the current map has no free sectors. A more promising candidate is to append a fixed-size scene bank to the existing OBJ_SETTINGS / persist_t object, which already uses a power-loss-safe A/B journal and is included in backup object ID 1. This is a design direction, not yet implemented.
+
+### Capacity estimate
+
+- Current persist_t fields are approximately 592 bytes: 16 bytes of scalar header fields, 32-byte panel_t, 4-byte bold, 520-byte favorites block, and 20 bytes of track/master EQ.
+- The storage payload ceiling is 3,840 bytes, leaving approximately 3,248 bytes before extension.
+- Four project slots × two scenes × four tracks × 80 one-byte morphable parameter values = 2,560 bytes.
+- Per-scene four-track EQ plus master EQ adds 20 bytes × two scenes × four project slots = 160 bytes.
+- This leaves approximately 528 bytes for scene validity/version/metadata and a small set of approved global values, subject to exact compiler sizeof/static-assert validation.
+
+Parameter values can use the existing signed -64..127 one-byte representation only after each allowlisted parameter's actual range is verified. Do not serialize engine IDs, preset/sample identities, transport, sequence data, or unsafe discrete values as interpolated values.
+
+### Required integration points
+
+- Version and migrate persist_t with appended scene data; old PER5 settings must load with empty/initialized scene banks.
+- Save/load must associate the two scene snapshots with the correct project slot. Loading a project restores that slot's scenes; an empty legacy slot initializes A and B from the loaded project state.
+- Save As to a different slot must explicitly copy or initialize the scene pair; renaming preserves it; erasing a project clears its scene pair; creating a new project must not leak the previous slot's scenes.
+- Backup object ID 1 must export/import the appended scene bank and accept documented older settings lengths safely. The current backup validator requires the exact current persist_t length, so it must be revised and regression-tested for legacy archives.
+- Settings A/B journal CRC and fallback protect the scene bank together with settings; a torn write must leave the previous scene bank intact.
+- Prove the full persist_t size remains <= ST_PAYLOAD_MAX (3,840 bytes) with a compile-time static assert and a host test that fills all four slots and both scenes with maximum values.
+
+This candidate avoids claiming a free flash sector and avoids changing FUN11's 3,840-byte project payload. It does mean scene snapshots are stored in the global settings object but keyed by project slot; that coupling must be documented and tested through project save/load/erase and backup restore before acceptance. If the measured allowlist or metadata exceeds the remaining capacity, reduce the allowlist or block persistent scenes—never truncate silently.
