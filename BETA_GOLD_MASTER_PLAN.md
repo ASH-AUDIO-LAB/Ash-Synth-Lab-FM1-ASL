@@ -169,3 +169,25 @@ At commit `5d79b6a956b3e11013f1a9ae0bf445c1148377d3`, workflow run `49189037120`
 - Installer CLI validation was against a simulated device. No physical FM-1 was flashed.
 
 This is a successful, installable engineering candidate, not physical-device certification and not final BETA GOLD approval.
+
+
+## 8. EQ crossover correction and CI result — 14 Dec 2026
+
+Validated source revision: `736f8d6b79eb9e75a6fa5e8699c62c17f9756bf1` on `ash-synth-lab/beta-gold-integrated`.
+
+- The four EQ gain points remain 60 Hz / 250 Hz / 2.5 kHz / 10 kHz, but the DSP now uses three complementary one-pole crossovers at approximately 122 Hz, 791 Hz and 5 kHz. The four reconstructed bands are low-pass 122 Hz, 122–791 Hz, 791 Hz–5 kHz, and the remaining spectrum above 5 kHz. Their sum reconstructs the complete input, avoiding the previous uncovered 2.5–10 kHz gap.
+- EQ filter state is reduced from four to three states per channel: 40 bytes less total state across four tracks plus master.
+- The 5 kHz crossover regression now checks both +12 dB boost (ratio > 1.80) and -12 dB cut (ratio < 0.85).
+- Both GitHub Actions runs for this exact commit completed successfully: push run 49234436824 and PR run 49234444297. The FM-1 target build, official V15/V16 recovery fingerprint checks, firmware regression tests, UI validation report generation, target disassembly report generation, PHYS/DRUM demo generation, ASH installer branding and installable firmware publication all completed successfully.
+- The golden-candidate publication step was skipped in both runs. Therefore this is a successful installable engineering build, not a refreshed golden manifest and not physical-device certification.
+- The newly published installer corresponds to this commit; it must not be described as physically tested. The FM-1 has not been flashed in this workflow.
+
+## 9. Scene control must respect the actual FM-1 panel
+
+The M-VAVE FM-1 has **no physical crossfader**. Any reference to a crossfader in older planning text means only a desired A/B scene-morph function, not a piece of hardware.
+
+- Do not add, label, or document a non-existent crossfader control.
+- Preserve A/B scene capture and recall as the goal, but expose a manual morph only through a verified existing FM-1 encoder/button gesture and a clearly visible on-screen value.
+- Do not reserve a knob or steal an existing gesture until the full physical-control map and current UI page behaviour have been audited. If no safe control assignment exists, provide scene A/B recall and bounded automatic transitions rather than inventing a control.
+- No touch-screen slider or new physical control is assumed.
+- Keep scene storage and morphing marked as design-only until the flash sidecar, control mapping, audio-block update cost, and physical-device tests pass.
