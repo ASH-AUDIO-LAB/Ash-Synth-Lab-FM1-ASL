@@ -101,14 +101,15 @@ Therefore no knob is reserved globally. The preferred candidate is the SAVE+KNOB
 The requested Octatrack-style crossfader function is retained as a logical A/B scene morph, not a physical fader. The preferred FM-1 mapping is:
 
 - Hold SAVE and turn KNOB 1: move the morph from A (0) through the midpoint (64) to B (127).
-- The first KNOB 1 movement while SAVE is held changes the gesture from SAVE/UNDO into SCENE MORPH; suppress UNDO for that gesture only.
-- Holding SAVE without turning KNOB 1 keeps the current UNDO behaviour.
+- Source audit detail: `btn_hold()` currently fires SAVE/UNDO immediately after 700 ms, before the later knob scan. Therefore the combo cannot simply be layered on top of the existing event order.
+- Required implementation: replace the immediate SAVE-hold action with a pending gesture. While SAVE is down, monitor KNOB 1; if it moves, consume that encoder delta and enter SCENE MORPH, suppressing UNDO. If SAVE is released without knob movement, execute the existing UNDO action on release. A tap still opens SAVE as before.
+- The only UX change is that long-hold UNDO is committed on release rather than at the 700 ms threshold; provide clear on-screen pending feedback so the user knows what will happen.
 - Release returns KNOB 1 to its ordinary page-contextual role. No persistent knob reservation.
 - Screen feedback must show SCENE A, SCENE B, and the numeric morph value; endpoint values must recall the exact stored scene values.
 - The morph must be smooth for continuous parameters, with discrete engine/effect modes switched only through safe, explicit scene recall rules.
 - Do not use the PRESETS encoder, SELECT, ALGORITHM, transport, OCT buttons, or the LFO momentary gesture for morph.
 
-This is a DESIGN CANDIDATE ONLY. It must not be described as implemented until the input priority, undo suppression, encoder-delta handling, scene interpolation, audio-block update, and real-device operation are tested. If SAVE+KNOB 1 cannot be made race-free in the current scan order, implement a dedicated scene performance layer instead; do not silently change the SAVE gesture.
+This is a DESIGN CANDIDATE ONLY. It must not be described as implemented until the deferred-SAVE gesture, undo-on-release behaviour, encoder-delta handling, scene interpolation, audio-block update, and real-device operation are tested. If SAVE+KNOB 1 cannot be made race-free in the current scan order, implement a dedicated scene performance layer instead; do not silently change the SAVE gesture.
 
 ## 9. Product identity and compatibility
 
@@ -144,3 +145,8 @@ Parameter values can use the existing signed -64..127 one-byte representation on
 - Prove the full persist_t size remains <= ST_PAYLOAD_MAX (3,840 bytes) with a compile-time static assert and a host test that fills all four slots and both scenes with maximum values.
 
 This candidate avoids claiming a free flash sector and avoids changing FUN11's 3,840-byte project payload. It does mean scene snapshots are stored in the global settings object but keyed by project slot; that coupling must be documented and tested through project save/load/erase and backup restore before acceptance. If the measured allowlist or metadata exceeds the remaining capacity, reduce the allowlist or block persistent scenes—never truncate silently.
+
+
+## 12. SAVE gesture ordering correction — source verified
+
+`firmware/src/ui_input.c` calls `btn_hold(&ui.save_t0, B_SAVE, now, ...)` before the normal encoder scan. The helper emits `BT_HOLD` after 700 ms and `undo_swap()` is executed later in the same pass. Thus a naive SAVE+KNOB 1 implementation would undo before it can recognize the encoder turn. The morph feature must explicitly defer the SAVE hold action until release or until the encoder combo is resolved, and consume the relevant encoder delta before normal page editing. The normal SAVE tap must continue to open the SAVE family; SAVE held with no knob turn must still undo. This ordering is now a mandatory regression case.
