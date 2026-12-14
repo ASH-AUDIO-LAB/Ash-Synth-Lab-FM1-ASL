@@ -38,6 +38,12 @@ class MultitrackMaskAudit(unittest.TestCase):
         self.assertNotIn("c->targets |= (uint8_t)", self.midi)
         self.assertNotIn("midi_seen |= (uint8_t)", self.midi)
 
+    def test_midi_and_arp_iterate_tracks_not_legacy_parts(self):
+        self.assertIn("midi_arp_grid[NTRK]", self.seq)
+        self.assertIn("for (i = 0; i < NTRK; i++) {\\n        uint32_t c = mch_get(i);", self.seq)
+        self.assertIn("for (i = 0; i < NTRK; i++) {\\n        uint32_t arp_n = clock_mode", self.seq)
+        self.assertIn("for (i = 0; i < NTRK; i++)\\n        if (mask & (1u << i))", self.midi)
+
     def test_eleven_track_bits_fit_without_truncation(self):
         mask = sum(1 << track for track in range(11))
         self.assertEqual(mask, 0x07FF)
