@@ -172,6 +172,23 @@ static uint32_t voice_victim(const track_t *self, int soft, track_t **pp)
             }
         }
     }
+    /* If every track is holding its protected bass note, the global pool can still be full.
+     * A new note on this same track must replace one of its own held voices rather than
+     * allocate beyond the pool. This is essential once NPART can exceed the old 8-voice
+     * global budget. Released voices and non-bass voices were already preferred above. */
+    if (best == NVOICE && !soft && self) {
+        uint32_t own = NVOICE;
+        for (i = 0; i < NVOICE; i++) {
+            const voice_t *v = &self->v[i];
+            if (v->active && v->stage != 4u &&
+                (own == NVOICE || v->age < self->v[own].age))
+                own = i;
+        }
+        if (own != NVOICE) {
+            *pp = (track_t *)self;
+            return own;
+        }
+    }
     return best;
 }
 
@@ -188,12 +205,12 @@ static int voice_room(track_t *t, int soft)
 {
     track_t *vp = 0;
     uint32_t k;
-    if (voices_busy() < NVOICE)
+    if (voices_busy() < NVOICE_BUDGET)
         return 1;
     k = voice_victim(t, soft, &vp);
     if (k == NVOICE)
         return !soft;                                   /* hard: over the budget (cannot happen: each of the
-                                                         * NPART < NVOICE parts protects one voice at most) */
+                                                         * the shared pool reserves at least one slot per track) */
     voice_kill(&vp->v[k]);
     return 1;
 }
@@ -227,7 +244,7 @@ static voice_t *voice_alloc(track_t *t, uint32_t note)
             return voice_reuse(t, &t->v[i]);
         nfree += !t->v[i].active;
     }
-    if (nfree && voices_busy() >= NVOICE) {
+    if (nfree && voices_busy() >= NVOICE_BUDGET) {
         track_t *vp = 0;
         uint32_t k = voice_victim(t, 0, &vp);
         if (k < np && vp == t)
