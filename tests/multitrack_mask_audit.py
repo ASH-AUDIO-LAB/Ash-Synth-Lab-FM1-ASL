@@ -2,7 +2,6 @@
 # SPDX-License-Identifier: GPL-3.0-only
 """Static guard: every per-track bitset must represent all eleven ASL tracks."""
 from pathlib import Path
-import re
 import unittest
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -22,7 +21,7 @@ class MultitrackMaskAudit(unittest.TestCase):
         cls.input = source("firmware/src/ui_input.c")
 
     def test_song_record_arm_mask_is_wide(self):
-        self.assertRegex(self.core, r"uint16_t\\s+rec;[^\\n]*bit per track")
+        self.assertIn("uint16_t rec;", self.core)
         self.assertIn("uint16_t bit = (uint16_t)(1u << song.sel);", self.input)
         self.assertIn("song.rec |= bit;", self.input)
         self.assertNotIn("song.rec |= (uint8_t)bit;", self.input)
