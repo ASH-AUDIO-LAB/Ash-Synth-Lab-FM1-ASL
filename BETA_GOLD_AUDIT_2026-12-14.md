@@ -101,3 +101,9 @@ The failed CI log has now been checked against the actual source and the regress
 - Therefore the eight-lane/scene extension needs an explicit new storage version or a separately checksummed extension object, plus backup/restore and power-cut tests. It must not silently change FUN10 or make older projects unreadable.
 - Existing 64-step sequencing, 128 motion records, ratchets, conditions, nudge, swing, song chain and MIDI clock are valuable foundations to reuse. The new lane layer should not reimplement those primitives unnecessarily.
 - Runtime scheduling currently runs in the audio ISR. The eight-lane design must account for the added per-block scheduling/lock arbitration cost and preserve the existing voice budget of eight shared voices across four parts.
+
+
+### Preset-bank provenance and project branding
+- Git history confirms the analogue ASH preset bank was introduced on 2026-12-04, followed by the TRIO / PHASE / LOFI banks later that day. This matches the timing and type of the stale golden inventory.
+- The current LOFI factory array still contains the original three sound definitions at indices 1, 3 and 4; the visible preset names are shortened to fit the device UI. The old golden manifest still uses the former longer slugs.
+- The ASH preset-bank source comment has been corrected on this work branch to say **ASH SYNTH LAB**, removing the obsolete “ASH Volca-Killer” working title. This is comment-only and does not change compiled DSP or firmware behaviour.
