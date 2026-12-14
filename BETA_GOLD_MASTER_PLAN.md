@@ -191,3 +191,5 @@ The M-VAVE FM-1 has **no physical crossfader**. Any reference to a crossfader in
 - Do not reserve a knob or steal an existing gesture until the full physical-control map and current UI page behaviour have been audited. If no safe control assignment exists, provide scene A/B recall and bounded automatic transitions rather than inventing a control.
 - No touch-screen slider or new physical control is assumed.
 - Keep scene storage and morphing marked as design-only until the flash sidecar, control mapping, audio-block update cost, and physical-device tests pass.
+
+- Exact installer artifact evidence for run 49234436824: `ASH-SYNTH-LAB-FM1-fwsc`, 569,319 bytes; SHA-256 of the `.fwsc` payload: `e12829731496735c8f99ce1bc078023e6134a00e147fca397215819713623718`. The artifact is published in GitHub Actions run 49234436824 with 30-day retention. The artifact ZIP has a different SHA-256 and must not be confused with the firmware payload hash.
