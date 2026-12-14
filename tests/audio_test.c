@@ -315,9 +315,11 @@ static void ash_eq_tests(void)
         snprintf(label, sizeof label, "ASH EQ: band %u cuts near %u Hz (%.2fx)", b + 1u, hz[b], cut);
         check(label, cut < 0.90);
     }
-    {   /* The 2.5..10 kHz span must belong to a real band, not fall between crossovers. */
-        double bridge = ash_eq_response_ratio(5000u, 3u, 12);
-        check("ASH EQ: 5 kHz crossover region is covered by the high band", bridge > 1.20);
+    {   /* At the upper crossover the high band must have a meaningful, complementary response. */
+        double bridge_up = ash_eq_response_ratio(5000u, 3u, 12);
+        double bridge_dn = ash_eq_response_ratio(5000u, 3u, -12);
+        check("ASH EQ: high band boosts through the 5 kHz crossover", bridge_up > 1.80);
+        check("ASH EQ: high band cuts through the 5 kHz crossover", bridge_dn < 0.85);
     }
     memset(state, 0, sizeof state);
     for (i = 0; i < 2048u; i++) {
