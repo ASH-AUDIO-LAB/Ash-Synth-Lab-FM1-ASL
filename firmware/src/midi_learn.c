@@ -14,11 +14,19 @@ static volatile uint8_t *const ml_io = ui.ml.io;         /* (midi_control.c ml_a
 
 static uint32_t ml_code(uint32_t id) { return id >= P_E0 ? ML_E0 + id - P_E0 : id + 1u; }
 static uint32_t ml_get(uint32_t i) { return ml_tab[2u * i] | (uint32_t)ml_tab[2u * i + 1u] << 8; }
-static void ml_put(uint32_t i, uint32_t e)       /* (the ISR reads the two bytes: never half of one) */
+static uint32_t ml_track_index(uint32_t i)
 {
+    uint32_t e = ml_get(i);
+    return ((e >> 7) & 3u) | (((favorites.midi_learn_track_hi[i >> 2] >> ((i & 3u) * 2u)) & 3u) << 2);
+}
+static void ml_put(uint32_t i, uint32_t e, uint32_t track)
+{
+    uint32_t shift = (i & 3u) * 2u;
+    uint8_t mask = (uint8_t)(3u << shift);
     fm1_irq_off();
     ml_tab[2u * i] = (uint8_t)e;
     ml_tab[2u * i + 1u] = (uint8_t)(e >> 8);
+    favorites.midi_learn_track_hi[i >> 2] = (uint8_t)((favorites.midi_learn_track_hi[i >> 2] & (uint8_t)~mask) | (((track >> 2) & 3u) << shift));
     fm1_irq_on();
 }
 /* the CC of parameter id on track k, + 1; 0 none */
@@ -26,7 +34,7 @@ static uint32_t ml_cc_of(uint32_t k, uint32_t id)
 {
     uint32_t i, e;
     for (i = 0; i < ML_N; i++)
-        if (((e = ml_get(i)) >> 9) == ml_code(id) && ((e >> 7) & 3u) == k)
+        if (((e = ml_get(i)) >> 9) == ml_code(id) && ml_track_index(i) == k)
             return (e & 127u) + 1u;
     return 0;
 }
@@ -46,7 +54,7 @@ static int ml_drop(uint32_t cc, uint32_t k, uint32_t id)
         if (!((e = ml_get(i)) >> 9))
             continue;
         if ((e & 127u) == cc || ((e >> 9) == ml_code(id) && ((e >> 7) & 3u) == k)) {
-            ml_put(i, 0);
+            ml_put(i, 0, 0);
             gone = 1;
         }
     }
@@ -61,7 +69,7 @@ static uint32_t ml_learn(uint32_t cc, uint32_t k, uint32_t id)
     (void)ml_drop(cc, k, id);
     for (i = 0; i < ML_N; i++)
         if (!(ml_get(i) >> 9)) {
-            ml_put(i, cc | k << 7 | ml_code(id) << 9);
+            ml_put(i, cc | (k & 3u) << 7 | ml_code(id) << 9, k);
             return 1;
         }
     return 0;

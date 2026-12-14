@@ -12,6 +12,8 @@
 #define NPART 4                  /* synth parts: tracks 1..4; ASL expands this independently of motor count */
 #define NTRK NPART
 #define NVOICE_BUDGET ((NPART) > (NVOICE) ? (NPART) : (NVOICE)) /* shared pool must reserve at least one voice per track */               /* tracks (the formats and the protocol count these): every track is a part */
+/* Defined in the UI after the MIDI input code; decodes the extended track field. */
+static uint32_t ml_track_index(uint32_t entry);
 #define NSTEP 64
 #define HALF_FRAMES 128          /* I2S half buffer: 2.9 ms at 44.1 kHz (a key waits 0..1 half, then plays 1 half later) */
 #ifndef FELUCCA_SLICE

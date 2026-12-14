@@ -212,7 +212,7 @@ int main(void)
         p = original; assert(settings_import(&p, sizeof p) == 1);
     }
 #endif
-    {   /* ASH SYNTH LAB: PER5 EQ round-trip, gain bounds, and PER4 migration without losing favorites. */
+    {   /* ASH SYNTH LAB: PER6 EQ and MIDI LEARN track extension; PER5 migration preserves existing maps. */
         uint32_t t, k;
         p = original;
         for (t = 0; t < NTRK; t++)

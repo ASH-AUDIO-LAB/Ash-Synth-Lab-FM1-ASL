@@ -9,6 +9,7 @@
 typedef struct {
     uint8_t factory[16][32]; /* engine 0..15, preset 0..255 */
     uint32_t user, filter;
+    uint8_t midi_learn_track_hi[4]; /* two extra track bits per each of 16 MIDI LEARN entries */
 } favorites_t;
 static favorites_t favorites __attribute__((section(".pool")));
 static uint8_t *fav_bit(uint32_t engine, uint32_t preset, uint8_t *mask)   /* the byte and bit of a factory preset */

@@ -1,5 +1,5 @@
 /* SPDX-License-Identifier: GPL-3.0-only */
-/* Shared PER5 layout: each feature updates only its own fields, preserving
+/* Shared PER6 layout: each feature updates only its own fields, preserving
  * the other feature's saved preferences when either is built independently.
  * PER1/PER2 are upstream; PER3 added bold; PER4 added favorites; PER5 adds ASH EQ.
  * palette: UI_PAL_TAG + index; an old id (below 20, earlier firmware) is migrated on import.
@@ -24,11 +24,12 @@ typedef struct {
     uint32_t magic, palette, lowcut, zoom;
     panel_t panel;
     uint32_t bold;
-    struct { uint8_t factory[16][32]; uint32_t user, filter; } favorites;
+    struct { uint8_t factory[16][32]; uint32_t user, filter; uint8_t midi_learn_track_hi[4]; } favorites;
     int8_t eq_track[NTRK][4];
     int8_t eq_master[4];
 } persist_t;
-#define PERSIST_MAGIC 0x50455235u
+#define PERSIST_MAGIC 0x50455236u
+#define PERSIST_MAGIC_V5 0x50455235u
 
 /* Keep persistence migration self-contained: the standalone settings regression
  * harness does not link the UI's generic clamp helper. */
@@ -41,11 +42,12 @@ static int32_t settings_clamp_eq(int32_t value)
 static int settings_import(persist_t *p, int n)
 {
     int current = n == (int)sizeof *p && p->magic == PERSIST_MAGIC;
-    int old4 = n == (int)(sizeof *p - sizeof p->eq_track - sizeof p->eq_master) && p->magic == 0x50455234u;
+    int old5 = n == (int)(sizeof *p - sizeof p->favorites.midi_learn_track_hi) && p->magic == PERSIST_MAGIC_V5;
+    int old4 = n == (int)(sizeof *p - sizeof p->eq_track - sizeof p->eq_master - sizeof p->favorites.midi_learn_track_hi) && p->magic == 0x50455234u;
     int old3 = n == (int)(sizeof *p - sizeof p->favorites - sizeof p->eq_track - sizeof p->eq_master) && p->magic == 0x50455233u;
     int old2 = n == (int)(sizeof *p - sizeof p->favorites - sizeof p->eq_track - sizeof p->eq_master - sizeof p->bold) && p->magic == 0x50455232u;
     int old1 = n == (int)(8u + sizeof(panel_t)) && p->magic == 0x50455231u;
-    if (!(current || old4 || old3 || old2 || old1)) return 0;
+    if (!(current || old5 || old4 || old3 || old2 || old1)) return 0;
     if (old1) {
         panel_t old;
         memcpy(&old, (uint8_t *)p + 8, sizeof old);
@@ -53,7 +55,8 @@ static int settings_import(persist_t *p, int n)
         p->lowcut = p->zoom = 0;
     }
     if (old1 || old2) p->bold = 0;
-    if (!current && !old4) memset(&p->favorites, 0, sizeof p->favorites);
+    if (!current && !old4 && !old5) memset(&p->favorites, 0, sizeof p->favorites);
+    if (!current) memset(p->favorites.midi_learn_track_hi, 0, sizeof p->favorites.midi_learn_track_hi);
     if (!current) {
         memset(p->eq_track, 0, sizeof p->eq_track);
         memset(p->eq_master, 0, sizeof p->eq_master);
@@ -109,7 +112,7 @@ static int settings_import(persist_t *p, int n)
 #endif
 #endif
     if (p->panel.magic == PANEL_MAGIC) panel = p->panel;
-    {   /* PER5: independent EQ per part and on MASTER; PER4 and earlier default to flat. */
+    {   /* PER6: independent EQ per part and MASTER plus extended MIDI LEARN track indices; PER5 migrates with zero high bits. */
         uint32_t t, k;
         for (t = 0; t < NTRK; t++)
             for (k = 0; k < 4u; k++)
