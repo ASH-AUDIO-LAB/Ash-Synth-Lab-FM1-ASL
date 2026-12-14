@@ -87,7 +87,7 @@ static int mom_turn(uint32_t k, int32_t s)
     const param_desc_t *d;
     int16_t *vp = 0;
     uint32_t i, g;
-    const track_t *t = ui.home ? home_trk(k) : TSEL;     /* (HOME LEVELS: KNOB k is track k's) */
+    const track_t *t = ui.home ? home_trk(k) : TSEL;     /* (HOME LEVELS: KNOB k is selected track + k, wrapping across NTRK) */
     if (ui.home) {
         d = home_param(k, &vp);
     } else if (pg->scope == SC_TRK && !lock_held()) {  /* MIXER (#195): the selected track's LEVEL PAN REV MUTE */

@@ -38,6 +38,7 @@ class MultitrackMaskAudit(unittest.TestCase):
         self.assertIn("ml_track_index(uint32_t i)", self.learn)
         self.assertIn("ml_track_index(i)", self.midi)
         self.assertIn("ml_track_index(i)", self.editor_learn)
+        self.assertIn("(song.sel + k) % NTRK", self.ui)
         self.assertIn("midi_learn_track_hi[4]", source("firmware/src/favorites.c"))
         self.assertIn("static volatile uint16_t midi_seen;", self.seq)
         self.assertIn("static uint16_t mf_seen;", self.ui)
