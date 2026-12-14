@@ -47,7 +47,7 @@ static void midi_expression(track_t *t, const midi_channel_t *c)
 static void midi_expression_channel(uint32_t ch)
 {
     uint32_t i, mask = midi_targets(ch);
-    for (i = 0; i < NPART; i++)
+    for (i = 0; i < NTRK; i++)
         if (mask & (1u << i))
             midi_expression(&trk[i], midi_channel(ch));
 }
