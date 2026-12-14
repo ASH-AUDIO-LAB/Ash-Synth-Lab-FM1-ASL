@@ -6,6 +6,8 @@
 
 **Scope precedence:** this BETA GOLD plan supersedes older eight-/eleven-track expansion proposals for this beta. Keep those documents as historical engineering exploration only; they do not authorize more than four simultaneous tracks in BETA GOLD.
 
+**Active integration line:** `ash-synth-lab/beta-gold-integrated`, based on `ash-synth-lab/64-step-user-presets`. Draft integration PR: #24. This line preserves the four-track/64-step/user-preset work and adds the unified BETA GOLD specification, four-point track/master EQ display, tempo-control regression updates and expanded Filter Delay tempo coverage.
+
 ## 1. Non-negotiable rules
 
 1. Preserve all working ASL BETA features, original sound work, preset/project data, UI behaviour, MIDI support and regression coverage.
@@ -52,6 +54,7 @@
 - Virtual crossfader to morph between scenes without interrupting playback.
 - Scene morphing for sound parameters, filters, levels, sends and effect states.
 - Performance macros and transition tools suited to long-form hypnotic/tribal techno sets.
+- **Status: not implemented / not verified.** Project FUN11 already occupies the 3,840-byte storage payload ceiling and the flash map is allocated. Do not append full scene copies to projects or guess free flash addresses. Follow `BETA_GOLD_SCENE_STORAGE_DESIGN.md` for the sidecar/sparse-delta, A/B commit, CPU and compatibility gates before implementation.
 
 ### Sampling and sound transformation
 - Retain and expand SAMPLE, GRAIN, SLICE and SLICER.
