@@ -65,3 +65,28 @@ The target remains the real M-VAVE FM-1. Existing Felucca storage formats, boot/
 - First resolve and review the golden manifest mismatch; do not change unrelated DSP while the baseline is untrusted.
 - After green baseline, implement the EQ as the next contained DSP feature, then Filter Delay, then the logical eight-lane/scene layer.
 - No physical FM-1 test is implied by a successful CI build. Keep all unvalidated builds marked experimental.
+
+
+## Addendum — source-level findings (2026-12-14)
+
+### Golden regression mismatch: cause narrowed down
+The failed CI log has now been checked against the actual source and the regression harness:
+- The regression harness creates one golden render for every current factory preset by iterating `ENGINES[e]->npresets`; the render name is made from the preset name (slugged).
+- The current source contains expanded ASH factory banks, including additional ANALOG, TRIO, PHASE and LOFI presets. The 25 missing entries are new preset renders, not evidence that 25 existing renders changed.
+- The three “gone” LOFI entries are name/slug drift: the source currently calls those presets `WAVE BS`, `WAVE LD` and `STEP LD`, while the old manifest names them `WAVE_BASS`, `WAVE_LEAD` and `STEP_LEAD`. Their indices still exist in the LOFI preset array. This is a manifest naming mismatch, not proof that those sounds were removed.
+- The existing 120 renders all report unchanged hashes; the run also reports zero health failures, zero voice/routing failures and zero crashes. This substantially narrows the blocker to the golden inventory, but does not itself produce the missing new hashes.
+- Safe next action: run the existing deterministic regression harness with `GOLDEN_UPDATE=1` in an isolated CI job, retain the generated manifest as a review artifact, compare the complete diff, then commit only the reviewed `tests/golden.txt`. Do not modify the golden manifest by guessing hashes. The main build workflow currently has no dedicated golden-review input/artifact path.
+
+### Audio-path facts confirmed in source
+- `mix_part()` renders each track, applies DIST, then INSERT, then SLICER, then performance mute, then level/pan/sends. The INSERT state is 580 bytes per track in the shared pool.
+- The track signal is mono before pan; its EQ can use one filter-state chain per band and track, then feed the existing pan/send logic.
+- The stereo master is assembled after the four parts and shared FX buses. The performance-FX path uses `perf_master()`; the normal path goes directly through the master stage.
+- Both paths converge on `master_out()`, which currently performs DC blocking, optional speaker low-cut/bass enhancement, limiter gain and soft clipping. Therefore the safest common master-EQ insertion point is immediately before `master_out()` in both paths (or inside a common pre-limiter stage), not only in the normal-mix branch.
+- The current `NLANE=8` constant in `core.h` describes the eight DRUM kit lanes/hit bits. It is not an existing eight-lane melodic sequencer. The actual audio parts remain `NTRK/NPART=4`; the requested eight logical sequencer lanes are still new work.
+- The current track structure has a strict 16-byte size-alignment invariant, and the second core renders independent parts. Do not repurpose its padding or add mutable EQ state without updating the ownership and dual-core tests.
+
+### Consequence for the implementation order
+1. Add a reproducible golden-review CI path and recover a reviewed, deterministic baseline.
+2. Record the target memory/pool and instruction budget from the successful target build.
+3. Implement EQ in the verified signal path, with neutral defaults and old projects loading neutral.
+4. Only then add Filter Delay and the eight-lane/scene layer.
