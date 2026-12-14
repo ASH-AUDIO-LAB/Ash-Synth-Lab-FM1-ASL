@@ -111,6 +111,10 @@ def main():
             "PHYS: part-state memory assertion missing")
     require(errors, phys, r"phys_note_on[\s\S]*?phys_reset\(S,\s*md,\s*PHYS_RSEED\(t\)\)",
             "PHYS: fresh voices must use the per-part random seed on dual-core builds")
+    require(errors, phys, r"static\s+int32_t\s+phys_nz\[NPART\][\s\S]*?phys_seed\(track_t\s*\*t\)[\s\S]*?if\s*\(!phys_nz\[i\]\)[\s\S]*?phys_nz\[i\]\s*=\s*0x01234567",
+            "PHYS: per-track RNG must seed lazily without a fixed track-count assumption")
+    if re.search(r"_Static_assert\(NTRK\s*==\s*4", phys):
+        errors.append("PHYS: hard-coded four-track RNG assertion blocks the multitrack build")
     require(errors, phys_dsp, r"#define\s+PX_NMODE\s+12\b",
             "PHYS: modal count changed; recalculate CPU and state budgets")
     require(errors, phys_dsp, r"#define\s+PX_LINE\s+512\b",
