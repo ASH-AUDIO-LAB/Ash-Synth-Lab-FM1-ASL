@@ -1345,6 +1345,8 @@ static track_t *midi_track(uint32_t ch)
     return k >= 0 ? &trk[k] : TSEL;
 }
 
+/* MIDI LEARN extended track field is decoded later in ui.c; MIDI IN calls it here. */
+static uint32_t ml_track_index(uint32_t entry);
 #include "midi_control.c"
 #include "midi_clock.c"
 
