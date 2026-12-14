@@ -646,7 +646,7 @@ async function editorLibrarian() {
   const cap = (await E.capturePatch(rq, info, "acid test")).patch;
   ok(cap.engine === 0 && cap.p.length === info.pcount && cap.pattern && cap.pattern.length === 64 && cap.pattern[0][0] === 45 && cap.pattern[0][1] === 1,
     "librarian: capture = DUMP + 64-step pattern");
-  let rc = await E.bank.put(rq, 10, cap);
+  let rc = await E.bank.put(rq, 10, cap, info);
   const g = await E.bank.get(rq, info, 10);
   const roundOk = rc === 0 && g.used && g.name === "acid test" && g.engine === 0 && eq(g.p, cap.p) && js(g.pattern) === js(cap.pattern) && g.pattern[63][0] === 73;
   if (!roundOk) console.log("DEBUG librarian 64-step roundtrip", { rc, used: g.used, name: g.name, engine: g.engine,
@@ -821,7 +821,7 @@ async function editorGrid() {
   ok(cap.patch.grid && !cap.patch.pattern && cap.patch.grid[0][0] === 0x81 && cap.patch.grid[0][1] === 0x80 &&
      cap.patch.grid[2][0] === 0x80 && cap.patch.grid[1][0] === 0 && cap.patch.grid[4][0] === 1 && cap.patch.grid[63][0] === 0x80 && cap.patch.grid[63][1] === 0x80,
      "grid: capture of a DRUM track = its full 64-step grid");
-  const rc = await E.bank.put(rq, 14, cap.patch);
+  const rc = await E.bank.put(rq, 14, cap.patch, info);
   const g = await E.bank.get(rq, info, 14);
   const gridOk = rc === 0 && g.grid && !g.pattern && JSON.stringify(g.grid) === JSON.stringify(cap.patch.grid) && g.grid[63][0] === 0x80;
   if (!gridOk) console.log("DEBUG DRUM grid roundtrip", { rc, gridLength: g.grid && g.grid.length,
