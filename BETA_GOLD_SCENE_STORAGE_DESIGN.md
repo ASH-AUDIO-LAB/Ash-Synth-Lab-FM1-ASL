@@ -113,3 +113,8 @@ This is a DESIGN CANDIDATE ONLY. It must not be described as implemented until t
 ## 9. Product identity and compatibility
 
 ASH SYNTH LAB may offer a comparable performance workflow—scenes, crossfader-style morph, parameter locks, sample/slice performance, pattern chaining and live resampling where the FM-1 hardware can support them—but must retain its own UI, naming, code and sound design. Do not copy Octatrack trademarks, graphics, exact screen layouts, manuals or proprietary implementation. Product positioning should describe it as an original, Octatrack-inspired performance instrument/firmware, not as an Elektron product or an exact clone.
+
+
+## 10. Flash allocation finding — 14 Dec 2026
+
+The deeper audit of firmware/src/slice_store.c confirms that the last sector of each user sample slot is already conditionally used for its MAN slice-table record, and explicitly states that every free sector in the current map is taken. The storage.c map also assigns the project A/B pairs, three user sample slots, preset banks, FM6 patch/voice banks, OTA staging, autosave and settings. Therefore a new scene sidecar must not be allocated from an apparently blank address range. The current safe direction is a bounded compact extension/migration of project data only if a rigorous worst-case encoding, compatibility and power-loss proof fits the existing project object; otherwise scene persistence stays blocked.
