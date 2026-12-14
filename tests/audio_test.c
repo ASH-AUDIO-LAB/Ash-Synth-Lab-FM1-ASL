@@ -277,7 +277,7 @@ static void boot_keys(void)
 
 static double ash_eq_response_ratio(uint32_t hz, uint32_t band, int db)
 {
-    int32_t state[4] = {0, 0, 0, 0};
+    int32_t state[3] = {0, 0, 0};
     int8_t gain[4] = {0, 0, 0, 0};
     long double in2 = 0.0L, out2 = 0.0L;
     uint32_t i;
@@ -298,14 +298,14 @@ static double ash_eq_response_ratio(uint32_t hz, uint32_t band, int db)
 static void ash_eq_tests(void)
 {
     static const uint32_t hz[4] = {60u, 250u, 2500u, 10000u};
-    int32_t state[4] = {123, -456, 789, -321};
+    int32_t state[3] = {123, -456, 789};
     int8_t flat[4] = {0, 0, 0, 0}, hot[4] = {12, 12, 12, 12};
     uint32_t i, b;
     int ok = 1;
     check("ASH EQ: flat settings are bit-transparent, including both int32 limits",
           ash_eq_sample(INT32_MIN, state, flat) == INT32_MIN &&
           ash_eq_sample(INT32_MAX, state, flat) == INT32_MAX &&
-          state[0] == 123 && state[1] == -456 && state[2] == 789 && state[3] == -321);
+          state[0] == 123 && state[1] == -456 && state[2] == 789);
     for (b = 0; b < 4u; b++) {
         double boost = ash_eq_response_ratio(hz[b], b, 12);
         double cut = ash_eq_response_ratio(hz[b], b, -12);
@@ -314,6 +314,10 @@ static void ash_eq_tests(void)
         check(label, boost > 1.20);
         snprintf(label, sizeof label, "ASH EQ: band %u cuts near %u Hz (%.2fx)", b + 1u, hz[b], cut);
         check(label, cut < 0.90);
+    }
+    {   /* The 2.5..10 kHz span must belong to a real band, not fall between crossovers. */
+        double bridge = ash_eq_response_ratio(5000u, 3u, 12);
+        check("ASH EQ: 5 kHz crossover region is covered by the high band", bridge > 1.20);
     }
     memset(state, 0, sizeof state);
     for (i = 0; i < 2048u; i++) {
@@ -356,7 +360,7 @@ static void ash_eq_tests(void)
         ok = 1;
         for (i = 0; i < 64u; i++)
             ok &= flatbuf[i] == 100000000;
-        for (i = 0; i < 4u; i++)
+        for (i = 0; i < 3u; i++)
             ok &= ash_eq_track_state[0][0][i] == 0;
         check("ASH EQ: returning a track to flat is transparent and clears stale filter state", ok);
     }
@@ -375,7 +379,7 @@ static void ash_eq_tests(void)
         master_out(&left, &right);
         ok = !ash_eq_master_active;
         for (i = 0; i < 2u; i++)
-            for (b = 0; b < 4u; b++)
+            for (b = 0; b < 3u; b++)
                 ok &= ash_eq_master_state[i][b] == 0;
         check("ASH EQ: returning master EQ to flat clears both channel states", ok);
     }
