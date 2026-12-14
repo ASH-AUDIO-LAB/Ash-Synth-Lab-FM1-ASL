@@ -143,7 +143,7 @@ static uint32_t lowest_held(const track_t *t)           /* index of the lowest h
 /* the voice to give up for a new one (see the top); soft: only released voices and
  * extra voices of other non-POLY parts (also ones left after a mode change).
  * Returns its index, *pp its part; NVOICE = none */
-static uint32_t voice_victim(const track_t *self, int soft, track_t **pp)
+static uint32_t voice_victim(track_t *self, int soft, track_t **pp)
 {
     uint32_t p, i, best = NVOICE, cat = 4;
     for (p = 0; p < NPART; p++) {
@@ -185,7 +185,7 @@ static uint32_t voice_victim(const track_t *self, int soft, track_t **pp)
                 own = i;
         }
         if (own != NVOICE) {
-            *pp = (track_t *)self;
+            *pp = self;
             return own;
         }
     }

@@ -33,7 +33,7 @@ class VoicePool:
         return sum(v is not None and v.track == track and not v.released
                    for v in self.voices)
 
-    def _victim(self):
+    def _victim(self, requesting_track):
         # Release tails are always cheaper to reclaim than held notes.
         released = [(v.age, i) for i, v in enumerate(self.voices)
                     if v is not None and v.released]
@@ -46,7 +46,14 @@ class VoicePool:
         for i, voice in enumerate(self.voices):
             if voice is not None and self._live_count(voice.track) > 1:
                 overflow.append((voice.priority, voice.age, i))
-        return min(overflow)[2] if overflow else None
+        if overflow:
+            return min(overflow)[2]
+
+        # Last resort: replace the requesting track's own oldest held note.
+        # Never take another track's sole reservation and never exceed budget.
+        own = [(v.age, i) for i, v in enumerate(self.voices)
+               if v is not None and v.track == requesting_track]
+        return min(own)[1] if own else None
 
     def note_on(self, track, note, priority=64):
         if not 0 <= track < self.tracks:
@@ -56,7 +63,7 @@ class VoicePool:
         try:
             slot = self.voices.index(None)
         except ValueError:
-            slot = self._victim()
+            slot = self._victim(track)
         if slot is None:
             return None
         self.clock += 1
@@ -96,12 +103,14 @@ class MultitrackVoiceAllocatorTests(unittest.TestCase):
     def test_eight_tracks_each_get_a_voice(self):
         pool = self.fill_reserved_voices(8)
         self.assertEqual([pool._live_count(t) for t in range(8)], [1] * 8)
-        self.assertIsNone(pool.note_on(0, 100))
+        self.assertIsNotNone(pool.note_on(0, 100))
+        self.assertEqual(pool._live_count(0), 1)
 
     def test_eleven_tracks_each_get_a_voice(self):
         pool = self.fill_reserved_voices(11)
         self.assertEqual([pool._live_count(t) for t in range(11)], [1] * 11)
-        self.assertIsNone(pool.note_on(10, 100))
+        self.assertIsNotNone(pool.note_on(10, 100))
+        self.assertEqual(pool._live_count(10), 1)
 
     def test_extra_polyphony_cannot_steal_another_tracks_reservation(self):
         pool = VoicePool(11, 16)
