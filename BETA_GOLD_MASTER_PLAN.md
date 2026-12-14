@@ -193,3 +193,10 @@ The M-VAVE FM-1 has **no physical crossfader**. Any reference to a crossfader in
 - Keep scene storage and morphing marked as design-only until the flash sidecar, control mapping, audio-block update cost, and physical-device tests pass.
 
 - Exact installer artifact evidence for run 49234436824: `ASH-SYNTH-LAB-FM1-fwsc`, 569,319 bytes; SHA-256 of the `.fwsc` payload: `e12829731496735c8f99ce1bc078023e6134a00e147fca397215819713623718`. The artifact is published in GitHub Actions run 49234436824 with 30-day retention. The artifact ZIP has a different SHA-256 and must not be confused with the firmware payload hash.
+
+
+## BETA GOLD — performance morph requirement (14 Dec 2026)
+
+The user has explicitly requested an Octatrack-like A/B crossfader function using an existing FM-1 button/encoder because the hardware has no physical crossfader. Current source audit: four encoders KNOB 1–4 are context-sensitive; SAVE hold currently invokes UNDO. Preferred candidate mapping is SAVE held + KNOB 1 turned = logical SCENE MORPH 0..127, consuming UNDO only for that combined gesture; SAVE hold without knob movement retains UNDO. This remains a design candidate, not implemented or verified. Keep KNOB 1 contextual everywhere else. Verify input scan priority, encoder delta consumption, scene interpolation, screen feedback, discrete parameter handling, audio-block CPU and real FM-1 behaviour before enabling.
+
+Product goal: build an original, lower-cost FM-1 performance instrument with an Octatrack-inspired workflow, not an exact clone. Use original branding, UI, assets and implementation; do not imply affiliation with Elektron or use Octatrack branding as the product name.
