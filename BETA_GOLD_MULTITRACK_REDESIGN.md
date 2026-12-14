@@ -151,3 +151,26 @@ The pinned `firmware/bsp` submodule (`9670b5d34082700d0a7413eb6264abe1756c0ece`)
 - Only after those tests pass should `storage_hw.c` be widened to permit XDATA writes. Do not simply change `ST_OK` and reuse `st_save_to()`.
 
 This gives the 8/11-track project format a credible Flash expansion path without deleting user sample capacity or silently sacrificing existing project slots. It does **not** yet prove that RAM, CPU or audio deadlines can support 11 tracks.
+
+
+## Source-level engine-memory and voice-interface findings
+
+A follow-up read of the pinned engine interface and implementations narrows the arena work:
+
+- `engine_t.mem` is a 16-bit per-engine byte count. The engine interface explicitly expects the host's `track_t` to contain `voice_t v[NVOICE]`; this is an ABI contract for the existing engines, not a free-standing allocator that can be swapped underneath without changing call sites.
+- In the current selectable engine descriptors, non-zero `.mem` is wired for **PHYS**, **FM6** and **GRAIN**. Other engines still have mutable state in `voice_t.s[]` or their own host-side arrays; those must be audited separately rather than assumed stateless.
+- PHYS stores `PHYS_POLY=3` `phys_slot_t` objects in the part region and derives the slot index from `v - t->v`. GRAIN owns a per-part grain pool, reverse windows and ADPCM seek index in `gr_part_t`; its grain owners are voice indices. FM6 stores up to `FM6_POLY=6` `fm6_note_t` objects in the part region, and also has separate per-track patch/effective-patch/LFO arrays.
+- Consequently, moving only `eng_mem` to a new arena is insufficient: PHYS slot lookup, GRAIN part lookup/owner indices, FM6 note lookup, engine-change clearing, and all engine render/note-on call sites must receive the correct track-owned region. The host/engine interface and its tests must change together.
+- The current `track_t` itself embeds `voice_t v[NVOICE]`, 64 `step_t` records, held-note/arp/recording state and transport state. At present `NVOICE=8`; multiplying `track_t` by 11 therefore duplicates eight voice slots and a full sequencer pattern for every track before any engine scratch or mixer state is counted.
+- The existing global voice budget is also not a global pool: it scans the per-track arrays, and the allocator assumes `NPART < NVOICE`. A correct prototype must first separate **per-track voice-slot capacity** from **maximum simultaneously sounding global voices**, then test reservation and stealing. The engine API's `NVOICE` meaning must be preserved or deliberately versioned; changing it casually would also change engine polyphony caps and engine-owned indexing.
+
+### Consequence for the first implementation prototype
+
+Do not start by editing `NPART`, `NTRK`, or `NVOICE` constants. The first safe code prototype is a host-only allocator model with explicit `track_id` ownership and a configurable global budget. It should test:
+1. 8 and 11 tracks each receive a reserved voice;
+2. a new note on one track cannot steal another track's only reserved voice;
+3. released and overflow voices are stolen before reservations;
+4. POLY, MONO, LEGATO, UNISON, DRUM lane reuse/choke, and engine changes preserve ownership;
+5. the allocator remains deterministic under different note-on ordering.
+
+Only after that host model passes should its ownership contract be integrated into the embedded `track_t` / engine ABI. This keeps the current firmware buildable while the allocator design is proven.
