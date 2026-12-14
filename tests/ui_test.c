@@ -5606,6 +5606,8 @@ static int test_play_leds(void)
     bad += check("stopped, nothing held: no key lit", key_leds(0) == 0u && play_leds() == 0u);
     seq_start();
     events_block(CTL);
+    if (!(t->seq_n == 2u && trk[1].seq_n == 1u && key_leds(0) == (1u << 7 | 1u << 11)))
+        printf("UI_LED_DIAG sel=%u seq0=%u n0=%u/%u/%u seq1=%u n1=%u key=%08lx play=%08lx octave=%d trans=%d\\n", song.sel, t->seq_n, t->seq_notes[0], t->seq_notes[1], t->seq_notes[2], trk[1].seq_n, trk[1].seq_notes[0], (unsigned long)key_leds(0), (unsigned long)play_leds(), song.octave, t->p[P_TRANS]);
     bad += check("playing: C4 and E4 of step 1 light keys 8 and 12 (from F3), track 2's G4 does not",
                  t->seq_n == 2u && trk[1].seq_n == 1u && key_leds(0) == (1u << 7 | 1u << 11));
     song.sel = 1;
