@@ -215,6 +215,7 @@ int main(void)
         memset(&q, 0, sizeof q); settings_export(&q); assert(!memcmp(&q.favorites, &p.favorites, sizeof q.favorites));
         assert(settings_import(&q, sizeof q) == 1 && settings_import(&q, sizeof q) == 1);
         for (i = 0; i < 32u; i++) assert(favorites.factory[14][i] == (uint8_t)(i * 29u + 3u));
+        for (i = 0; i < 4u; i++) assert(favorites.midi_learn_track_hi[i] == (uint8_t)(0xE4u ^ i));
         p = original; assert(settings_import(&p, sizeof p) == 1);
     }
 #endif

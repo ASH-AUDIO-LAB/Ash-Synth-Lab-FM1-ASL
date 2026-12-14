@@ -17,6 +17,8 @@ class MultitrackMaskAudit(unittest.TestCase):
         cls.core = source("firmware/src/core.h")
         cls.seq = source("firmware/src/seq.c")
         cls.midi = source("firmware/src/midi_control.c")
+        cls.learn = source("firmware/src/midi_learn.c")
+        cls.editor_learn = source("firmware/src/editor_learn.c")
         cls.ui = source("firmware/src/ui.c")
         cls.input = source("firmware/src/ui_input.c")
 
@@ -33,8 +35,10 @@ class MultitrackMaskAudit(unittest.TestCase):
 
     def test_midi_ownership_and_activity_masks_are_wide(self):
         self.assertIn("uint16_t targets;", self.midi)
-        self.assertIn("ml_track_index(uint32_t i)", self.midi.replace("static uint32_t ml_track_index(uint32_t entry);", ""))
+        self.assertIn("ml_track_index(uint32_t i)", self.learn)
         self.assertIn("ml_track_index(i)", self.midi)
+        self.assertIn("ml_track_index(i)", self.editor_learn)
+        self.assertIn("midi_learn_track_hi[4]", source("firmware/src/favorites.c"))
         self.assertIn("static volatile uint16_t midi_seen;", self.seq)
         self.assertIn("static uint16_t mf_seen;", self.ui)
         self.assertNotIn("c->targets |= (uint8_t)", self.midi)
