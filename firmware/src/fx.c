@@ -1,15 +1,15 @@
 /* SPDX-License-Identifier: GPL-3.0-only
  * Copyright (C) 2026 Leo Kuroshita (@kurogedelic), Hügelton Instruments */
 
-/* ASH SYNTH LAB: four fixed-band tone controls per part and on the master.
- * Values are integer dB (-12..+12). The crossover uses four one-pole bands;
- * unity settings remain transparent and the filters run at the audio rate. */
+/* ASH SYNTH LAB: four fixed-centre graphic-EQ bands per part and on the master.
+ * Values are integer dB (-12..+12). Three complementary one-pole crossovers
+ * split the spectrum at geometric midpoints of 60/250/2500/10000 Hz. */
 int8_t ash_eq_track[NTRK][4];
 int8_t ash_eq_master[4];
-static int32_t ash_eq_track_state[NTRK][2][4];
-static int32_t ash_eq_master_state[2][4];
+static int32_t ash_eq_track_state[NTRK][2][3];
+static int32_t ash_eq_master_state[2][3];
 static uint8_t ash_eq_master_active;
-static const uint16_t ASH_EQ_ALPHA[4] = {279u, 1147u, 9819u, 24885u}; /* 60, 250, 2500, 10000 Hz @ 44.1 kHz */
+static const uint16_t ASH_EQ_ALPHA[3] = {567u, 3491u, 16696u}; /* 122, 791, 5000 Hz crossover @ 44.1 kHz */
 static const int32_t ASH_EQ_GAIN[25] = {
     8231, 9235, 10362, 11627, 13045, 14637, 16423, 18427, 20675, 23198,
     26029, 29205, 32768, 36766, 41252, 46286, 51934, 58271, 65381, 73358,
@@ -39,11 +39,10 @@ static int32_t ash_eq_sample(int32_t x, int32_t *state, const int8_t *gain)
     ash_eq_filter(x, &state[0], ASH_EQ_ALPHA[0]);
     ash_eq_filter(x, &state[1], ASH_EQ_ALPHA[1]);
     ash_eq_filter(x, &state[2], ASH_EQ_ALPHA[2]);
-    ash_eq_filter(x, &state[3], ASH_EQ_ALPHA[3]);
     band[0] = state[0];
     band[1] = (int64_t)state[1] - state[0];
     band[2] = (int64_t)state[2] - state[1];
-    band[3] = (int64_t)x - state[3];
+    band[3] = (int64_t)x - state[2];
     sum = x;
     for (i = 0; i < 4u; i++) {
         int32_t delta;
