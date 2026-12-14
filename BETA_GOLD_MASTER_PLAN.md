@@ -4,7 +4,7 @@
 **Development base:** continue the existing ASL repository and BETA work. BETA GOLD is the new combined target, not a second rewrite, not a replacement for BETA, and not a promise that an untested build is releasable.
 **Status:** integration and validation in progress. This document is a requirements and evidence ledger; a feature is not complete merely because it is listed here or compiles.
 
-**Scope precedence:** this BETA GOLD plan supersedes older eight-/eleven-track expansion proposals for this beta. Keep those documents as historical engineering exploration only; they do not authorize more than four simultaneous tracks in BETA GOLD.
+**Scope precedence (updated 14 Dec 2026):** the user's latest explicit requirement supersedes the earlier fixed-four-track scope. BETA GOLD must target at least eight independent simultaneous tracks, with eleven as the Gold target. The current four-track implementation is a baseline to redesign, not the acceptance target. `BETA_GOLD_MULTITRACK_REDESIGN.md` is the controlling architecture gate; no four-track-only release may be called complete.
 
 **Active integration line:** `ash-synth-lab/beta-gold-integrated`, based on `ash-synth-lab/64-step-user-presets`. Draft integration PR: #24. This line preserves the four-track/64-step/user-preset work and adds the unified BETA GOLD specification, four-point track/master EQ display, tempo-control regression updates and expanded Filter Delay tempo coverage.
 
@@ -14,13 +14,13 @@
 2. Add the agreed advanced sampler/sequencer/performance capabilities to the same BETA GOLD target. Do not defer them to a separate future GOLD project.
 3. No destructive rewrite, no silent removal of a feature, and no direct merge of divergent branches without reviewing code, storage formats, test changes and resource effects.
 4. Keep original ASL implementations and sounds. Do not copy Elektron firmware, proprietary code, samples or protected presets.
-5. BETA GOLD is fixed at four simultaneous parts/tracks with the shared eight-voice sounding budget. Do not expand this beta to eight or eleven simultaneous tracks. Eleven selectable synth motors are not eleven simultaneous audio tracks. More than four parts is outside the BETA GOLD scope; keep stability and the four-part architecture.
+5. BETA GOLD must support at least eight independent simultaneous tracks, with eleven as the Gold target. Eleven selectable synth motors and eleven simultaneous tracks are separate requirements. The existing NPART=4 / shared NVOICE=8 implementation does not satisfy this target. Redesign track state, voice allocation, engine memory, sequencer, mixer, MIDI, UI and persistence together; never treat changing NPART alone as implementation. See `BETA_GOLD_MULTITRACK_REDESIGN.md`.
 6. No firmware is called BETA GOLD or installed until full regression, target budget, artifact integrity, recovery preflight and physical FM-1 checks have passed.
 7. Keep a known-good installer and official recovery route intact. Never flash the bootloader as part of ordinary firmware testing.
 
 ## 2. BETA features to retain and finish
 
-- Exactly four independent simultaneous parts/tracks (T1–T4), each with its own engine selection, sound parameters, pattern, level/mute/pan, routing and state. Keep the shared eight-voice sounding budget; no 8-track/11-track expansion in BETA GOLD.
+- Eight independent simultaneous tracks are the minimum acceptance target; eleven are the Gold target. Each track needs independent engine selection, sound parameters, pattern, level/mute/pan, routing and state. Voice count is a separate shared resource and must guarantee at least one sounding voice per active track.
 - Persistent track identity: T1 red, T2 amber, T3 green, T4 blue, always accompanied by a track number/marker. Carry the identity through sequencer steps, keyboard/note activity, mixer, editing, EQ and effects; colour must not be the only indication.
 - Eleven selectable synth motors on the black-key workflow, for the selected one of the four tracks: 1 ANALOG, 2 FM6, 3 PHASE, 4 LOFI, 5 SAMPLE, 6 VOICE, 7 TRIO, 8 WHEEL, 9 GRAIN, 10 PHYS, 11 NOISE. DRUM remains separately available in PRESETS and existing projects; it is not one of the eleven synth choices because the live rig uses the Roland TR-8 for drums. Preserve stored engine IDs.
 - Preserve normal keyboard playing with no modifier. Use the agreed Shift-style modifier behaviour for motor selection and ENV + black key for the engine enter/exit or confirmation gesture. The exact physical modifier binding must be reconciled with the FM-1 panel matrix; do not assume a dedicated SHIFT button exists and do not repurpose existing GLO/EDIT gestures without explicit mapping.
@@ -90,7 +90,7 @@ The 13 Dec run built the target firmware and passed the recovery-package fingerp
 The latest full workflow rerun is still required; this branch is not a release candidate until it passes and its divergence is reconciled.
 
 ### Architecture and memory constraint
-Current evidence is four parts and a shared eight-voice budget. The eight-track prep document estimates engine state at 12,888 bytes per part: 51,552 bytes for four parts and 103,104 bytes for eight, before other memory costs. The measured pool has only 25,980 bytes free. Do not change NPART from four as a one-line shortcut. Eight-/eleven-track expansion is explicitly out of BETA GOLD scope.
+Current evidence is four parts and a shared eight-voice budget. The fixed engine arena is 12,888 bytes per part (13,344 with ADPCM): 51,552 bytes for four, 103,104 for eight and 141,768 for eleven, before track structures and other state. A naive expansion exceeds the currently measured pool margin. This is a redesign constraint, not a reason to remove the 8–11 track requirement. See `BETA_GOLD_MULTITRACK_REDESIGN.md` for global voice allocation, variable-size engine arena and resource gates.
 
 ## 5. Integration sequence
 
@@ -102,7 +102,7 @@ Current evidence is four parts and a shared eight-voice budget. The eight-track 
 6. Keep tempo off the default SELECT encoder; retain the deliberate HOME > CLOCK tempo control and GLO+F4 TAP, with regression coverage for the post-layer quiet window.
 7. Verify all 11 motor selection mappings and every real FM-1 control against the agreed interaction contract, while preserving the existing GLO mute/solo and EDIT DRUM-lane gestures.
 8. Complete Trigless Locks, scenes/crossfader, LFOs, performance macros and sample manipulation in compatible groups, each with tests and measured resource costs.
-9. Preserve four-part/eight-voice safety unless a measured, fully tested alternative is demonstrated.
+9. Deliver and measure the 8-track minimum and 11-track target; define the simultaneous voice policy explicitly and prove worst-case CPU/RAM/Flash before release.
 10. Run the full host suite, golden renders, UI tests, sanitizer tests, target build, disassembly budget, resource report and artifact hash on the exact release commit.
 11. Review generated audio demos by listening; automated render stability is not a substitute for sound quality review.
 12. Run physical FM-1 validation: boot, all four parts, 11 motor selection, 64-step patterns, save/load/power cycle, EQ, Filter Delay, scenes, samples, worst-case audio load, MIDI USB/TRS, TR-8 sync and recovery/update path.
@@ -114,13 +114,13 @@ Current evidence is four parts and a shared eight-voice budget. The eight-track 
 - [ ] All agreed advanced sequencer/performance/sample features are implemented or explicitly documented as blocked by measured hardware limits; no false completion claims.
 - [ ] No regression failures; no unexplained golden-render changes.
 - [ ] No UI clipping, unreachable controls or accidental BPM changes.
-- [ ] Four-part voice allocation and all effects remain within measured target budget.
+- [ ] At least eight independent tracks run simultaneously; eleven-track target is measured, with voice allocation and all effects within target budget.
 - [ ] Project and preset formats round-trip and migrate without loss.
 - [ ] USB/TRS MIDI and Roland TR-8 sync verified.
 - [ ] Build and installer correspond to the exact reviewed source commit and hashes.
 - [ ] Human listening review completed, including the pending PHYS pluck audition checks (including 02_PLUCK and 11_DARK_PLUCK) and the generated PHYS/DRUM review bundles.
 - [ ] Physical FM-1 install, operation and recovery verified, including storage map, backup/restore and power-cycle persistence.
-- [ ] The exact four-track, 64-step, per-track/master EQ, Filter Delay and project-save workflow has been exercised on the physical FM-1.
+- [ ] The 8-track minimum (and 11-track target if achieved), 64-step patterns, per-track/master EQ, Filter Delay and project-save workflow have been exercised on the physical FM-1.
 - [ ] Final installer and known-good recovery package retained separately.
 
 **Definition:** BETA GOLD is one integrated ASL beta containing the original BETA scope plus the agreed Octatrack-inspired workflow, validated as far as the real FM-1 hardware allows. It is not a separate future project and it is not complete until the release gate is evidenced.
