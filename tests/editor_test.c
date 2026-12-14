@@ -601,10 +601,14 @@ static int fm6_patches(void)
     up_load(5);
     bad += check("  .. UP_LOAD 6 plays it, SLOT OWN", !memcmp(fm6_patch[2] + FP_NAME, "EDITOR    ", 10) &&
                  trk[2].p[P_E7] == FM6_OWN);
-    up_rename(5, "RENAMED");
-    a[0] = ED_FM6_USER; a[1] = 5;
-    request(ED_FM6_GET, a, 2);
-    bad += check("  .. a rename keeps it", host_wire[7] == 0 && !memcmp(host_wire + 8 + 118, "EDITOR    ", 10));
+    {
+        uint32_t category = up_cat(5);
+        up_rename(5, "RENAMED");
+        a[0] = ED_FM6_USER; a[1] = 5;
+        request(ED_FM6_GET, a, 2);
+        bad += check("  .. a rename keeps the FM6 patch and its category",
+                     host_wire[7] == 0 && !memcmp(host_wire + 8 + 118, "EDITOR    ", 10) && up_cat(5) == category);
+    }
     trk[0].eng_req = ENGI_DRUM;
     song.sel = 0;
     up_store(6, "KIT");
