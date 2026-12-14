@@ -48,3 +48,19 @@ The requested Filter Delay must be a distinct effect identity and parameter set,
 - Keep delay memory static and shared where possible; no per-track duplicated long delay buffers unless the memory budget proves they fit.
 - Decide and document whether the first BETA GOLD version exposes it as a master performance effect, a per-track send/insert, or both. Avoid implementing both paths until the CPU/RAM cost is measured.
 - Add host tests for impulse response, tap timing, filter response, stereo separation, tempo/external-clock sync, feedback decay, exact silence after the tail, parameter smoothing, and CPU cost.
+
+
+## Source-verified integration details
+
+The source-level audio path is now confirmed:
+- Per-track order is `track_render -> DIST -> INSERT -> SLICER -> performance mute -> level/pan/sends`. The INSERT is explicitly documented in source as 580 bytes per track in the shared pool.
+- Each track's signal is mono before pan. The four-band track EQ can therefore use one state chain per band per track; it must run before the existing level/pan/send calculation. Keep the existing INSERT and SLICER order intact unless listening/tests prove a different placement is required.
+- The common stereo master path converges at `master_out()`. Both ordinary mixing and the performance-FX path call it. The master EQ must be applied to L/R immediately before the current master DC block / speaker processing / limiter / soft clipper, so it affects the whole output and does not get bypassed when performance FX are active.
+- Do not insert master EQ only in the ordinary `mix_block()` branch: that would make the performance path behave differently.
+- The eight `NLANE` entries already in `core.h` are DRUM kit lanes, not eight melodic sequencer lanes. The virtual eight-lane arrangement layer remains a new sequencer feature over four actual audio parts.
+
+### Preliminary memory arithmetic (not a substitute for linker measurements)
+A compact four-band biquad implementation has a small state footprint compared with any delay-line effect. With four 32-bit delay states per mono section, the track state is 4 bands × 4 states × 4 bytes = 64 bytes per track (256 bytes for four tracks). A stereo master needs 4 bands × 4 states × 4 bytes × 2 channels = 128 bytes. This is 384 bytes of filter state before coefficients, smoothing ramps and alignment. Coefficients and transition state must be measured in the actual pool/map file; no estimate is accepted as a build budget.
+
+### Mandatory master-path tests
+Run identical EQ tests with performance FX disabled and enabled. Confirm the master curve is the same in both routes, the limiter remains last, and the EQ cannot be bypassed by entering/exiting the performance layer.
