@@ -346,7 +346,7 @@ typedef struct {
     int16_t g[G_COUNT];
     uint8_t playing, seq_mode;
     uint8_t grid;                /* 1: DRUM step grid; 2: NAME (silent); 3: SONG keys; 4: ASH melodic step grid (silent) */
-    uint8_t rec;                 /* live recording armed: bit per track */
+    uint16_t rec;                /* live recording armed: bit per track (up to 11) */
     uint8_t sel;                 /* selected track 0..NTRK-1: keys, pages, editor */
     int8_t octave;
     uint32_t tick;               /* sub-blocks since play */

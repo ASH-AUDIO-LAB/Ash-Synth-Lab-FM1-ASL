@@ -52,7 +52,7 @@ static uint8_t last_note[NTRK] = {60u, 60u, 60u, 60u};
 uint8_t seq_last_note(const track_t *t) { return last_note[(uint32_t)(t - trk) % NTRK]; }
 void seq_set_last_note(const track_t *t, uint8_t note) { last_note[(uint32_t)(t - trk) % NTRK] = note; }
 static volatile uint8_t transport_req;   /* 1 start, 2 stop, 3 restart (from the UI) */
-static volatile uint8_t step_record_mask; /* transient per-track STEP REC; never live-write at the playhead */
+static volatile uint16_t step_record_mask; /* transient per-track STEP REC; never live-write at the playhead */
 /* Recording arms are performance state, not project data: never carry them into a newly loaded song. */
 void seq_record_modes_reset(void)
 {
@@ -69,11 +69,11 @@ void seq_record_modes_reset(void)
 }
 
 int seq_step_recording(void) { return step_record_mask != 0u; }
-static volatile uint8_t panic_req;       /* bit per track: release every sounding note (preset / engine change) */
+static volatile uint16_t panic_req;       /* bit per track: release every sounding note (preset / engine change) */
 static volatile uint8_t clock_lost;      /* 1.8: an external clock (G_CLOCK 1 USB, 2 TRS) stopped coming: the play
                                           * stopped (the UI says so) */
 static volatile uint8_t midi_hint;       /* MIDI IN played track n - 1, which is not the selected one (the UI says so) */
-static volatile uint8_t midi_seen;       /* 1.5.5 (#208): bit per track, a MIDI IN note-on played it since the UI last
+static volatile uint16_t midi_seen;       /* 1.5.5 (#208): bit per track, a MIDI IN note-on played it since the UI last
                                           * looked (ui_input.c midi_follow: the track's light, AUTO SELECT;
                                           * ui.c scr_input: MENU > MIDI > SCREEN WAKE +MIDI) */
 

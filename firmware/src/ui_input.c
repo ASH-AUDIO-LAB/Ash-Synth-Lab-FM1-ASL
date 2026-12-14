@@ -691,7 +691,7 @@ static int rec_tap(void)                                /* 1: the arming changed
         return 0;
     }
     f = motion_guard();
-    step_record_mask &= (uint8_t)~bit;
+    step_record_mask &= (uint16_t)~bit;
     song.rec ^= bit;
     TSEL->rh_n = TSEL->rskip_n = 0;
     TSEL->rh_ties = 0;
@@ -723,14 +723,14 @@ static int live_rec_sel(void)
 static void step_rec_toggle(void)
 {
     uint32_t bit = 1u << song.sel, f;
-    uint8_t was_step = (step_record_mask & bit) != 0u;
+    uint16_t was_step = (step_record_mask & bit) != 0u;
     track_t *t = TSEL;
     if (!roll_on()) { ui_message("OPEN SEQ STEP"); return; }
     if (chain_busy()) { ui_message("STOP SONG FIRST"); return; }
     if (seq_counting()) { ui_message("WAIT FOR COUNT-IN"); return; }
     if (fm1_in.notes || t->nheld) { ui_message("RELEASE KEYS"); return; }
     f = motion_guard();
-    step_record_mask ^= (uint8_t)bit;
+    step_record_mask ^= (uint16_t)bit;
     song.rec |= (uint8_t)bit;
     t->rh_n = t->rskip_n = 0;
     t->rh_ties = 0;
