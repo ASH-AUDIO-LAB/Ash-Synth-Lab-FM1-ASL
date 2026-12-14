@@ -1,0 +1,50 @@
+#!/usr/bin/env python3
+# SPDX-License-Identifier: GPL-3.0-only
+"""Static guard: every per-track bitset must represent all eleven ASL tracks."""
+from pathlib import Path
+import re
+import unittest
+
+ROOT = Path(__file__).resolve().parents[1]
+
+
+def source(path):
+    return (ROOT / path).read_text(encoding="utf-8")
+
+
+class MultitrackMaskAudit(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.core = source("firmware/src/core.h")
+        cls.seq = source("firmware/src/seq.c")
+        cls.midi = source("firmware/src/midi_control.c")
+        cls.ui = source("firmware/src/ui.c")
+        cls.input = source("firmware/src/ui_input.c")
+
+    def test_song_record_arm_mask_is_wide(self):
+        self.assertRegex(self.core, r"uint16_t\\s+rec;[^\\n]*bit per track")
+        self.assertIn("uint16_t bit = (uint16_t)(1u << song.sel);", self.input)
+        self.assertIn("song.rec |= bit;", self.input)
+        self.assertNotIn("song.rec |= (uint8_t)bit;", self.input)
+
+    def test_step_and_panic_masks_are_wide(self):
+        self.assertIn("static volatile uint16_t step_record_mask;", self.seq)
+        self.assertIn("static volatile uint16_t panic_req;", self.seq)
+        self.assertNotIn("step_record_mask ^= (uint8_t)bit;", self.input)
+
+    def test_midi_ownership_and_activity_masks_are_wide(self):
+        self.assertIn("uint16_t targets;", self.midi)
+        self.assertIn("static volatile uint16_t midi_seen;", self.seq)
+        self.assertIn("static uint16_t mf_seen;", self.ui)
+        self.assertNotIn("c->targets |= (uint8_t)", self.midi)
+        self.assertNotIn("midi_seen |= (uint8_t)", self.midi)
+
+    def test_eleven_track_bits_fit_without_truncation(self):
+        mask = sum(1 << track for track in range(11))
+        self.assertEqual(mask, 0x07FF)
+        self.assertEqual(mask & (1 << 10), 1 << 10)
+        self.assertLess(mask, 1 << 16)
+
+
+if __name__ == "__main__":
+    unittest.main(verbosity=2)

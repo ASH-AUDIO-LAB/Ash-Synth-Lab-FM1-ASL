@@ -224,6 +224,7 @@ run() {
 run "ASH preset-bank curation: counts, unique engine vectors, ADSR, FX and phrase metadata" python3 tests/ash_sound_audit.py
 run "ASH heavy-engine architecture: GRAIN decode ceilings, PHYS state/models, FM6 voice lifetime" python3 tests/engine_arch_audit.py
 run "ASL multitrack voice-pool reference: 8/11 reservations and overflow stealing" python3 tests/multitrack_voice_allocator.py
+run "ASL 11-track bitmask width audit: REC, panic and MIDI routing" python3 tests/multitrack_mask_audit.py
 run "package flash boundaries (synthetic SDK)" python3 tests/fm1pkg_test.py
 run "package flash boundaries (Python -O, synthetic SDK)" python3 -O tests/fm1pkg_test.py
 
