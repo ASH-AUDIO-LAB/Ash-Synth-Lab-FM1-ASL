@@ -4015,7 +4015,7 @@ static int test_ash_eq_settings(void)
             ash_eq_track[t][k] = 9;
     for (k = 0; k < 4u; k++)
         ash_eq_master[k] = -9;
-    ok = settings_import(&p, (int)(sizeof p - sizeof p.eq_track - sizeof p.eq_master)) == 2 &&
+    ok = settings_import(&p, (int)(sizeof p - sizeof p.eq_track - sizeof p.eq_master - sizeof p.favorites.midi_learn_track_hi)) == 2 &&
          p.favorites.factory[15][11] == 5u;
     for (t = 0; t < NTRK; t++)
         for (k = 0; k < 4u; k++)
@@ -9675,7 +9675,7 @@ static int test_fm6_ops(void)
  * still edit the selected track, ALGORITHM moves the selection, HOME's tap still goes HOME > MIXER > CLOCK > HOME;
  * MENU > LARGE: the cards as on a list page, the rows in the panel */
 static uint16_t tr_px(int32_t x, int32_t y) { return swap16(host_screen[(uint32_t)y * 240u + (uint32_t)x]); }
-static int32_t tr_y(uint32_t c) { return Y_GRAPH + (int32_t)c * TR_PITCH; }
+static int32_t tr_y(uint32_t c) { return Y_GRAPH + (int32_t)((c + NTRK - song.sel) % NTRK) * TR_PITCH; }
 static int32_t tr_x(uint32_t i) { return 3 + tr_bx(i) + TR_BW / 2; }   /* a step's bar, its middle column */
 /* 1.5 (#173): the FX map's columns light / dark in turn (ui_layer.c LS_ALT): an idle cell's fill, read inside its top
  * edge, the same in columns 1 and 3 and in 2 and 4 and different between them, every row, FLAT and LINE (LINE: the
