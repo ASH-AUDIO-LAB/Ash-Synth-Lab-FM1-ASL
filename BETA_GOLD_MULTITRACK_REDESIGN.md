@@ -129,3 +129,25 @@ A compile is not a resource proof. Host timing is not target timing. A generated
 - [ ] Target CPU deadline, RAM, stack and Flash budgets pass with documented margin.
 - [ ] Old projects migrate safely; 11-track projects survive save/load/backup/power loss.
 - [ ] Full regression, target build, artifact integrity and physical FM-1 tests pass.
+
+
+## Additional Flash capacity discovered in the pinned FM-1 BSP
+
+The pinned `firmware/bsp` submodule (`9670b5d34082700d0a7413eb6264abe1756c0ece`) exposes more firmware-owned data space than the current storage driver permits:
+
+- `FL_XDATA0`: `0x93000..0x97000` = 16 KiB (four 4-KiB sectors), between the application and `FL_DATA`.
+- `FL_XDATA1`: `0xE7000..0xFC000` = 84 KiB (21 sectors). The current firmware already reserves `0xE7000..0xE8000` for the FM6 voice bank, leaving at most 80 KiB (20 sectors) before other reservations.
+- The BSP's `FL_XDATA_OK` explicitly marks these ranges as firmware-owned data space. However, the current `storage_hw.c` `ST_OK` only permits `FL_STORE_OK` plus the single FM6 voice-bank sector. Therefore the project store cannot use the additional ranges yet.
+
+**Important bootloader constraint:** the BSP documents that the update loader clears/checks an update record at offset `0xF00..0xF07` in each 4-KiB XDATA sector. Any multi-sector object format using XDATA must preserve those eight bytes in every sector (keep them erased / never program them). The existing single-sector `ST_PAYLOAD_OFF=256` plus contiguous payload writer is not safe to reuse unchanged across XDATA sectors because it could cross that reserved window.
+
+### Storage redesign direction
+
+- Keep existing four project slots and their A/B journal untouched during the first migration stage.
+- Add a separate versioned multi-sector object store in XDATA for expanded 8/11-track projects, with independent A/B copies and commit metadata.
+- Map every sector explicitly; skip the loader's `0xF00..0xF07` bytes in each XDATA sector and validate all erase/program ranges against `FL_XDATA_OK`.
+- Keep `0xE7000` reserved for the FM6 voice bank. Do not consume OTA staging (`0xE0000..0xE5000`), autosave (`0xE5000..0xE7000`), settings, sample banks, user presets, or the two FM6 patch copies.
+- Add simulated-NOR tests for sector-boundary writes, the eight-byte loader reservation, power loss during every sector/commit phase, CRC rejection, copy selection, and legacy FUN project import.
+- Only after those tests pass should `storage_hw.c` be widened to permit XDATA writes. Do not simply change `ST_OK` and reuse `st_save_to()`.
+
+This gives the 8/11-track project format a credible Flash expansion path without deleting user sample capacity or silently sacrificing existing project slots. It does **not** yet prove that RAM, CPU or audio deadlines can support 11 tracks.
