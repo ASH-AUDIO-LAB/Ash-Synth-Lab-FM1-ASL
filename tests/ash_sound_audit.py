@@ -109,11 +109,11 @@ def audit_drum_bank(errors):
         entries.append((label, split(params), numbers(env), int(transpose),
                         int(mono), numbers(fx), int(pattern)))
 
-    if len(entries) != 10:
-        errors.append(f"DRUM: expected 10 presets (4 original + 6 ASH), found {len(entries)}")
+    if len(entries) != 18:
+        errors.append(f"DRUM: expected 18 presets (4 original + 14 ASH/model profiles), found {len(entries)}")
     names = [entry[0] for entry in entries]
     vectors = [entry[1] for entry in entries]
-    expected_names = {"DRUM KIT", "DEEP KIT", "TIGHT KIT", "PERC KIT", "ASH 808", "ASH 909", "ASH TRIBE", "ASH IND", "ASH GROOVE", "ASH MINIMAL"}
+    expected_names = {"DRUM KIT", "DEEP KIT", "TIGHT KIT", "PERC KIT", "ASH 808", "ASH 909", "ASH TRIBE", "ASH IND", "ASH GROOVE", "ASH MINIMAL", "808 CLASSIC", "808 DEEP", "808 DUB", "808 INDUSTRIAL", "909 CLASSIC", "909 HARD", "909 DRY", "909 HYPNO"}
     if set(names) != expected_names:
         errors.append(f"DRUM: preset names differ from the approved ten-kit set: {sorted(names)}")
     if len(set(names)) != len(names):
@@ -121,7 +121,7 @@ def audit_drum_bank(errors):
     if len(set(vectors)) != len(vectors):
         errors.append("DRUM: duplicate kit parameter vector")
 
-    allowed_kits = {"0", "DK_DEEP", "DK_TIGHT", "DK_PERC"}
+    allowed_kits = {"0", "DK_DEEP", "DK_TIGHT", "DK_PERC", "DK_80", "DK_55"}
     for name, params, env, transpose, mono, fx, pattern in entries:
         if len(params) != 8 or params[0] not in allowed_kits:
             errors.append(f"DRUM/{name}: expected an existing model kit and eight engine parameters")
@@ -140,7 +140,7 @@ def audit_drum_bank(errors):
         if not -64 <= transpose <= 63 or mono not in (0, 1) or not 0 <= pattern <= 15:
             errors.append(f"DRUM/{name}: invalid transpose, voice mode or phrase index")
     category_source = Path("firmware/src/category.c").read_text(encoding="utf-8")
-    category_match = re.search(r'"([D]+)"\s*,\s*/\*\s*10 DRUM', category_source)
+    category_match = re.search(r'"([D]+)"\s*,\s*/\*\s*18 DRUM', category_source)
     if category_match is None or len(category_match.group(1)) != len(entries):
         actual = len(category_match.group(1)) if category_match else 0
         errors.append(f"DRUM: category map has {actual} entries for {len(entries)} model kits")
