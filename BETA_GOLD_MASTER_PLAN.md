@@ -124,3 +124,48 @@ Current evidence is four parts and a shared eight-voice budget. The eight-track 
 - [ ] Final installer and known-good recovery package retained separately.
 
 **Definition:** BETA GOLD is one integrated ASL beta containing the original BETA scope plus the agreed Octatrack-inspired workflow, validated as far as the real FM-1 hardware allows. It is not a separate future project and it is not complete until the release gate is evidenced.
+
+
+## 7. Source-level verification update — 14 Dec 2026
+
+This addendum is based on the actual source and CI run on the active integration line `ash-synth-lab/beta-gold-integrated`, commit `5d79b6a956b3e11013f1a9ae0bf445c1148377d3`. It supersedes any preliminary audit made against the older `main` snapshot.
+
+### Per-track and master EQ — implemented in this branch
+
+- `firmware/src/fx.c` contains four independent gain controls per track in `ash_eq_track[NTRK][4]`, plus four separate master controls in `ash_eq_master[4]`.
+- The four fixed bands are 60 Hz, 250 Hz, 2.5 kHz and 10 kHz. Each gain is clamped to -12..+12 dB.
+- The implementation is a lightweight four-band one-pole crossover / graphic EQ, not a fully parametric EQ: the band frequencies are fixed and there are no per-band frequency or Q controls. The screen draws four response points connected as a curve; KNOBS 1–4 change the gain of their corresponding points.
+- Track state is independent for all four parts and for left/right channels. It is applied after DIST/INSERT and before SLICER, level, pan and sends. The stereo-spread path applies the same per-track EQ to its mid/side buffers.
+- Master EQ is independent of every track and is applied in the common `master_out()` path before the limiter. Both ordinary mixing and the performance-FX path converge through this output stage.
+- Neutral settings return the input bit-for-bit and clear stale filter state when a band/track/master returns to flat.
+- The UI gesture is present in `ui_input.c`: hold OCT- and OCT+ together for 1.5 seconds. From HOME / TRACKS it opens MASTER EQ; elsewhere it opens the selected track EQ. KNOBS 1–4 adjust the four band gains. The gesture's release is swallowed so it does not trigger a second octave action.
+- EQ is stored in PER5 settings, with independent values for T1–T4 and master. PER4 and earlier settings migrate to flat EQ. Settings round-trip, gain clamping and old-settings migration are tested.
+- Audio tests cover flat bit-transparency including int32 limits, boost/cut response around each centre frequency, full-scale boundedness, per-track isolation, stereo state independence, master stereo state, and clearing state when returning to flat.
+- Target disassembly audit in the successful CI run reports `ash_eq_sample` at 40 loop instructions (budget 40) and `ash_eq_track_block` at 6 loop instructions (budget 6).
+
+### EQ persistence gap to resolve before release
+
+The current EQ arrays are part of PER5 global settings and the backup settings object; the FUN11 project pack/unpack path does not currently serialize the per-track/master EQ values. This means EQ is independently remembered per track in device settings, but it is not yet proven to be recalled as part of each individual project. Decide and implement the intended project-recall behaviour before calling the project workflow complete.
+
+FUN11 is already a fixed 3,840-byte storage object and statically asserted to fit one flash sector. Do not append EQ bytes or change its layout casually. First measure the exact packed offsets and identify a compatible versioned extension/sidecar strategy that does not overlap project A/B copies, user samples, user presets, OTA, autosave, FM6 banks or settings. Add old-project migration, backup/restore and torn-write tests if project-specific EQ is adopted.
+
+### Filter Delay — implemented in this branch
+
+- Filter Delay has a separate 8,192-sample signed-16-bit delay buffer in the shared pool, operating at half rate (22.05 kHz). The original Delay keeps its separate 65,536-sample buffer and its existing time/feedback controls.
+- Filter Delay has its own TIME divisions (1/16, 1/8, dotted 1/8) and feedback control. Its feedback path uses a low-pass state; the filter coefficient is fixed in source, not a user-adjustable cutoff.
+- The existing legacy global parameter IDs are reused for compatibility and migrated safely: FUN10 projects start with Filter Delay OFF while retaining their former DRUM-part level/reverb values.
+- Regression tests prove both delay buses can run together, turning Filter Delay off leaves the original Delay intact, and all three Filter Delay divisions fit and produce echoes at 134, 138, 140 and 144 BPM.
+- Target disassembly and full CI passed on the active integration candidate. Physical FM-1 listening and operation are still required.
+
+### Active-line CI evidence
+
+At commit `5d79b6a956b3e11013f1a9ae0bf445c1148377d3`, workflow run `49189037120` completed successfully:
+- Target firmware build succeeded.
+- Official FM-1 V15/V16 recovery-package fingerprints were verified.
+- Full host regression suite ended with `ALL HOST TESTS PASSED`.
+- Target disassembly, UI reports, PHYS/DRUM listening bundles and the branded installer were uploaded.
+- The installable artifact is named `ASH-SYNTH-LAB-FM1-fwsc` (569,405 bytes in that run).
+- The golden-candidate upload step was skipped because that run was not invoked in golden-update mode; do not infer a fresh golden manifest from that step.
+- Installer CLI validation was against a simulated device. No physical FM-1 was flashed.
+
+This is a successful, installable engineering candidate, not physical-device certification and not final BETA GOLD approval.
