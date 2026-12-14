@@ -1,4 +1,4 @@
-name: Build FM-1 firmware
+name: Build ASH SYNTH LAB BETA GOLD — FM-1
 
 on:
   push:
@@ -82,15 +82,27 @@ jobs:
         env:
           JIELI_TOOLCHAIN: ${{ github.workspace }}/../.jieli/toolchain
           AC79_SDK: ${{ runner.temp }}/fw-AC79_AIoT_SDK
+          # The dedicated audit PR regenerates the deterministic golden inventory in the runner only.
+          GOLDEN_UPDATE: ${{ github.event_name == 'pull_request' && github.head_ref == 'asl-beta-gold/audit-dec14' && '1' || '0' }}
         run: |
           export JIELI_TOOLCHAIN="$HOME/.jieli/toolchain"
           export AC79_SDK="$HOME/fw-AC79_AIoT_SDK"
           sh tests/run_tests.sh
 
-      - name: Publish installable firmware
+      - name: Publish reviewed golden manifest candidate
+        if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: Felucca-FM1-fwsc
+          name: ASL-BETA-GOLD-golden-candidate
+          path: tests/golden.txt
+          if-no-files-found: error
+          retention-days: 14
+
+      - name: Publish installable ASL firmware
+        if: success()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ASL-BETA-GOLD-FM1-fwsc
           path: build/felucca.fwsc
           if-no-files-found: error
           retention-days: 30
