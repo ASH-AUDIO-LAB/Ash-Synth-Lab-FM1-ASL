@@ -90,3 +90,14 @@ The failed CI log has now been checked against the actual source and the regress
 2. Record the target memory/pool and instruction budget from the successful target build.
 3. Implement EQ in the verified signal path, with neutral defaults and old projects loading neutral.
 4. Only then add Filter Delay and the eight-lane/scene layer.
+
+
+## Addendum — sequencer and project-format limits confirmed
+
+- The current sequencer already uses `NSTEP=64` per each of the four audio tracks. The 16/32/48/64 length selector is therefore a UI/workflow requirement on top of existing 64-step storage, not a reason to duplicate step memory.
+- The eight `NLANE` drum lanes are a separate feature: they represent kick/snare/hat/etc. hit bits inside a DRUM part. They are not eight independent melodic lanes.
+- The current project format is FUN10 (`FUNA`), a fixed 3840-byte storage object. The source documents only 44 bytes of spare room after its current parameter/motion/chain/patch layout. Adding four extra full 64-step lanes or widening lock addresses cannot safely be squeezed into those spare bytes.
+- Existing parameter locks and automation share the 128-record motion store. Each motion record is 3 bytes and its `place` byte encodes one of four tracks × 64 steps. Eight independent lanes need a wider address or a separate lane-event store; simply doubling lane count would collide with the current address encoding.
+- Therefore the eight-lane/scene extension needs an explicit new storage version or a separately checksummed extension object, plus backup/restore and power-cut tests. It must not silently change FUN10 or make older projects unreadable.
+- Existing 64-step sequencing, 128 motion records, ratchets, conditions, nudge, swing, song chain and MIDI clock are valuable foundations to reuse. The new lane layer should not reimplement those primitives unnecessarily.
+- Runtime scheduling currently runs in the audio ISR. The eight-lane design must account for the added per-block scheduling/lock arbitration cost and preserve the existing voice budget of eight shared voices across four parts.
