@@ -105,7 +105,7 @@ Current evidence is four parts and a shared eight-voice budget. The fixed engine
 9. Deliver and measure the 8-track minimum and 11-track target; define the simultaneous voice policy explicitly and prove worst-case CPU/RAM/Flash before release.
 10. Run the full host suite, golden renders, UI tests, sanitizer tests, target build, disassembly budget, resource report and artifact hash on the exact release commit.
 11. Review generated audio demos by listening; automated render stability is not a substitute for sound quality review.
-12. Run physical FM-1 validation: boot, all four parts, 11 motor selection, 64-step patterns, save/load/power cycle, EQ, Filter Delay, scenes, samples, worst-case audio load, MIDI USB/TRS, TR-8 sync and recovery/update path.
+12. Run physical FM-1 validation: boot, all eight minimum tracks (and eleven for Gold target), 11 motor selection, 64-step patterns, save/load/power cycle, per-track/master EQ, Filter Delay, scenes, samples, worst-case audio load, MIDI USB/TRS, TR-8 sync and recovery/update path.
 13. Publish one clearly labelled **ASH SYNTH LAB — BETA GOLD** installer only after all required gates pass. Mark any residual unverified behaviour explicitly.
 
 ## 6. BETA GOLD release gate
@@ -135,7 +135,7 @@ This addendum is based on the actual source and CI run on the active integration
 - `firmware/src/fx.c` contains four independent gain controls per track in `ash_eq_track[NTRK][4]`, plus four separate master controls in `ash_eq_master[4]`.
 - The four fixed bands are 60 Hz, 250 Hz, 2.5 kHz and 10 kHz. Each gain is clamped to -12..+12 dB.
 - The implementation is a lightweight four-band one-pole crossover / graphic EQ, not a fully parametric EQ: the band frequencies are fixed and there are no per-band frequency or Q controls. The screen draws four response points connected as a curve; KNOBS 1–4 change the gain of their corresponding points.
-- Track state is independent for all four parts and for left/right channels. It is applied after DIST/INSERT and before SLICER, level, pan and sends. The stereo-spread path applies the same per-track EQ to its mid/side buffers.
+- Track state must be independent for all 8 minimum / 11 target tracks and for left/right channels. It is applied after DIST/INSERT and before SLICER, level, pan and sends. The stereo-spread path applies the same per-track EQ to its mid/side buffers.
 - Master EQ is independent of every track and is applied in the common `master_out()` path before the limiter. Both ordinary mixing and the performance-FX path converge through this output stage.
 - Neutral settings return the input bit-for-bit and clear stale filter state when a band/track/master returns to flat.
 - The UI gesture is present in `ui_input.c`: hold OCT- and OCT+ together for 1.5 seconds. From HOME / TRACKS it opens MASTER EQ; elsewhere it opens the selected track EQ. KNOBS 1–4 adjust the four band gains. The gesture's release is swallowed so it does not trigger a second octave action.
