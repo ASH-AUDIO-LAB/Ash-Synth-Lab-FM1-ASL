@@ -1,6 +1,6 @@
 # ASH SYNTH LAB — BETA GOLD scene and crossfader storage design
 
-**Status:** engineering design only; A/B scenes and crossfader are not yet implemented or release-verified.
+**Status:** engineering design only; A/B scenes and manual scene morph are not yet implemented or release-verified. The M-VAVE FM-1 has no physical crossfader.
 **Target:** the four-track / eight-shared-voice M-VAVE FM-1 architecture.
 **Do not change:** the existing project format, flash map, or audio ISR path until the storage and CPU gates below are satisfied.
 
@@ -36,7 +36,7 @@ Do not capture or morph:
 - Sequencer steps, pattern length, song chain, transport state or note-held state.
 - Parameters that are discrete, unsafe to interpolate, or require engine reinitialization. Those remain scene recall actions with a defined safe transition, not continuous crossfade values.
 
-Scene A and B must be independently editable and recallable. Crossfader position is 0..127, with A at 0, B at 127, and deterministic interpolation in between.
+Scene A and B must be independently editable and recallable. Scene morph is a logical 0..127 parameter (A at 0, B at 127), not a physical crossfader. It may be exposed manually only through an existing FM-1 control after the complete control map and current gesture conflicts have been audited. Do not invent a slider, knob, button, or touchscreen. If no safe existing control is available, retain A/B recall with a bounded automatic transition and omit continuous manual morph.
 
 ## 3. Storage design gate
 
@@ -53,6 +53,8 @@ No scene storage may overlap user sample slots, user presets, OTA staging, autos
 ## 4. Audio and morph implementation gate
 
 - Keep interpolation out of per-sample processing.
+- The FM-1 has no physical crossfader. A manual morph must use a verified existing encoder/gesture and show its value on-screen; no knob assignment is approved by this design alone.
+- Do not steal EQ, octave, GLO, EDIT, transport, mute/solo, or pattern controls. The control-map audit must demonstrate that the chosen gesture is reachable and non-conflicting before implementation.
 - Precompute or update morph targets at a bounded audio-block/control boundary.
 - Use fixed-point arithmetic and bounded work; no heap allocation.
 - Do not disable interrupts while copying a whole four-track parameter bank.
@@ -68,7 +70,8 @@ No scene storage may overlap user sample slots, user presets, OTA staging, autos
 - Backward compatibility: old projects with no scene object still load unchanged.
 - Round-trip all captured parameter classes with negative, zero and maximum values.
 - Confirm discrete parameters are excluded from interpolation.
-- Crossfader 0 / 64 / 127 exact endpoint and midpoint tests.
+- Logical scene-morph 0 / 64 / 127 exact endpoint and midpoint tests, if a safe physical control mapping is approved.
+- Verify the chosen existing control on the real FM-1; otherwise verify A/B recall and automatic transition without a manual morph.
 - No note drop, timing drift, lock loss, MIDI clock drift, audio discontinuity or voice-routing regression during a morph.
 - Worst-case CPU, RAM, flash and encoded-size measurements on the FM-1 target.
 - Physical FM-1 testing before release approval.
@@ -76,5 +79,5 @@ No scene storage may overlap user sample slots, user presets, OTA staging, autos
 ## 6. Current status
 
 - Four-track engine, 64-step sequencer, parameter locks/automation, per-track LFO, per-track EQ and master EQ already have source/test evidence in the integrated branch.
-- A/B scenes, scene crossfader and morphing remain **not implemented / not verified**.
+- A/B scenes and manual scene morph remain **not implemented / not verified**. There is no physical FM-1 crossfader; any future manual morph must be assigned to an existing verified control, never to imaginary hardware.
 - This document deliberately records the storage and ISR constraints before code is added, to avoid breaking project compatibility or risking the FM-1 flash layout.
