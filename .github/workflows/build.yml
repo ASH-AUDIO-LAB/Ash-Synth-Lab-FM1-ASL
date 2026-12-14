@@ -93,6 +93,9 @@ jobs:
         env:
           JIELI_TOOLCHAIN: ${{ github.workspace }}/../.jieli/toolchain
           AC79_SDK: ${{ runner.temp }}/fw-AC79_AIoT_SDK
+          # ASL performs audio through the FM-1's own outputs. USB Audio Class
+          # streaming is not part of the standalone live rig; keep USB MIDI enabled.
+          FELUCCA_UAC: "0"
         run: |
           export JIELI_TOOLCHAIN="$HOME/.jieli/toolchain"
           export AC79_SDK="$HOME/fw-AC79_AIoT_SDK"
