@@ -122,7 +122,7 @@ class MultitrackVoiceAllocatorTests(unittest.TestCase):
         pool = VoicePool(8, 8)
         for track in range(8):
             pool.note_on(track, 50 + track)
-        pool.note_off(3, 63)
+        pool.note_off(3, 53)
         pool.note_on(0, 90)
         self.assertEqual(pool._live_count(3), 0)
         for track in (1, 2, 4, 5, 6, 7):
