@@ -1,14 +1,14 @@
 # ASH SYNTH LAB — BETA GOLD control and sound specification
 
 **Applies to:** the single integrated ASH SYNTH LAB — BETA GOLD release for M-VAVE FM-1.
-**Authority:** `BETA_GOLD_MASTER_PLAN.md`. This specification resolves the control, sound-bank and four-track scope; it does not authorize an expansion beyond four simultaneous tracks.
+**Authority:** `BETA_GOLD_MASTER_PLAN.md` and `BETA_GOLD_MULTITRACK_REDESIGN.md`. This specification's former four-track assumptions describe the current baseline only; the acceptance target is 8 independent simultaneous tracks minimum and 11 target.
 
-## 1. Fixed audio architecture
+## 1. Audio architecture — redesign required
 
-- Exactly four simultaneous tracks/parts: T1, T2, T3, T4.
-- Shared sounding-voice budget: eight voices across all four parts.
-- Do not expand BETA GOLD to eight or eleven simultaneous tracks.
-- The eleven black-key choices select one of eleven synth motors for the currently selected track; they do not select eleven tracks.
+- Acceptance minimum: 8 independent simultaneous tracks. Gold target: 11 independent simultaneous tracks.
+- Every track needs independent engine, pattern, parameters, level, mute/solo, pan, routing, EQ, effects and project state.
+- Eleven synth motor choices remain a separate selector dimension; they do not substitute for eleven simultaneous tracks.
+- The current NPART=4 / shared NVOICE=8 code is a non-compliant baseline. The voice policy must guarantee at least one sounding voice per active track at the 8-track minimum, with a measured 11-track policy at the Gold target. See `BETA_GOLD_MULTITRACK_REDESIGN.md`.
 - DRUM remains a separate engine, accessible through the normal engine/preset browser and retained in existing projects. The Roland TR-8 remains the user's main drum machine.
 
 ## 2. Eleven synth motor selector order
@@ -108,7 +108,7 @@ Creative directions for original ASH sound design: Setaoc Mas, Chlär, John Amas
 
 ## 10. Acceptance on physical FM-1
 
-- [ ] Four tracks only; shared eight-voice budget remains stable.
+- [ ] Eight independent simultaneous tracks minimum; eleven-track target validated against measured CPU/RAM/Flash budgets.
 - [ ] All eleven synth motors select correctly with the agreed modifier.
 - [ ] Normal keyboard play is unchanged with no modifier.
 - [ ] Existing GLO mute/solo/unmute and EDIT DRUM lane-mute gestures remain intact.
