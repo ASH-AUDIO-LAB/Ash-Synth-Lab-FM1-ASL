@@ -81,3 +81,16 @@ No scene storage may overlap user sample slots, user presets, OTA staging, autos
 - Four-track engine, 64-step sequencer, parameter locks/automation, per-track LFO, per-track EQ and master EQ already have source/test evidence in the integrated branch.
 - A/B scenes and manual scene morph remain **not implemented / not verified**. There is no physical FM-1 crossfader; any future manual morph must be assigned to an existing verified control, never to imaginary hardware.
 - This document deliberately records the storage and ISR constraints before code is added, to avoid breaking project compatibility or risking the FM-1 flash layout.
+
+
+## 7. Physical control audit note — 14 Dec 2026
+
+The current `ui_input.c` source confirms that KNOBS 1–4 are context-sensitive, not four globally free controls:
+
+- HOME and sound/FX pages edit the selected track or global parameters.
+- MIXER uses the four knobs for LEVEL, PAN, REV send and MUTE.
+- Sequencer grid uses the knobs for STEP, LANE, HIT and ACC.
+- STEP piano-roll supports holding steps and turning knobs to create parameter locks.
+- The LFO-held MOMENTARY gesture temporarily edits values with knobs and can keep them with OCT+.
+
+Therefore this design does **not** reserve any knob for scene morph yet. A scene-morph assignment must be designed as an explicit, reachable performance layer that cannot silently steal the existing knob functions, EQ gesture, sequencer locks, mixer controls or LFO momentary behaviour. Until that is proven against the real panel and tested in UI, the safe scope is A/B scene save/recall only; continuous manual morph remains blocked.
