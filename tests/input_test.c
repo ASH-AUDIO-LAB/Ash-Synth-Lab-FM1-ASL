@@ -43,8 +43,13 @@ static uint32_t led_w[LED_NW], led_wt[LED_NW], led_nw, led_now, latch_lit, latch
 #define FM1_SR_LATCH_TRACE() (latches++, latch_lit |= led_now)   /* the lines at the 595 latch: dark */
 /* the GPIO as memory; each access costs host_bus TIMER4 ticks (the LED test: the bus time of the 595 shift) */
 static uint32_t host_bus;
+static volatile uint32_t *host_pr(uint32_t p, uint32_t r)
+{
+    host_now += host_bus;
+    return &host_reg[p & 15u][(r / 4u) & 63u];
+}
 #undef FM1_PR
-#define FM1_PR(p, r) (*(host_now += host_bus, &host_reg[(p) & 15u][((r) / 4u) & 63u]))
+#define FM1_PR(p, r) (*host_pr((p), (r)))
 #define fm1_ticks host_ticks
 #include "../firmware/bsp/boards/fm1/fm1_input.h"
 
