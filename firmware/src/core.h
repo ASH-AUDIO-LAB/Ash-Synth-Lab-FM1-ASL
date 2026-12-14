@@ -9,7 +9,9 @@
 
 /* ------------------------------------------------------------ sizes --- */
 #define NVOICE 8                 /* voice slots per track (polyphony cap remains engine-defined) */
-#define NPART 4                  /* synth parts: tracks 1..4; ASL expands this independently of motor count */
+#ifndef NPART
+#define NPART 4                  /* default profile; host/target variants may override after memory + storage validation */
+#endif
 #define NTRK NPART
 #define NVOICE_BUDGET ((NPART) > (NVOICE) ? (NPART) : (NVOICE)) /* shared pool must reserve at least one voice per track */               /* tracks (the formats and the protocol count these): every track is a part */
 #define NSTEP 64
