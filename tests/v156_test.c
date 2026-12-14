@@ -212,11 +212,15 @@ static int kits(void)
     static const uint8_t SRC[3][DV_NLANE] = {{DK_77, DK_80, DK_77, DK_80, DK_80, DK_77, DK_80, DK_10},
                                             {DK_55, DK_66, DK_80, DK_55, DK_55, DK_55, DK_66, DK_80},
                                             {DK_10, DK_77, DK_77, DK_66, DK_66, DK_66, DK_77, DK_66}};
-    static const char *const names[10] = {"DRUM KIT", "DEEP KIT", "TIGHT KIT", "PERC KIT",
+    static const char *const names[18] = {"DRUM KIT", "DEEP KIT", "TIGHT KIT", "PERC KIT",
                                           "ASH 808", "ASH 909", "ASH TRIBE", "ASH IND",
-                                          "ASH GROOVE", "ASH MINIMAL"};
-    static const uint8_t models[10] = {DK_STD, DK_DEEP, DK_TIGHT, DK_PERC, DK_DEEP,
-                                       DK_TIGHT, DK_PERC, DK_TIGHT, DK_TIGHT, DK_DEEP};
+                                          "ASH GROOVE", "ASH MINIMAL", "808 CLASSIC", "808 DEEP",
+                                          "808 DUB", "808 INDUSTRIAL", "909 CLASSIC", "909 HARD",
+                                          "909 DRY", "909 HYPNO"};
+    static const uint8_t models[18] = {DK_STD, DK_DEEP, DK_TIGHT, DK_PERC, DK_DEEP,
+                                       DK_TIGHT, DK_PERC, DK_TIGHT, DK_TIGHT, DK_DEEP,
+                                       DK_80, DK_80, DK_80, DK_80, DK_TIGHT, DK_TIGHT,
+                                       DK_55, DK_TIGHT};
     int bad = 0, ok;
     uint32_t k, l;
     const param_desc_t *d = &ENG_DRUM.edit[0];
@@ -236,11 +240,11 @@ static int kits(void)
         }
     bad += check("KITS (#216): DEEP TIGHT PERC appended (9..11), each lane one of the five kits' (DEEP's kick 2 st down)", ok);
 
-    ok = ENG_DRUM.npresets == 10u;
-    for (k = 0; k < 10u; k++)
+    ok = ENG_DRUM.npresets == 18u;
+    for (k = 0; k < 18u; k++)
         ok &= str_eq(ENG_DRUM.presets[k].name, names[k]) && ENG_DRUM.presets[k].e[0] == models[k] &&
               preset_cat(ENGI_DRUM, k) == CAT_DRUM;
-    bad += check("  DRUM: four original and six ASH model kits, in order, all category DRUM", ok);
+    bad += check("  DRUM: all 18 original, ASH and modeled 808/909 profiles in order, category DRUM", ok);
 
     ui_power_on();
     t = &trk[0];
