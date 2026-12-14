@@ -53,7 +53,7 @@ No scene storage may overlap user sample slots, user presets, OTA staging, autos
 ## 4. Audio and morph implementation gate
 
 - Keep interpolation out of per-sample processing.
-- The FM-1 has no physical crossfader. A manual morph must use a verified existing encoder/gesture and show its value on-screen; no knob assignment is approved by this design alone.
+- The FM-1 has no physical crossfader. The current source audit confirms four context-sensitive KNOB 1–4 encoders and a SAVE-hold undo gesture. Candidate mapping for implementation: hold SAVE and turn KNOB 1 to set logical morph 0..127; if KNOB 1 moves during SAVE hold, consume that combo as SCENE MORPH and suppress UNDO for that gesture only. If SAVE is held without a KNOB 1 turn, preserve the existing undo behaviour. Show A/B labels and the numeric morph value on-screen. This is a proposed mapping, not implemented or hardware-verified. Keep KNOB 1 fully contextual everywhere else; do not reserve it globally.
 - Do not steal EQ, octave, GLO, EDIT, transport, mute/solo, or pattern controls. The control-map audit must demonstrate that the chosen gesture is reachable and non-conflicting before implementation.
 - Precompute or update morph targets at a bounded audio-block/control boundary.
 - Use fixed-point arithmetic and bounded work; no heap allocation.
@@ -93,4 +93,23 @@ The current `ui_input.c` source confirms that KNOBS 1–4 are context-sensitive,
 - STEP piano-roll supports holding steps and turning knobs to create parameter locks.
 - The LFO-held MOMENTARY gesture temporarily edits values with knobs and can keep them with OCT+.
 
-Therefore this design does **not** reserve any knob for scene morph yet. A scene-morph assignment must be designed as an explicit, reachable performance layer that cannot silently steal the existing knob functions, EQ gesture, sequencer locks, mixer controls or LFO momentary behaviour. Until that is proven against the real panel and tested in UI, the safe scope is A/B scene save/recall only; continuous manual morph remains blocked.
+Therefore no knob is reserved globally. The preferred candidate is the SAVE+KNOB 1 combo described in Section 4: it is context-limited, retains ordinary SAVE undo when the knob is not moved, and avoids stealing KNOB 1 from HOME, MIXER, sound pages, sequencer locks and LFO MOMENTARY. Before implementation, the input scan must prove that the combo is detected before undo fires, consumes the encoder delta exactly once, and cleanly releases both controls. If that cannot be guaranteed, use a dedicated SCENE layer gesture instead. Until the input/UI and physical-panel tests pass, continuous manual morph remains not implemented.
+
+
+## 8. Crossfader-style performance control — candidate mapping, 14 Dec 2026
+
+The requested Octatrack-style crossfader function is retained as a logical A/B scene morph, not a physical fader. The preferred FM-1 mapping is:
+
+- Hold SAVE and turn KNOB 1: move the morph from A (0) through the midpoint (64) to B (127).
+- The first KNOB 1 movement while SAVE is held changes the gesture from SAVE/UNDO into SCENE MORPH; suppress UNDO for that gesture only.
+- Holding SAVE without turning KNOB 1 keeps the current UNDO behaviour.
+- Release returns KNOB 1 to its ordinary page-contextual role. No persistent knob reservation.
+- Screen feedback must show SCENE A, SCENE B, and the numeric morph value; endpoint values must recall the exact stored scene values.
+- The morph must be smooth for continuous parameters, with discrete engine/effect modes switched only through safe, explicit scene recall rules.
+- Do not use the PRESETS encoder, SELECT, ALGORITHM, transport, OCT buttons, or the LFO momentary gesture for morph.
+
+This is a DESIGN CANDIDATE ONLY. It must not be described as implemented until the input priority, undo suppression, encoder-delta handling, scene interpolation, audio-block update, and real-device operation are tested. If SAVE+KNOB 1 cannot be made race-free in the current scan order, implement a dedicated scene performance layer instead; do not silently change the SAVE gesture.
+
+## 9. Product identity and compatibility
+
+ASH SYNTH LAB may offer a comparable performance workflow—scenes, crossfader-style morph, parameter locks, sample/slice performance, pattern chaining and live resampling where the FM-1 hardware can support them—but must retain its own UI, naming, code and sound design. Do not copy Octatrack trademarks, graphics, exact screen layouts, manuals or proprietary implementation. Product positioning should describe it as an original, Octatrack-inspired performance instrument/firmware, not as an Elektron product or an exact clone.
