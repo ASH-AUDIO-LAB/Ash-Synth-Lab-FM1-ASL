@@ -102,12 +102,18 @@ static phys_slot_t *phys_slot_of(track_t *t, voice_t *v)
 }
 
 /* Keep the historical xorshift32 starting state (BSP rng_state = 0x01234567),
- * but give each part its own stream so core scheduling cannot change PHYS audio.
- * noise32() and rng() use the same xorshift32 steps; this preserves the first draw
- * of the former one-core path without sharing mutable RNG state across render cores. */
-_Static_assert(NTRK == 4, "phys_nz: a seed per part");
-static int32_t phys_nz[NTRK] = {0x01234567, 0x01234567, 0x01234567, 0x01234567};
-#define PHYS_RSEED(t) noise32(&phys_nz[(uint32_t)((t) - trk) % NTRK])
+ * but give every track its own stream so core scheduling cannot change PHYS audio.
+ * Lazy seeding avoids a fixed track-count initializer: the first PHYS note on each
+ * track receives the same first draw as the former four-track build. */
+static int32_t phys_nz[NPART];
+static int32_t phys_seed(track_t *t)
+{
+    uint32_t i = (uint32_t)(t - trk) % NPART;
+    if (!phys_nz[i])
+        phys_nz[i] = 0x01234567;
+    return noise32(&phys_nz[i]);
+}
+#define PHYS_RSEED(t) phys_seed(t)
 static void phys_reset(phys_slot_t *S, uint32_t md, uint32_t seed)
 {
     uint32_t i, *w = (uint32_t *)&S->u;
