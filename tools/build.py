@@ -106,8 +106,14 @@ def generate():
             [tools / "gen_ui_palettes.py", GEN / "ui_palettes.h"],
             [tools / "gen_tables.py", GEN / "felucca_tables.h"],
             [tools / "gen_fm6_patches.py", GEN / "felucca_fm6.h"],
-            [tools / "gen_samples.py", GEN / "felucca_samples.h"],
-            [tools / "gen_adpcm.py", GEN / "felucca_adpcm.h"]]
+            [tools / "gen_samples.py", GEN / "felucca_samples.h"]]
+    # ADPCM is disabled by default (core.h). Do not generate its large lookup
+    # header unless the engine is explicitly enabled for this build.
+    adpcm_header = GEN / "felucca_adpcm.h"
+    if os.environ.get("FELUCCA_ADPCM") == "1":
+        cmds.append([tools / "gen_adpcm.py", adpcm_header])
+    else:
+        adpcm_header.unlink(missing_ok=True)
     procs = [subprocess.Popen([sys.executable, *map(str, c)], stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
                               text=True) for c in cmds]
     failed = []
