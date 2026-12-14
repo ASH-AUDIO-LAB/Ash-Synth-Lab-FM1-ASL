@@ -61,6 +61,7 @@
 - Retain the existing eight-lane modeled/synthesized DRUM engine (kick, snare, clap, closed/open hats, tom, rim and bell). Keep the existing ten-kit inventory and original ASH 808/909-inspired model kits; add or refine options only where flash/RAM/CPU measurements allow. Do not describe modeled kits as WAV sample kits.
 - Evaluate sample start/end, reverse, slice editing, retrigger/stutter, loop manipulation and resampling.
 - Evaluate time-stretch and other heavy transformations only after proving buffer RAM, decoder CPU, flash bandwidth, latency and UI/storage costs. Do not claim full Octatrack-style time-stretch before it is implemented and measured on the FM-1.
+- Current source audit: SAMPLE has ADPCM zones, tune, bit reduction, loop, cutoff and drive; GRAIN has bounded granular playback with reverse grains; SLICE/SLICES has up to 32 manual slices, START/END trim, split/join, reverse, ONE/GATE/LOOP, and saved slice tables. See `BETA_GOLD_SAMPLER_AUDIT.md`. Full-sample reverse/start-end in SAMPLE, resampling and true pitch-preserving time-stretch remain unverified/not evidenced.
 - Larger WAV banks must be original or properly licensed and must fit measured flash/RAM/CPU. Synthesized DRUM kits must not be described as WAV sample kits.
 
 ## 4. Current evidence snapshot (13 Dec 2026)
