@@ -200,3 +200,8 @@ The M-VAVE FM-1 has **no physical crossfader**. Any reference to a crossfader in
 The user has explicitly requested an Octatrack-like A/B crossfader function using an existing FM-1 button/encoder because the hardware has no physical crossfader. Current source audit: four encoders KNOB 1–4 are context-sensitive; SAVE hold currently invokes UNDO. Preferred candidate mapping is SAVE held + KNOB 1 turned = logical SCENE MORPH 0..127, consuming UNDO only for that combined gesture; SAVE hold without knob movement retains UNDO. This remains a design candidate, not implemented or verified. Keep KNOB 1 contextual everywhere else. Verify input scan priority, encoder delta consumption, scene interpolation, screen feedback, discrete parameter handling, audio-block CPU and real FM-1 behaviour before enabling.
 
 Product goal: build an original, lower-cost FM-1 performance instrument with an Octatrack-inspired workflow, not an exact clone. Use original branding, UI, assets and implementation; do not imply affiliation with Elektron or use Octatrack branding as the product name.
+
+
+## SAVE + SCENE MORPH input-order audit — 14 Dec 2026
+
+The physical-control candidate has been refined after reading the actual input loop. SAVE hold currently fires at 700 ms before the regular encoder scan, so an immediate hold event would execute UNDO before KNOB 1 can be interpreted. The correct implementation must defer long-hold UNDO until release if no encoder movement occurs; SAVE+KNOB 1 movement consumes the combo as logical A/B morph. SAVE tap remains the SAVE-family action. This behaviour is documented as not implemented until regression and physical FM-1 validation pass.
