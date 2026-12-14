@@ -134,10 +134,12 @@ static inline uint8_t asl_vp_note_on(asl_voice_pool_t *pool,
             break;
         }
     }
-    if (slot == ASL_VP_NONE)
+    if (slot == ASL_VP_NONE) {
         slot = asl_vp_victim(pool, track);
-    if (slot == ASL_VP_NONE)
+    }
+    if (slot == ASL_VP_NONE) {
         return ASL_VP_NONE;
+    }
 
     ++pool->clock;
     pool->voices[slot].owner = track;
@@ -166,8 +168,9 @@ static inline int asl_vp_note_off(asl_voice_pool_t *pool,
             best_age = v->age;
         }
     }
-    if (best == ASL_VP_NONE)
+    if (best == ASL_VP_NONE) {
         return 0;
+    }
     pool->voices[best].released = 1u;
     return 1;
 }
