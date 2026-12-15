@@ -1,0 +1,88 @@
+# ASH SYNTH LAB — 8–11 track Phase A implementation audit
+
+Status: source audit of `ash-synth-lab/beta-gold-integrated` at commit `3cc1fef16a04ad42e88fdc6bdc5f9085d0ac5429`. This is an engineering gate, not a claim that the multitrack firmware is implemented.
+
+## Verified baseline
+
+- `NPART=4`, `NTRK=NPART`, `NVOICE=8`, `NSTEP=64` in `firmware/src/core.h`.
+- `trk[NTRK]` is the actual musical track array. The current source comment explicitly calls it four parts.
+- `track_t` is not a lightweight metadata record. It contains patch parameters, eight voice records, 64 full `step_t` records, sequencer/arp/recording runtime, modulation, mix/insert state and engine-switch state.
+- `song_t` contains per-track MIDI channel state and selected track state indexed by `NTRK`.
+- `eng_mem[NPART]` is a second, separate allocation: each audio part receives a fixed `ENG_MEM_PART` region (12,888 bytes normally; 13,344 with ADPCM). The region is reused between engines on that part, but not shared between parts. It is explicitly in `.pool`.
+- The current sounding voice budget is eight total voices shared across all four parts. Each part still has eight voice slots in its `track_t`; those are not eight additional sounding voices per track.
+- `project_t` serializes `NTRK` tracks, `chain_row_t.slot[NTRK]`, `fm6[NTRK]` and `mch[NTRK]`. The current FUN10 object is fixed at 3,840 bytes and is already at the storage-object ceiling.
+- Per-track EQ state in `fx.c` is indexed by `NTRK`; MIDI ownership, held-key tracking, last-note state, sequencer masks, automation, song chains and UI paths also use the current track count.
+
+## Why changing one constant is unsafe
+
+Changing `NPART` or `NTRK` from four to eight/eleven would simultaneously multiply or enlarge:
+
+1. The full `track_t` array, including eight voice records and 64 steps per track.
+2. Engine-state regions in `.pool` (fixed 12,888/13,344 bytes per rendered part).
+3. Voice victim scans, render loops, FX/EQ state and the second-core part scheduler.
+4. MIDI note ownership, controller masks, per-track channel maps and key/arp held-note state.
+5. Project serialization, chain rows, FM6 patch blocks, MIDI data and all old-format migration code.
+6. UI selection bounds, key gestures, LEDs, track colours, sequencer pages, mute/solo, recording and automation masks.
+
+The earlier target memory report for the four-part candidate showed only about 25 KB of `.pool` headroom and about 11 KB of `.data + .bss` headroom. Seven more fixed engine regions alone would need approximately 90 KB extra, before counting the larger track records, EQ, MIDI, UI and scheduler state. Therefore the current layout cannot be expanded by simply allocating seven more copies.
+
+## Required separation
+
+The implementation must distinguish three independent limits:
+
+- **Musical tracks:** eleven persistent tracks, each with its own 64-step pattern, engine choice, patch, mixer, MIDI routing, EQ and automation.
+- **Audio runtime slots:** bounded engine instances currently rendering or carrying tails. These need a measured allocation strategy; they cannot be assumed to equal the number of musical tracks.
+- **Sounding voices:** the shared voice allocator. The current limit is eight total voices, and any change to it requires its own CPU/RAM/audio validation.
+
+The Gold acceptance target remains at least eight independent simultaneous tracks, with eleven as the target. An eight-voice cap does not reduce the number of patterns or track identities, but the scheduler must make all active tracks advance and must not silently starve tracks. If eight or eleven tracks can run their sequences while only a bounded subset owns sounding voices at any instant, the UI and documentation must show that distinction honestly.
+
+## Safe implementation order
+
+### A1 — lightweight track model
+- Introduce an explicit `NTRACK=11` for persistent musical data, without changing the existing render-part constant.
+- Move the 64-step pattern and persistent patch/mixer/EQ/MIDI state into a versioned track record that can be stored compactly.
+- Keep audio-only voice, envelope, arp and insert runtime out of persistent records.
+- Add host tests for eleven independent patterns, parameters, engine selections, EQ values and MIDI channels.
+
+### A2 — audio runtime allocation
+- Replace the fixed full-size `eng_mem[NPART]` assumption with a bounded allocator based on the actual `engine_t.mem` size and lifetime.
+- Measure each engine's true state requirement, alignment, simultaneous-instance requirements and tail lifetime.
+- Prove two tracks using the same engine never share mutable state.
+- Prove different engine families can coexist without memory aliasing.
+- Establish deterministic allocation failure behaviour and voice-stealing priority; no audio-ISR heap allocation.
+
+### A3 — scheduler and voices
+- Make all eleven sequencers advance from the common transport, including muted/inaudible tracks where required by recording/automation semantics.
+- Schedule eligible tracks into bounded audio runtime slots; preserve note-offs, tails, per-track EQ and effects.
+- Retain and test the eight-voice global cap initially. Measure worst-case simultaneous track load and expose fair, deterministic voice allocation.
+- Add tests with 8 and 11 tracks armed, dense 64-step patterns, ratchets, probability, conditions, microtiming and external MIDI clock.
+
+### A4 — storage migration
+- Keep FUN1–FUN10 readers frozen. Do not enlarge FUN10 in place.
+- Define a new format and a storage strategy that respects the 3,840-byte object limit and flash-sector allocation.
+- Old four-track projects must load losslessly into tracks 1–4, with tracks 5–11 initialized empty.
+- Test checksum failures, truncation, power loss, backup/restore and round trips for all eleven tracks.
+- Confirm whether multiple storage objects or compressed pattern/patch records are needed before choosing the final layout.
+
+### A5 — controls and release
+- Inventory and adapt every UI/MIDI/automation/chain path before enabling 11-track selection.
+- Preserve the agreed FM-1 control gestures and ordinary keyboard playing; no nonexistent hardware controls.
+- Test all 11 track identities on the real key matrix and screen.
+- Run host regressions, target build, target memory/CPU/stack audits, recovery package checks and physical hardware validation. The installer must come from the exact tested commit.
+
+## Current CI result for commit 3cc1fef
+
+The target firmware build and recovery-package validation completed successfully. The host regression job failed for a specific golden-file reason:
+
+- 310 existing renders: 0 changed, 0 gone.
+- 8 additional renders are now generated but are not yet listed in `tests/golden.txt`; the regression correctly exits non-zero until their hashes are reviewed and added.
+- Health checks: 0 failures.
+- Voice/routing checks: 0 failures.
+- The CI Linux host has no `proc_pid_rusage` instruction counter, so host instruction-based CPU budgets were not checked in that run. The separate target disassembly audit remains necessary.
+- The initial pinned SDK fetch attempt retried, but the SDK was subsequently obtained and the firmware build completed; this was not the final cause of the failed job.
+
+Do not set `GOLDEN_UPDATE=1` blindly. First identify and review the eight new render cases, then regenerate their hashes on a supported host and commit the reviewed golden additions. A new preset being present is not by itself proof that its sound is correct.
+
+## Gate
+
+No 8–11-track firmware claim, Gold publication, or physical flash until A1–A5, the reviewed golden additions, target resource budgets, recovery checks and physical FM-1 validation pass.
