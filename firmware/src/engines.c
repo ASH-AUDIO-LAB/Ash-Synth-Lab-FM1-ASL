@@ -17,12 +17,17 @@
 #else
 #define ENG_MEM_PART 12888u
 #endif
+/* Engine state is allocated by actual engine size, not by reserving the largest
+ * possible engine block for every track. This keeps eleven light/medium tracks
+ * affordable; heavy PHYS/ADPCM engines compete for the bounded shared pool. */
+#define ENG_MEM_POOL_SIZE 16384u
 static union {
     uint64_t align;
-    uint8_t b[ENG_MEM_PART];
-} eng_mem[NPART] __attribute__((section(".pool")));
-static uint8_t eng_mem_owner[NPART];       /* engine index + 1 whose state is in the region, 0 = none (zeros) */
-#define ENG_MEM(p) ((void *)eng_mem[p].b)  /* part p's region (p < NPART) */
+    uint8_t b[ENG_MEM_POOL_SIZE];
+} eng_mem_pool __attribute__((section(".pool")));
+static uint16_t eng_mem_offset[NPART], eng_mem_size[NPART];
+static uint8_t eng_mem_owner[NPART];       /* engine index + 1 whose state owns this block; 0 = free */
+#define ENG_MEM(p) ((void *)(eng_mem_pool.b + eng_mem_offset[p]))
 #define ENG_MEM_FITS(name, size) _Static_assert((size) <= ENG_MEM_PART, name " state over ENG_MEM_PART")
 
 #include "../engines/src/eng_analog.c"   /* Felucca-Engines (MIT): ANALOG LOFI TRIO WHEEL NOISE */
@@ -544,20 +549,56 @@ static inline uint32_t eng_idx(uint32_t e) { return e < NENGINES ? e : 0u; }
 /* part t's engine memory goes to its engine (t->engine; voice.c engine_block, once a block: on a switch, after
  * the old engine's fade, before any note on the new one): zeroed (its engine_t.mem bytes) when another
  * engine's state is in it. An engine without memory leaves it as it is: a switch back finds its state. */
-static void eng_mem_claim(const track_t *t)
+static uint32_t eng_mem_find(uint32_t need, uint32_t skip)
 {
-    uint32_t p = (uint32_t)(t - trk), e, k, n;
+    uint32_t off = 0u, i, next, end;
+    while (off + need <= ENG_MEM_POOL_SIZE) {
+        next = ENG_MEM_POOL_SIZE;
+        end = ENG_MEM_POOL_SIZE;
+        for (i = 0; i < NPART; ++i)
+            if (i != skip && eng_mem_size[i] && eng_mem_offset[i] >= off &&
+                eng_mem_offset[i] < next) {
+                next = eng_mem_offset[i];
+                end = next + eng_mem_size[i];
+            }
+        if (next - off >= need)
+            return off;
+        if (next == ENG_MEM_POOL_SIZE || end <= off)
+            break;
+        off = end;
+    }
+    return UINT32_MAX;
+}
+static void eng_mem_claim(track_t *t)
+{
+    uint32_t p = (uint32_t)(t - trk), e, n, off, k;
     uint32_t *w;
     if (p >= NPART)
         return;
     e = eng_idx(t->engine);
     n = ENGINES[e]->mem;
-    if (!n || eng_mem_owner[p] == e + 1u)
+    if (eng_mem_owner[p] == e + 1u && eng_mem_size[p] >= n)
         return;
-    w = (uint32_t *)ENG_MEM(p);
-    for (k = 0; k < (n + 3u) / 4u; k++)
-        w[k] = 0;
+    /* The old engine has completed its fade before this call; its state can be
+     * released. Reclaiming it also prevents fragmentation across engine changes. */
+    eng_mem_size[p] = 0u;
+    eng_mem_owner[p] = 0u;
+    if (!n)
+        return;
+    off = eng_mem_find(n, p);
+    if (off == UINT32_MAX) {
+        /* Do not let an engine dereference unallocated state. Fall back to the
+         * memory-free ANALOG engine rather than corrupting adjacent pool data. */
+        t->engine = 0u;
+        t->eng_req = 0u;
+        return;
+    }
+    eng_mem_offset[p] = (uint16_t)off;
+    eng_mem_size[p] = (uint16_t)n;
     eng_mem_owner[p] = (uint8_t)(e + 1u);
+    w = (uint32_t *)ENG_MEM(p);
+    for (k = 0; k < (n + 3u) / 4u; ++k)
+        w[k] = 0u;
 }
 
 /* the sample source a track's sound plays that has no data (SAMPLE's SET, GRAIN's SRC, SLICE's SRC: an empty or
