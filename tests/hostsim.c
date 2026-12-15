@@ -383,13 +383,15 @@ static double tracks_cost(const uint8_t parts[NPART][3], uint32_t *busy_max)
 }
 
 /* stealing across parts must not click: three parts of plain sines (smooth: the largest sample
- * step is set by the pitches), 7 + 1 notes fill the budget, then notes on parts 2 and 3 take held
- * voices of part 1 (and part 2). Each taken voice fades over one block. Compares the largest sample
+ * step is set by the pitches), 4 + 4 + 3 notes fill the eleven-voice budget, then four new parts
+ * take held voices. Each taken voice fades over one block. Compares the largest sample
  * step around each take with the largest one in the 0.25 s before it; a hard cut would be several
  * times larger. Writes DIR/steal.wav. */
 static int steal_test(const char *dir)
 {
-    static const uint8_t N1[7] = {48, 52, 55, 59, 62, 65, 69};
+    static const uint8_t N1[4] = {48, 52, 55, 59};
+    static const uint8_t N2[4] = {60, 64, 67, 71};
+    static const uint8_t N3[3] = {72, 76, 79};
     const uint32_t frames = 4u * FS;
     char path[512];
     FILE *w;
@@ -418,13 +420,17 @@ static int steal_test(const char *dir)
         int32_t o[2 * CTL];
         uint32_t ms = f * 1000u / FS, k0 = voice_kills;
         if (f == 0)
-            for (i = 0; i < 7u; i++)
+            for (i = 0; i < 4u; i++)
                 trk_note_on(&trk[0], N1[i], 90);
         if (f == FS / 2u / CTL * CTL)
-            trk_note_on(&trk[1], 74, 90);          /* 8: the budget is full */
-        if (ms >= 1000u && ms % 500u == 0u && f % (FS / 2u) < CTL && ms < 3500u) {
-            p = ms / 500u % 2u ? 1u : 2u;          /* parts 2, 3 in turn: each takes a voice */
-            trk_note_on(&trk[p], 76u + ms / 250u, 90);
+            for (i = 0; i < 4u; i++)
+                trk_note_on(&trk[1], N2[i], 90);
+        if (f == FS / CTL * CTL)
+            for (i = 0; i < 3u; i++)
+                trk_note_on(&trk[2], N3[i], 90);  /* 4 + 4 + 3: all eleven voices */
+        if (ms >= 1500u && ms % 500u == 0u && f % (FS / 2u) < CTL && ms < 3500u) {
+            p = 3u + (ms / 500u - 3u);            /* four fresh parts each take one held voice */
+            trk_note_on(&trk[p], 80u + ms / 250u, 90);
         }
         mix_block(o, CTL);
         if (voice_kills != k0 && nev < 6u)
