@@ -1025,6 +1025,7 @@ static void asl_midi_tracks_reset(void)
         asl_midi_phase[i] = 0u;
         asl_track_bank.track[i].step_index = 0u;
         asl_track_bank.track[i].last_step = 0u;
+        asl_track_bank.track[i].loop_count = 0u;
         asl_track_bank.track[i].clock_phase = 0u;
     }
 }
@@ -1037,7 +1038,7 @@ static void asl_midi_track_step(uint32_t id, uint32_t period)
     if (idx >= NSTEP) idx = 0u;
     t->last_step = (uint8_t)idx;
     t->step_index = (uint8_t)((idx + 1u) % (t->length ? t->length : NSTEP));
-    if (!t->step_index) ++t->loop_count;
+    if (!t->step_index) t->loop_count = (uint16_t)((t->loop_count + 1u) % 12u);
     s = &t->step[idx];
     if ((t->flags & ASL_TRACK_MUTE) || s->time == ST_REST || (s->time == ST_NOTE && !s->n)) {
         asl_midi_track_off(id);
