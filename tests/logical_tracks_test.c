@@ -13,6 +13,14 @@ int main(void)
     uint32_t i;
     asl_tracks_init(&bank);
     if (!asl_tracks_valid(&bank) || bank.count != 11u) return 1;
+    /* MIDI selector wraps across tracks 5..11 for single and burst encoder deltas. */
+    if (asl_midi_track_wrap(4u, 0) != 4u ||
+        asl_midi_track_wrap(4u, -1) != 10u ||
+        asl_midi_track_wrap(10u, 1) != 4u ||
+        asl_midi_track_wrap(7u, 8) != 8u ||
+        asl_midi_track_wrap(7u, -8) != 6u ||
+        asl_midi_track_wrap(10u, 1000000) != 8u ||
+        asl_midi_track_wrap(4u, -1000000) != 8u) return 26;
     for (i = 0; i < ASL_NTRACK; ++i) {
         const asl_logical_track_t *t = asl_track_get_const(&bank, i);
         if (!t || t->length != 64u || t->generation != 1u ||
