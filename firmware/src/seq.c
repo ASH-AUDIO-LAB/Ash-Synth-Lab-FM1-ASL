@@ -1016,13 +1016,9 @@ void asl_midi_track_length_delta(int32_t delta)
 
 void asl_midi_track_select_delta(int32_t delta)
 {
-    int32_t offset;
-    int32_t index;
     if (!delta) return;
     /* Seven MIDI tracks wrap in either direction; reduce large encoder bursts safely. */
-    offset = delta % 7;
-    index = ((int32_t)asl_midi_selected - 4 + offset + 7) % 7;
-    asl_midi_selected = (uint8_t)(4 + index);
+    asl_midi_selected = (uint8_t)asl_midi_track_wrap(asl_midi_selected, delta);
     asl_midi_edit_active = 1u;
 }
 
