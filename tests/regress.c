@@ -840,7 +840,7 @@ static int chk_mode_release(char *msg, uint32_t n)
             cases++;
         }
     }
-    snprintf(msg, n, "%u cases: all 16 VCE pairs, both key-up orders and caps 8 / 4; no stale fallback, "
+    snprintf(msg, n, "%u cases: all 16 VCE pairs, both key-up orders, engine poly caps clamped to four; no stale fallback, "
              "MONO / LEGATO / UNISON priority leads and fallback preserved", cases);
     return !bad;
 }
