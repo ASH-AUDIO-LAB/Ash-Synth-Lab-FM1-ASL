@@ -9,7 +9,7 @@
 
 /* ------------------------------------------------------------ sizes --- */
 #define NVOICE 8                 /* global sounding-voice budget shared by all eleven audio tracks */
-#define NVOICE_PART 4u            /* per-track slots; global budget remains eight voices total */
+#define NVOICE_PART NVOICE       /* per-track voice slots; structures live in .pool, active budget remains eight */
 #define NPART 11                 /* ASL: eleven independently rendered audio parts */
 #define NTRK NPART               /* every musical track is a real audio part; no MIDI-only track bank */
 #define NTRK_LEGACY 4u            /* frozen project formats FUN1..FUN10 stored four tracks */
@@ -262,7 +262,7 @@ typedef struct track {
     uint8_t engine, preset;      /* engine: what the audio ISR renders */
     uint8_t eng_req;             /* engine the UI asked for (the ISR switches at a block start) */
     uint8_t user;                /* user preset slot + 1 the sound came from (UI), 0 = none */
-    voice_t v[NVOICE_PART];
+    voice_t *v;                 /* per-track voice slots: backed by trk_voice_pool in .pool */
     /* LFO */
     uint32_t lfo_ph;
     int32_t lfo_val;             /* Q15 */
@@ -366,7 +366,14 @@ typedef struct {
 #define MCH_OFF 17u
 #define MCH_N 18u                    /* channels 1..16, OMNI, OFF */
 
-static track_t trk[NTRK];        /* current four-part runtime; not yet the 8–11-track Gold model */
+static track_t trk[NTRK];        /* eleven real audio parts */
+static voice_t trk_voice_pool[NPART][NVOICE_PART] __attribute__((section(".pool")));
+static void trk_voice_bind(void)
+{
+    uint32_t i;
+    for (i = 0; i < NPART; ++i)
+        trk[i].v = trk_voice_pool[i];
+}
 static song_t song;
 #define TSEL (&trk[song.sel])    /* the selected track */
 /* MIDI IN TRACK: track i's channel 0..15, MCH_OMNI or MCH_OFF (song.mch), and set */
