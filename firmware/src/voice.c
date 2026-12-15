@@ -395,7 +395,7 @@ static void mono_remove(track_t *t, uint32_t note)
 static void trk_note_on(track_t *t, uint32_t note, uint32_t vel)
 {
     uint32_t any = 0, i, mode = trk_vmode(t);
-    if (t->p[P_MUTE])
+    if (t->p[P_MUTE] || asl_audio_track_solo_muted((uint32_t)(t - trk)))
         return;
     if (t->xf_on || t->eng_req != t->engine) {          /* engine switch under way: after the fade */
         for (i = 0; i < t->xp_n && t->xp_note[i] != note; i++)
@@ -765,5 +765,7 @@ static uint32_t track_render(track_t *t, int32_t *out, uint32_t n)
             t->p[P_E0 + i] = pe_new[i];
         t->xf--;
     }
+    if (asl_audio_track_solo_muted(ti))
+        for (i = 0; i < n; ++i) out[i] = 0;
     return nr;
 }
