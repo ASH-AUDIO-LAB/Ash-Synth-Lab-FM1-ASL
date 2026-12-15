@@ -972,6 +972,24 @@ uint32_t asl_midi_track_length(void)
     if (!asl_tracks_valid(&asl_track_bank)) asl_tracks_init(&asl_track_bank);
     return asl_track_bank.track[asl_midi_selected].length;
 }
+uint32_t asl_midi_track_swing(void)
+{
+    if (!asl_tracks_valid(&asl_track_bank)) asl_tracks_init(&asl_track_bank);
+    return asl_track_bank.track[asl_midi_selected].swing;
+}
+
+void asl_midi_track_swing_delta(int32_t delta)
+{
+    asl_logical_track_t *t;
+    int32_t value;
+    if (!asl_tracks_valid(&asl_track_bank)) asl_tracks_init(&asl_track_bank);
+    t = &asl_track_bank.track[asl_midi_selected];
+    value = (int32_t)t->swing + delta;
+    if (value < 0) value = 0;
+    if (value > 100) value = 100;
+    t->swing = (uint8_t)value;
+}
+
 uint32_t asl_midi_track_channel(void)
 {
     if (!asl_tracks_valid(&asl_track_bank)) asl_tracks_init(&asl_track_bank);
