@@ -2015,7 +2015,19 @@ static void ui_input(void)
         case B_FX:                                      /* the layers' buttons: ui_layer.c */
         case B_GLO:
         case B_SCL:
+            break;
         case B_EDIT:
+            if (glo && asl_midi_track_editing() != 0xFFFFFFFFu) {
+                asl_midi_track_mute_toggle();
+                ui_message(asl_midi_track_mute() ? "MIDI MUTE ON" : "MIDI MUTE OFF");
+            }
+            break;
+        case B_FX:
+            if (glo && asl_midi_track_editing() != 0xFFFFFFFFu) {
+                asl_midi_track_solo_toggle();
+                ui_message(asl_midi_track_solo() ? "MIDI SOLO ON" : "MIDI SOLO OFF");
+            }
+            break;
         case B_HOME:
             break;
         case B_OCTDN:
