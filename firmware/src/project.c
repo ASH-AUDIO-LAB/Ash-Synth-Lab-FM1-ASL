@@ -897,6 +897,7 @@ static void proj_steps(step_t *s)            /* a loaded sequence stays inside i
     }
 }
 
+static void proj_bound(project_t *q);
 #define PROJ_EXT_MAGIC 0x32534C41u /* "ASL2": tracks 5..11, full audio state */
 static uint32_t proj_tracks_pack(const project_t *q, uint8_t *b, uint32_t cap)
 {
