@@ -166,7 +166,7 @@ static uint32_t busy_now(void)                   /* sounding voices of the parts
 {
     uint32_t p, i, n = 0;
     for (p = 0; p < NPART; p++)
-        for (i = 0; i < NVOICE; i++)
+        for (i = 0; i < NVOICE_PART; i++)
             n += trk[p].v[i].active;
     return n;
 }
@@ -187,7 +187,7 @@ static void drum_hit(uint32_t k)
 static uint32_t started_since(const track_t *t, uint32_t a0)
 {
     uint32_t i, n = 0;
-    for (i = 0; i < NVOICE; i++)
+    for (i = 0; i < NVOICE_PART; i++)
         n += t->v[i].active && t->v[i].age > a0;
     return n;
 }
@@ -518,7 +518,7 @@ static int xfade_test(const char *dir)
             }
         if (f == sw[3] + FS / 50u / CTL * CTL) {
             uint32_t v;
-            for (v = 0; v < NVOICE; v++)
+            for (v = 0; v < NVOICE_PART; v++)
                 late_ok |= t->v[v].active && t->v[v].note == 60u && t->v[v].gate;
             late_ok = late_ok && t->engine == to[3];
             trk_note_off(t, 60);
@@ -665,7 +665,7 @@ static int rec_test(void)
 static int trs_held(const track_t *t, uint32_t note)
 {
     uint32_t v;
-    for (v = 0; v < NVOICE; v++)
+    for (v = 0; v < NVOICE_PART; v++)
         if (t->v[v].active && t->v[v].gate && t->v[v].note == note)
             return 1;
     return 0;
@@ -976,7 +976,7 @@ int main(int argc, char **argv)
         {   /* VOICES=1: report the most voices active at once (engine voice caps) */
             static uint32_t vmax, hi;
             uint32_t k, a = 0;
-            for (k = 0; k < NVOICE; k++)
+            for (k = 0; k < NVOICE_PART; k++)
                 if (inst.v[k].active) {
                     a++;
                     hi |= 1u << k;
