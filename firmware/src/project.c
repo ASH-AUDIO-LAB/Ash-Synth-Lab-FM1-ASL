@@ -1080,6 +1080,7 @@ static void project_capture(project_t *p)
 /* the music as it is now -> slot, named `name` (0: the current name; "" none); 0 saved, nonzero refused or failed.
  * The current name becomes the saved one */
 static void proj_kept_now(void);
+static int project_used(uint32_t slot);
 static int project_save_as(uint32_t slot, const char *name)
 {
     project_t *p = &proj_scratch;
