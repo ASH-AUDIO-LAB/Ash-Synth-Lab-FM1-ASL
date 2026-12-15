@@ -209,6 +209,8 @@ mkdir -p "$OUT"
 HALI="-Ifirmware/hal -Ifirmware/bsp/chip -Ifirmware/bsp/boards/fm1 -Ifirmware/src"   # (src: uac_fir.h, which bsp/chip/usb.c includes)
 CC="${CC:-cc} -O1 -Wall -Wno-unused-function $HALI"
 fail=0
+$CC -O2 -w -o "$OUT/logical_tracks_test" tests/logical_tracks_test.c
+run "ASH SYNTH LAB: eleven independent logical 64-step tracks (no audio-slot allocation)" "$OUT/logical_tracks_test"
 run() {
     echo "== $1"
     shift
