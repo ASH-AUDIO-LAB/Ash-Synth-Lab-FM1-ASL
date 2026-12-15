@@ -62,7 +62,15 @@ int main(void)
     if (asl_track_swing_step_len(100u, 0u, 0, 100) != 140u ||
         asl_track_swing_step_len(100u, 1u, 0, 100) != 60u ||
         asl_track_swing_step_len(100u, 0u, 20, 20) != 116u ||
-        asl_track_swing_step_len(100u, 1u, -100, -100) != 100u) return 25;
+        asl_track_swing_step_len(100u, 1u, -100, -100) != 100u ||
+        /* Every adjacent pair must preserve exactly two base periods. */
+        asl_track_swing_step_len(384u, 0u, 100, 100) +
+        asl_track_swing_step_len(384u, 1u, 100, 100) != 768u ||
+        asl_track_swing_step_len(384u, 0u, 35, 65) +
+        asl_track_swing_step_len(384u, 1u, 35, 65) != 768u ||
+        /* Negative inputs clamp to straight timing; excessive positive inputs cap at 100. */
+        asl_track_swing_step_len(384u, 0u, -100, -100) != 384u ||
+        asl_track_swing_step_len(384u, 1u, 1000, 1000) != 231u) return 25;
     /* Conditions share the resident sequencer's exact loop and FILL semantics. */
     {
         step_t c;
