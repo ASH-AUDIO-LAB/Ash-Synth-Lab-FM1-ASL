@@ -957,6 +957,8 @@ void asl_midi_track_channel_delta(int32_t delta)
     int32_t n;
     if (!asl_tracks_valid(&asl_track_bank)) asl_tracks_init(&asl_track_bank);
     t = &asl_track_bank.track[asl_midi_selected];
+    /* Release on the old channel before changing it, preventing stuck notes. */
+    asl_midi_track_off(asl_midi_selected);
     n = ((int32_t)t->midi_channel + delta) % 16;
     if (n < 0) n += 16;
     t->midi_channel = (uint8_t)n;
