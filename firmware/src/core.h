@@ -9,9 +9,9 @@
 #include <stdint.h>
 
 /* ------------------------------------------------------------ sizes --- */
-#define NVOICE 8                 /* voices per part, and the budget shared by all parts */
-#define NPART 4                  /* current rendered audio parts; do not raise without the runtime/memory redesign */
-#define NTRK NPART               /* current track baseline; 8–11 musical tracks require decoupling NTRK from NPART */
+#define NVOICE 8                 /* global sounding-voice budget shared by all eleven audio tracks */
+#define NPART 11                 /* ASL: eleven independently rendered audio parts */
+#define NTRK NPART               /* every musical track is a real audio part; no MIDI-only track bank */
 #define NSTEP 64
 #define HALF_FRAMES 128          /* I2S half buffer: 2.9 ms at 44.1 kHz (a key waits 0..1 half, then plays 1 half later) */
 #ifndef FELUCCA_SLICE
