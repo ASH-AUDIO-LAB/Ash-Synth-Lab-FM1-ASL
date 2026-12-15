@@ -160,6 +160,19 @@ static inline uint16_t asl_midi_tracks_solo_mask(const asl_logical_track_bank_t 
     return mask;
 }
 
+/* Compatibility/test helper: solo bits across the complete logical bank. */
+static inline uint16_t asl_tracks_solo_mask(const asl_logical_track_bank_t *bank)
+{
+    uint16_t mask = 0u;
+    uint32_t i;
+    if (!asl_tracks_valid(bank)) return 0u;
+    for (i = 0u; i < ASL_NTRACK; ++i)
+        if ((bank->track[i].flags & (ASL_TRACK_ENABLED | ASL_TRACK_SOLO)) ==
+            (ASL_TRACK_ENABLED | ASL_TRACK_SOLO))
+            mask |= (uint16_t)(1u << i);
+    return mask;
+}
+
 /* Advance all enabled logical tracks on one incoming master-clock pulse.
  * division is the number of master pulses per logical step (1..255); muted tracks
  * continue advancing so unmute never loses phase. The returned bitmask identifies
