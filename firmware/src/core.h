@@ -10,6 +10,7 @@
 
 /* ------------------------------------------------------------ sizes --- */
 #define NVOICE 8                 /* global sounding-voice budget shared by all eleven audio tracks */
+#define NVOICE_PART 4u            /* per-track slots; global budget remains eight voices total */
 #define NPART 11                 /* ASL: eleven independently rendered audio parts */
 #define NTRK NPART               /* every musical track is a real audio part; no MIDI-only track bank */
 #define NTRK_LEGACY 4u            /* frozen project formats FUN1..FUN10 stored four tracks */
@@ -262,7 +263,7 @@ typedef struct track {
     uint8_t engine, preset;      /* engine: what the audio ISR renders */
     uint8_t eng_req;             /* engine the UI asked for (the ISR switches at a block start) */
     uint8_t user;                /* user preset slot + 1 the sound came from (UI), 0 = none */
-    voice_t v[NVOICE];
+    voice_t v[NVOICE_PART];
     /* LFO */
     uint32_t lfo_ph;
     int32_t lfo_val;             /* Q15 */
