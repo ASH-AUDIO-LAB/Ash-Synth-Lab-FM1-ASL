@@ -948,6 +948,7 @@ static uint32_t asl_midi_phase[ASL_NTRACK];
 static uint32_t asl_midi_off[ASL_NTRACK];
 static uint8_t asl_midi_notes[ASL_NTRACK][4];
 static uint8_t asl_midi_note_count[ASL_NTRACK];
+static volatile uint8_t seq_fill;
 static uint8_t asl_midi_edit_active;
 static uint8_t asl_midi_selected = 4u;
 
@@ -1036,12 +1037,16 @@ static void asl_midi_track_step(uint32_t id, uint32_t period)
     if (idx >= NSTEP) idx = 0u;
     t->last_step = (uint8_t)idx;
     t->step_index = (uint8_t)((idx + 1u) % (t->length ? t->length : NSTEP));
+    if (!t->step_index) ++t->loop_count;
     s = &t->step[idx];
     if ((t->flags & ASL_TRACK_MUTE) || s->time == ST_REST || (s->time == ST_NOTE && !s->n)) {
         asl_midi_track_off(id);
         return;
     }
-    if (s->probability && s->probability <= 100u && rng() % 100u >= s->probability) {
+    /* Keep resident sequencer semantics: 0=100%, 101=silent, 102..112=conditions. */
+    if ((s->probability == 101u) ||
+        (s->probability >= COND_FIRST && !asl_track_condition_pass(t, s, seq_fill)) ||
+        (s->probability > 0u && s->probability <= 100u && rng() % 100u >= s->probability)) {
         asl_midi_track_off(id);
         return;
     }
@@ -1195,7 +1200,7 @@ static void seq_stop(void)
  * (seq_play): a step whose condition fails plays as a failed roll (nothing, none of its locks). Every step with no
  * condition (every older pattern) plays as before, its roll untouched */
 #define COND_LOOPS 12u
-static volatile uint8_t seq_fill;
+
 static const uint8_t COND_A[9] = {1, 2, 1, 2, 3, 1, 2, 3, 4}, COND_B[9] = {2, 2, 3, 3, 3, 4, 4, 4, 4};
 static __attribute__((noinline)) int seq_cond_miss(const track_t *t, const step_t *s, uint32_t idx)
 {

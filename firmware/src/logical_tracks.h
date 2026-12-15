@@ -31,6 +31,7 @@ typedef struct {
     uint8_t clock_phase;          /* per-track master-clock divider accumulator */
     uint8_t step_index;           /* next independent 0..length-1 sequencer cursor */
     uint8_t last_step;            /* step boundary most recently emitted by the logical clock */
+    uint16_t loop_count;          /* completed pattern cycles, for 1:2..4:4 conditions */
     uint32_t generation;          /* incremented whenever identity is rebound */
     step_t step[NSTEP];           /* independent 64-step musical pattern */
 } asl_logical_track_t;
@@ -66,6 +67,7 @@ static inline void asl_tracks_init(asl_logical_track_bank_t *bank)
         track->clock_phase = 0u;
         track->step_index = 0u;
         track->last_step = 0u;
+        track->loop_count = 0u;
         track->generation = 1u;
         for (s = 0; s < NSTEP; ++s)
             track->step[s].time = ST_REST;
@@ -148,6 +150,22 @@ static inline uint16_t asl_tracks_clock_tick(asl_logical_track_bank_t *bank)
         }
     }
     return due;
+}
+
+/* Match the sequencer's 1:2..4:4 / FILL / !FILL conditions for a logical track. */
+static inline int asl_track_condition_pass(const asl_logical_track_t *track,
+                                           const step_t *step, uint8_t fill)
+{
+    static const uint8_t a[9] = {1u, 2u, 1u, 2u, 3u, 1u, 2u, 3u, 4u};
+    static const uint8_t b[9] = {2u, 2u, 3u, 3u, 3u, 4u, 4u, 4u, 4u};
+    uint32_t c;
+    if (!track || !step) return 0;
+    c = step_cond(step);
+    if (!c) return 1;
+    if (c == COND_FILL) return fill != 0u;
+    if (c == COND_NFILL) return fill == 0u;
+    if (c > 9u) return 0;
+    return (track->loop_count % b[c - 1u]) == (uint32_t)(a[c - 1u] - 1u);
 }
 
 static inline const step_t *asl_track_current_step(const asl_logical_track_bank_t *bank,

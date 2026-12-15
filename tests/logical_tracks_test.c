@@ -58,6 +58,22 @@ int main(void)
         due = asl_tracks_clock_tick(&bank);
         if (due & (1u << 10)) return 20;
     }
+    /* Conditions share the resident sequencer's exact loop and FILL semantics. */
+    {
+        step_t c;
+        memset(&c, 0, sizeof c);
+        c.probability = COND_FIRST; /* 1:2 */
+        asl_track_get(&bank, 0u)->loop_count = 0u;
+        if (!asl_track_condition_pass(asl_track_get_const(&bank, 0u), &c, 0u)) return 21;
+        asl_track_get(&bank, 0u)->loop_count = 1u;
+        if (asl_track_condition_pass(asl_track_get_const(&bank, 0u), &c, 0u)) return 22;
+        c.probability = COND_FIRST + COND_FILL - 1u;
+        if (asl_track_condition_pass(asl_track_get_const(&bank, 0u), &c, 0u) ||
+            !asl_track_condition_pass(asl_track_get_const(&bank, 0u), &c, 1u)) return 23;
+        c.probability = COND_FIRST + COND_NFILL - 1u;
+        if (!asl_track_condition_pass(asl_track_get_const(&bank, 0u), &c, 0u) ||
+            asl_track_condition_pass(asl_track_get_const(&bank, 0u), &c, 1u)) return 24;
+    }
     bank.count = 4u;
     if (asl_tracks_valid(&bank)) return 8;
     puts("ASL logical tracks: 11 independent 64-step banks, EQ/mixer/MIDI metadata, eleven independent clock cursors, four-slot leases and stale-event guards OK");
