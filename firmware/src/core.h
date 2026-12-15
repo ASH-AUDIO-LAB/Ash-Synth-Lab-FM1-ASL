@@ -408,6 +408,7 @@ void seq_record_modes_reset(void);
 int seq_step_recording(void);
 /* ASH SYNTH LAB logical-track editing API (IDs 0..10; IDs 4..10 currently emit MIDI). */
 step_t *asl_logical_track_step(uint32_t track, uint32_t step);
+uint32_t asl_audio_track_solo_muted(uint32_t track);
 void asl_midi_track_select_delta(int32_t delta);
 void asl_midi_track_channel_delta(int32_t delta);
 void asl_midi_track_mute_toggle(void);
