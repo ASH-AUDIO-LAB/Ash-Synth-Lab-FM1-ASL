@@ -92,6 +92,21 @@ def tc(tool, *args):
                     if at >= 0:
                         sys.stderr.write("\\n--- " + name + " linker map ---\\n")
                         sys.stderr.write(report[at:at + 24000])
+            obj = OUT / "felucca.o"
+            if obj.exists():
+                symtab = tc("common/bin/objdump", "-t", obj)
+                rows = []
+                for line in symtab.splitlines():
+                    fields = line.split()
+                    if len(fields) >= 6 and fields[-3] in (".bss", ".pool"):
+                        try:
+                            rows.append((int(fields[-2], 16), fields[-1], fields[-3]))
+                        except ValueError:
+                            pass
+                rows.sort(reverse=True)
+                sys.stderr.write("\\n--- largest firmware data symbols ---\\n")
+                for size, name, section in rows[:40]:
+                    sys.stderr.write(f"{section:5s} {size:7d} B {name}\\n")
         raise SystemExit(f"build: {tool} failed")
     if r.stderr.strip():
         sys.stderr.write(r.stderr)
