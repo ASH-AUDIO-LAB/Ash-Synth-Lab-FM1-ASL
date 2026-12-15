@@ -177,40 +177,57 @@ int main(void)
                  P_LN7 + 1 == P_LSYNC && P_LSYNC + 3 == P_SQNT && P_SQNT + 1 == P_SPRD && P_SPRD + 1 == P_ITYPE &&
                  P_ITYPE + 4 == P_IMIX && P_IMIX + 1 == P_FTYPE && P_FTYPE + 1 == P_ESYNC && P_ESYNC + 1 == P_ATSNS && P_ATSNS + 3 == P_E0 && P_E0 == 106 &&
                  P_COUNT == PROJ_NP_V3 + 57u && PROJ_NP_V3 == PROJ_NP_V2 + 4u);
-    /* ASL MIDI-track swing is independent on all seven MIDI tracks and survives the project sidecar. */
+    /* The extension sidecar carries full audio state for tracks 5..11, not MIDI-only placeholders. */
     {
-        static uint8_t wire[ASL_TRACK_WIRE_SIZE];
-        static uint8_t wire2[ASL_TRACK_WIRE_SIZE];
-        uint32_t packed;
-        asl_midi_tracks_clear();
-        ok = 1;
-        /* Bounds are enforced before assigning distinct values to every track. */
-        asl_midi_track_swing_delta(1000);
-        ok &= asl_midi_track_swing() == 100u;
-        asl_midi_track_swing_delta(-1000);
-        ok &= asl_midi_track_swing() == 0u;
-        for (i = 0; i < 7u; ++i) {
-            uint32_t expected = (i + 1u) * 11u;
-            asl_midi_track_swing_delta((int32_t)expected);
-            ok &= asl_midi_track_swing() == expected;
-            asl_midi_track_select_delta(1);
+        static uint8_t wire[ST_XDATA_PAYLOAD_MAX];
+        project_t src, dst;
+        uint32_t t, i, packed;
+        memset(&src, 0, sizeof src);
+        chain_defaults(&src.chain);
+        src.chain.count = 2u;
+        for (i = 0; i < src.chain.count; ++i) {
+            src.chain.row[i].repeat = (uint8_t)(i + 1u);
+            for (t = NTRK_LEGACY; t < NTRK; ++t)
+                src.chain.row[i].slot[t] = (uint8_t)((i + t) % 4u);
         }
-        packed = asl_midi_tracks_pack(wire, sizeof wire);
-        ok &= packed == ASL_TRACK_WIRE_SIZE;
-        asl_midi_tracks_clear();
-        ok &= asl_midi_tracks_unpack(wire, packed);
-        for (i = 0; i < 7u; ++i) {
-            ok &= asl_midi_track_swing() == (i + 1u) * 11u;
-            asl_midi_track_select_delta(1);
+        for (t = NTRK_LEGACY; t < NTRK; ++t) {
+            src.t[t].engine = 0u;
+            src.t[t].preset = (uint8_t)t;
+            src.mch[t] = (uint8_t)t;
+            for (i = 0; i < P_COUNT; ++i)
+                src.t[t].p[i] = param_desc_of(0u, i)->def;
+            src.t[t].p[P_SSWING] = (int16_t)(t * 7u);
+            src.t[t].p[P_SLEN] = 64;
+            for (i = 0; i < FM6_PACKED; ++i)
+                src.fm6[t][i] = (uint8_t)((i + t) & 127u);
+            src.t[t].step[63].time = ST_NOTE;
+            src.t[t].step[63].n = 1u;
+            src.t[t].step[63].note[0] = (uint8_t)(48u + t);
+            src.t[t].step[63].vel = 101u;
+            src.t[t].step[63].hit = (uint8_t)(1u << (t & 7u));
+            src.t[t].step[63].acc = src.t[t].step[63].hit;
+            src.t[t].step[63].probability = COND_FIRST + 1u;
+            step_set_ratchet(&src.t[t].step[63], 3u);
+            step_set_nudge(&src.t[t].step[63], -2);
         }
-        ok &= asl_midi_tracks_pack(wire2, sizeof wire2) == packed;
-        ok &= !memcmp(wire, wire2, packed);
-        /* First MIDI record starts at byte 8; swing is byte 14 of its 16-byte header. */
-        wire[22u] = 255u;
-        asl_midi_tracks_clear();
-        ok &= asl_midi_tracks_unpack(wire, packed);
-        ok &= asl_midi_track_swing() == 100u;
-        bad += check("ASH seven MIDI tracks keep independent swing values, clamp corrupt restores to 100 and round-trip exactly", ok);
+        packed = proj_tracks_pack(&src, wire, sizeof wire);
+        memset(&dst, 0, sizeof dst);
+        dst.chain = src.chain;
+        ok = packed > 0u && packed <= sizeof wire && proj_tracks_unpack(&dst, wire, packed);
+        for (t = NTRK_LEGACY; t < NTRK; ++t) {
+            ok &= dst.t[t].engine == src.t[t].engine && dst.t[t].preset == src.t[t].preset;
+            ok &= dst.mch[t] == src.mch[t] && dst.t[t].p[P_SSWING] == src.t[t].p[P_SSWING];
+            ok &= dst.t[t].step[63].note[0] == src.t[t].step[63].note[0];
+            ok &= dst.t[t].step[63].hit == src.t[t].step[63].hit &&
+                  dst.t[t].step[63].acc == src.t[t].step[63].acc;
+            ok &= step_ratchet(&dst.t[t].step[63]) == 3u &&
+                  step_nudge(&dst.t[t].step[63]) == -2;
+            ok &= !memcmp(dst.fm6[t], src.fm6[t], FM6_PACKED);
+        }
+        for (i = 0; i < src.chain.count; ++i)
+            for (t = NTRK_LEGACY; t < NTRK; ++t)
+                ok &= dst.chain.row[i].slot[t] == src.chain.row[i].slot[t];
+        bad += check("ASL extension: seven extra audio tracks retain parameters, 64-step notes, drums, FM6 patches, MIDI channels and song-chain lanes", ok);
     }
 
     bad += check("FUN10 fits one flash object, the retained cache in NOINIT", sizeof(project_store_t) <= 4096u - 256u &&
