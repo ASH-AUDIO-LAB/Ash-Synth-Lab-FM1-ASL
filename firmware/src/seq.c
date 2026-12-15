@@ -1118,6 +1118,7 @@ static void seq_stop(void)
         trk[i].nd_fired = 0;
     }
     chain_stop();
+    for (i = 4u; i < ASL_NTRACK; ++i) asl_midi_track_off(i);
     motion_end();
 }
 
