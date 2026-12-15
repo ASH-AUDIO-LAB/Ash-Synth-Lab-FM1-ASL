@@ -405,3 +405,8 @@ uint8_t seq_last_note(const track_t *t);
 void seq_set_last_note(const track_t *t, uint8_t note);
 void seq_record_modes_reset(void);
 int seq_step_recording(void);
+/* ASH SYNTH LAB logical-track editing API (IDs 0..10; IDs 4..10 currently emit MIDI). */
+step_t *asl_logical_track_step(uint32_t track, uint32_t step);
+int asl_logical_track_configure(uint32_t track, uint32_t channel, uint32_t length,
+                                uint32_t division, uint32_t gate, uint32_t flags);
+

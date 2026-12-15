@@ -939,11 +939,131 @@ static __attribute__((noinline)) void kt_block(void)
         }
 }
 
+/* ASH SYNTH LAB: logical tracks 5..11 are independent MIDI sequencers. The four
+ * resident synth parts keep their original audio ISR path; these seven tracks use
+ * the same 64-step data model and emit USB/TRS MIDI without allocating audio voices. */
+static asl_logical_track_bank_t asl_track_bank;
+static uint32_t asl_midi_phase[ASL_NTRACK];
+static uint32_t asl_midi_off[ASL_NTRACK];
+static uint8_t asl_midi_notes[ASL_NTRACK][4];
+static uint8_t asl_midi_note_count[ASL_NTRACK];
+
+static void asl_midi_track_off(uint32_t id)
+{
+    uint32_t j, ch;
+    if (id >= ASL_NTRACK) return;
+    ch = asl_track_bank.track[id].midi_channel & 15u;
+    for (j = 0; j < asl_midi_note_count[id]; ++j)
+        midi_out_event(0x08u | (0x80u | ch) << 8 | (uint32_t)asl_midi_notes[id][j] << 16);
+    asl_midi_note_count[id] = 0u;
+    asl_midi_off[id] = 0u;
+}
+
+static void asl_midi_tracks_reset(void)
+{
+    uint32_t i;
+    if (!asl_tracks_valid(&asl_track_bank)) asl_tracks_init(&asl_track_bank);
+    for (i = 4u; i < ASL_NTRACK; ++i) {
+        asl_midi_track_off(i);
+        asl_midi_phase[i] = 0u;
+        asl_track_bank.track[i].step_index = 0u;
+        asl_track_bank.track[i].last_step = 0u;
+        asl_track_bank.track[i].clock_phase = 0u;
+    }
+}
+
+static void asl_midi_track_step(uint32_t id, uint32_t period)
+{
+    asl_logical_track_t *t = &asl_track_bank.track[id];
+    const step_t *s;
+    uint32_t idx = t->step_index, j, ch = t->midi_channel & 15u, vel;
+    if (idx >= NSTEP) idx = 0u;
+    t->last_step = (uint8_t)idx;
+    t->step_index = (uint8_t)((idx + 1u) % (t->length ? t->length : NSTEP));
+    s = &t->step[idx];
+    if ((t->flags & ASL_TRACK_MUTE) || s->time == ST_REST || (s->time == ST_NOTE && !s->n)) {
+        asl_midi_track_off(id);
+        return;
+    }
+    if (s->probability && s->probability <= 100u && rng() % 100u >= s->probability) {
+        asl_midi_track_off(id);
+        return;
+    }
+    if (s->time == ST_TIE) {
+        if (asl_midi_note_count[id]) asl_midi_off[id] += period;
+        return;
+    }
+    asl_midi_track_off(id);
+    vel = (s->flags & SF_ACCENT) ? 127u : (s->vel ? s->vel : 96u);
+    for (j = 0; j < s->n && j < 4u; ++j) {
+        uint32_t note = s->note[j] & 127u;
+        midi_out_event(0x09u | (0x90u | ch) << 8 | note << 16 | vel << 24);
+        asl_midi_notes[id][asl_midi_note_count[id]++] = (uint8_t)note;
+    }
+    if (asl_midi_note_count[id]) {
+        uint32_t gate = t->gate ? t->gate : 100u;
+        if (gate > 127u) gate = 127u;
+        asl_midi_off[id] = period * gate / 128u;
+    }
+}
+
+static void asl_midi_tracks_tick(uint32_t n)
+{
+    uint32_t i;
+    if (!asl_tracks_valid(&asl_track_bank)) asl_tracks_init(&asl_track_bank);
+    for (i = 4u; i < ASL_NTRACK; ++i) {
+        asl_logical_track_t *t = &asl_track_bank.track[i];
+        uint32_t period, div, len, guard = 0u;
+        if (asl_midi_note_count[i]) {
+            if (asl_midi_off[i] <= n) asl_midi_track_off(i);
+            else asl_midi_off[i] -= n;
+        }
+        if (!song.playing || !(t->flags & ASL_TRACK_ENABLED)) continue;
+        len = t->length ? t->length : NSTEP;
+        if (len > NSTEP) len = NSTEP;
+        if (t->step_index >= len) t->step_index = 0u;
+        div = t->division ? t->division : 1u;
+        if (div > 16u) div = 16u;
+        period = div_samples(2) * div;
+        if (!period) continue;
+        asl_midi_phase[i] += n;
+        while (asl_midi_phase[i] >= period && guard++ < 4u) {
+            asl_midi_phase[i] -= period;
+            asl_midi_track_step(i, period);
+        }
+    }
+}
+
+/* UI/editor access to the independent logical pattern bank. */
+step_t *asl_logical_track_step(uint32_t track, uint32_t step)
+{
+    if (!asl_tracks_valid(&asl_track_bank)) asl_tracks_init(&asl_track_bank);
+    return track < ASL_NTRACK && step < NSTEP ? &asl_track_bank.track[track].step[step] : (step_t *)0;
+}
+
+int asl_logical_track_configure(uint32_t track, uint32_t channel, uint32_t length,
+                                uint32_t division, uint32_t gate, uint32_t flags)
+{
+    asl_logical_track_t *t;
+    if (!asl_tracks_valid(&asl_track_bank)) asl_tracks_init(&asl_track_bank);
+    t = asl_track_get(&asl_track_bank, track);
+    if (!t || channel > 15u || length < 1u || length > NSTEP ||
+        division < 1u || division > 16u || gate < 1u || gate > 127u ||
+        (flags & (uint8_t)~(ASL_TRACK_ENABLED | ASL_TRACK_MUTE | ASL_TRACK_SOLO))) return 0;
+    t->midi_channel = (uint8_t)channel;
+    t->length = (uint8_t)length;
+    t->division = (uint8_t)division;
+    t->gate = (uint8_t)gate;
+    t->flags = (uint8_t)flags;
+    return 1;
+}
+
 /* -------------------------------------------------------- sequencer --- */
 static void seq_start(void)
 {
     uint32_t i;
     midi_grid_reset();
+    asl_midi_tracks_reset();
     motion_begin();
     chain_start();
     for (i = 0; i < NTRK; i++) {                   /* every track from its step 0, together */
@@ -1547,6 +1667,7 @@ static void events_block(uint32_t n)
     chain_tick(clock_mode && chain.running ? midi_seq_preview(&trk[chain.clk], seq_n) : seq_n);
     for (i = 0; i < NTRK; i++)
         seq_tick(&trk[i], seq_n);
+    asl_midi_tracks_tick(seq_n);
     if (cin_flush)
         cin_record();
     if (song.playing)
