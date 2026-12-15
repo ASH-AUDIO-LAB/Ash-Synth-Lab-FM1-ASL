@@ -994,7 +994,7 @@ static const char *graph_project_name(uint32_t slot)  /* (after graph_project_us
  * chain_tick counts; a slot not saved, or every track silent: one bar). A short song is stretched over the strip
  * (fitted); a section under SG_MINW gets SG_MINW and the rest is shared out again; when the sections would get under
  * SG_FITBAR px a bar the song scrolls at SG_BAR px a bar, the view following the cursor's section and, playing, the
- * playing one. + ADD's slot (count < CHAIN_ROWS) at the end. Content px: 0 .. the width. Four lanes, T1 at the top */
+ * playing one. + ADD's slot (count < CHAIN_ROWS) at the end. Content px: 0 .. the width. Four visible lanes, selected track centred where possible */
 #define SG_X0 24                                       /* the strip: x 24 .. 234 (the lanes' cushions left of it) */
 #define SG_W 210
 #define SG_Y 3                                         /* the lanes: y 3 .. 88 */
