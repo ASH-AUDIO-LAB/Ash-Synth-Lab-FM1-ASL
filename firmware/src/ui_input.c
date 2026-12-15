@@ -2112,11 +2112,16 @@ static void ui_input(void)
     kq |= lay;
     if (!lay && (s = panel_enc(EN_PRESET)) != 0) {
         if (asl_midi_track_editing() != 0xFFFFFFFFu) {
-            static const char *const len_label[4] = {"MIDI LEN 16", "MIDI LEN 32", "MIDI LEN 48", "MIDI LEN 64"};
-            uint32_t len;
-            asl_midi_track_length_delta(s);
-            len = asl_midi_track_length();
-            ui_message(len_label[len == 16u ? 0u : len == 32u ? 1u : len == 48u ? 2u : 3u]);
+            if (glo) {
+                asl_midi_track_swing_delta(s);
+                ui_message("MIDI SWING");
+            } else {
+                static const char *const len_label[4] = {"MIDI LEN 16", "MIDI LEN 32", "MIDI LEN 48", "MIDI LEN 64"};
+                uint32_t len;
+                asl_midi_track_length_delta(s);
+                len = asl_midi_track_length();
+                ui_message(len_label[len == 16u ? 0u : len == 32u ? 1u : len == 48u ? 2u : 3u]);
+            }
         } else presets_turn(s);
     }
     if (!lay && (s = panel_enc(EN_ALGO)) != 0) {   /* GLO + ALGORITHM selects ASL MIDI tracks 5..11. */
