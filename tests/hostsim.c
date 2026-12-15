@@ -83,6 +83,11 @@ static void host_tracks_init(void)                /* as felucca_init: defaults, 
         for (i = 0; i < NSTEP; i++)
             trk[k].step[i].time = ST_REST;
     }
+    memset(eng_mem_pool.b, 0, sizeof eng_mem_pool.b);
+    memset(eng_mem_offset, 0, sizeof eng_mem_offset);
+    memset(eng_mem_size, 0, sizeof eng_mem_size);
+    memset(eng_mem_owner, 0, sizeof eng_mem_owner);
+    memset((void *)eng_mem_fail, 0, sizeof eng_mem_fail);
     song.master_q12 = 4096;
 }
 
