@@ -7,8 +7,6 @@
 #ifndef ASL_LOGICAL_TRACKS_H
 #define ASL_LOGICAL_TRACKS_H
 
-#include <string.h>
-
 #define ASL_NTRACK 11u
 #define ASL_RENDER_SLOTS 4u       /* current bounded audio engines; logical identities remain eleven */
 #define ASL_RENDER_NONE 0xFFu
@@ -47,9 +45,11 @@ typedef struct {
 /* Initialize only the logical bank; this never allocates or claims an audio part. */
 static inline void asl_tracks_init(asl_logical_track_bank_t *bank)
 {
-    uint32_t t, s;
+    uint32_t t, s, b;
+    uint8_t *raw;
     if (!bank) return;
-    memset(bank, 0, sizeof(*bank));
+    raw = (uint8_t *)bank;
+    for (b = 0; b < sizeof(*bank); ++b) raw[b] = 0u;
     bank->magic = ASL_TRACK_BANK_MAGIC;
     bank->version = 1u;
     bank->count = ASL_NTRACK;
