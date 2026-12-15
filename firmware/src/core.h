@@ -257,7 +257,7 @@ typedef struct {
 } chain_v9_t;
 _Static_assert(sizeof(chain_config_t) == 196u && sizeof(chain_v9_t) == 36u, "runtime 11-track chain / frozen FUN6..FUN9 layout");
 
-typedef struct __attribute__((aligned(16))) track {
+typedef struct track {
     int16_t p[P_COUNT];
     uint8_t engine, preset;      /* engine: what the audio ISR renders */
     uint8_t eng_req;             /* engine the UI asked for (the ISR switches at a block start) */
@@ -321,9 +321,9 @@ typedef struct __attribute__((aligned(16))) track {
     uint8_t lfo_wrap;            /* the LFO's phase wrapped this block: its S&H is drawn after the parts (voice.c) */
     uint32_t esync_k[3];         /* ATK's step, DEC's and REL's coefficient (Q16) this block (voice.c esync_coef) */
     uint8_t spread_on;           /* SPREAD this block (fx.c mix_part, voice.c track_render) */
-    uint8_t rsv_sz[15];          /* (sizeof(track_t) a multiple of 16: below; 1.8's AFTERTOUCH grew it by 14) */
+    uint8_t rsv_sz[27];          /* pointer-backed voice pool: +12 bytes retain 16-byte track stride */
 #else
-    uint8_t rsv_sz[12];          /* (sizeof(track_t) a multiple of 16: below; 1.8's AFTERTOUCH took 2 of it) */
+    uint8_t rsv_sz[24];          /* pointer-backed voice pool: +12 bytes retain 16-byte track stride */
 #endif
     int16_t armp, aholdp;        /* P_AMODE / P_AHOLD as last seen by the ISR */
     /* engine switch (voice.c engine_block): the old engine's voices fade out, then it switches */
