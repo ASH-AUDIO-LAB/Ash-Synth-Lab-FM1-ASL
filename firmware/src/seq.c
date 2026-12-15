@@ -1004,6 +1004,7 @@ void asl_midi_track_select_delta(int32_t delta)
     if (!delta) return;
     v = ((int32_t)asl_track_selected + delta % NTRK + NTRK) % NTRK;
     asl_track_selected = (uint8_t)v;
+    song.sel = (uint8_t)v;
     asl_track_edit_active = 1u;
 }
 uint32_t asl_midi_track_editing(void) { return asl_track_edit_active ? asl_track_selected : 0xFFFFFFFFu; }
