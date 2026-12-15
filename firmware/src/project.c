@@ -297,6 +297,23 @@ static void proj_trk_from_v2(proj_trk_t *d, const proj_trk_v2_t *s)
     proj_trk_from(d, s->p, PROJ_NP_V2, s->engine, s->preset, s->step);
 }
 
+/* Legacy project files carry four instruments; initialise the seven ASL audio
+ * tracks added by the eleven-part runtime without reading beyond old records. */
+static void proj_extra_track_defaults(project_t *q)
+{
+    uint32_t t, i, e;
+    for (t = NTRK_LEGACY; t < NTRK; ++t) {
+        e = trk_def_engine(t);
+        q->t[t].engine = (uint8_t)e;
+        q->t[t].preset = 0u;
+        for (i = 0; i < P_COUNT; ++i)
+            q->t[t].p[i] = param_desc_of(e, i)->def;
+        for (i = 0; i < NSTEP; ++i)
+            q->t[t].step[i].time = ST_REST;
+        memcpy(q->fm6[t], FM6_INIT, FM6_PACKED);
+    }
+}
+
 /* a project written with the GM drum part as track 4 (parts 0) -> track 4 a part (see the top);
  * project_load gives it DRUM's kit (PROJ_DEF_KEEP; the SAMPLE PERC sound until 1.0.2). Idempotent */
 static void proj_drums_to_part(project_t *q)
@@ -424,6 +441,7 @@ static int proj_from_v4(project_t *q, const project_v4_t *v4, int n)
     q->phys = v4->phys;
     for (i = 0; i < NTRK_LEGACY; i++)
         proj_trk_from(&q->t[i], v4->t[i].p, PROJ_NP_V4, v4->t[i].engine, v4->t[i].preset, v4->t[i].step);
+    proj_extra_track_defaults(q);
     q->sum = proj_sum(q);
     proj_drums_to_part(q);
     return 1;
@@ -445,6 +463,7 @@ static int proj_from_v3(project_t *q, const project_v3_t *v3, int n)
     q->parts = v3->parts;
     for (i = 0; i < NTRK_LEGACY; i++)
         proj_trk_from(&q->t[i], v3->t[i].p, PROJ_NP_V3, v3->t[i].engine, v3->t[i].preset, v3->t[i].step);
+    proj_extra_track_defaults(q);
     q->sum = proj_sum(q);
     proj_drums_to_part(q);                     /* (a format 3 of firmware before 1.0: parts 0) */
     return 1;
@@ -464,6 +483,7 @@ static int proj_from_v2(project_t *q, const project_v2_t *v2, int n)
     q->sel = v2->sel;
     for (i = 0; i < NTRK_LEGACY; i++)
         proj_trk_from_v2(&q->t[i], &v2->t[i]);
+    proj_extra_track_defaults(q);
     proj_drums_to_part(q);                     /* (format 2 had the drum track: parts 0) */
     return 1;
 }
@@ -581,6 +601,7 @@ static int proj_import_old(project_t *q, const void *b, int n)
                     q->t[i].step[k].flags &= 3u;       /* (x1: no RATCH then) */
                 }
             }
+            proj_extra_track_defaults(q);
             if (bytes == sizeof *v6) q->chain = c6; else chain_defaults(&q->chain);
             q->sum = proj_sum(q); proj_drums_to_part(q); proj_phys(q);
             /* G_DRLVL / G_DRREV were inert in every project written before Filter Delay.
