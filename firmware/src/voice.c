@@ -134,7 +134,7 @@ static uint32_t voices_busy(void)                       /* sounding voices of al
 static uint32_t lowest_held(const track_t *t)           /* index of the lowest held note (the bass), NVOICE = none */
 {
     uint32_t i, low = NVOICE_PART;
-    for (i = 0; i < NVOICE; i++)
+    for (i = 0; i < NVOICE_PART; i++)
         if (t->v[i].active && t->v[i].gate && (low == NVOICE_PART || t->v[i].note < t->v[low].note))
             low = i;
     return low;
@@ -152,7 +152,7 @@ static uint32_t voice_victim(const track_t *self, int soft, track_t **pp)
         uint32_t low = mode == V_POLY ? lowest_held(t) : NVOICE_PART;
         if (soft && t == self)
             continue;
-        for (i = 0; i < NVOICE; i++) {
+        for (i = 0; i < NVOICE_PART; i++) {
             const voice_t *v = &t->v[i];
             uint32_t c;
             if (!v->active || v->stage == 4u)
@@ -408,7 +408,7 @@ static void trk_note_on(track_t *t, uint32_t note, uint32_t vel)
         return;
     }
     vel = mod_note(t, note, vel);                       /* the matrix's VEL / KEY / RAND (1.5.6: VEL as a destination) */
-    for (i = 0; i < NVOICE; i++)
+    for (i = 0; i < NVOICE_PART; i++)
         any |= t->v[i].gate;
     if (!any) {                                        /* fresh phrase: LFO retrigger (TRIG NOTE) and fade */
         if (!t->p[P_LTRIG])
@@ -465,7 +465,7 @@ static void trk_note_off(track_t *t, uint32_t note)
             }
         }
     }
-    for (i = 0; i < NVOICE; i++)                        /* a fallback above already has its new pitch */
+    for (i = 0; i < NVOICE_PART; i++)                        /* a fallback above already has its new pitch */
         if (t->v[i].note == note && t->v[i].gate) {
             t->v[i].gate = 0;
             t->v[i].stage = 3;
@@ -475,7 +475,7 @@ static void trk_note_off(track_t *t, uint32_t note)
 static void trk_all_off(track_t *t)
 {
     uint32_t i;
-    for (i = 0; i < NVOICE; i++) {
+    for (i = 0; i < NVOICE_PART; i++) {
         t->v[i].gate = 0;
         t->v[i].stage = t->v[i].active ? 3 : 0;
     }
@@ -496,7 +496,7 @@ static void engine_block(track_t *t)
     uint32_t i, any = 0;
     if (t->xf_on || t->eng_req != t->engine) {
         if (!t->xf_on) {
-            for (i = 0; i < NVOICE; i++)
+            for (i = 0; i < NVOICE_PART; i++)
                 any |= t->v[i].active;
             if (any) {
                 t->xf_on = 1;
@@ -506,7 +506,7 @@ static void engine_block(track_t *t)
         } else if (t->xf) {
             return;                                     /* still fading (track_render counts down) */
         }
-        for (i = 0; i < NVOICE; i++) {                  /* faded to 0: gone */
+        for (i = 0; i < NVOICE_PART; i++) {                  /* faded to 0: gone */
             voice_t *v = &t->v[i];
             v->active = v->gate = 0;
             v->stage = 0;
@@ -703,7 +703,7 @@ static uint32_t track_render(track_t *t, int32_t *out, uint32_t n)
     esync_coef(t);                                      /* this block's envelope steps for env_tick (ENV SYNC) */
     if (e->block)                                       /* the engine's per-part work (WHEEL: bars, rotor) */
         e->block(t);
-    for (i = 0; i < NVOICE; i++) {
+    for (i = 0; i < NVOICE_PART; i++) {
         voice_t *v = &t->v[i];
         vmod_t m;
         int32_t env, pitch;
