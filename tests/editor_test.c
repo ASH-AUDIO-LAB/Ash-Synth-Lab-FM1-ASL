@@ -627,11 +627,13 @@ static int fm6_patches(void)
     a[1] = 5;
     request(ED_FM6_GET, a, 2);
     bad += check("an erased preset's patch is gone (GET rc 2)", host_wire[7] == 2u);
-    a[0] = ED_FM6_TRACK; a[1] = 4;
+    a[0] = ED_FM6_TRACK; a[1] = 4;                    /* T5 is now a real audio track */
     request(ED_FM6_PUT, a, sizeof a);
     i = host_wire[7];
     request(ED_FM6_PUT, a, 20);
-    bad += check("FM6_PUT: a fifth track or a short record: rc 1", i == 1u && host_wire[7] == 1u);
+    bad += check("FM6_PUT: T5 accepts its patch; a short record is refused",
+                 i == 0u && host_wire[7] == 1u &&
+                 !memcmp(fm6_patch[4] + FP_NAME, pk + 118, 10));
     a[0] = 4; a[1] = 0;
     request(ED_FM6_GET, a, 2);
     bad += check("FM6_GET of an unknown target: rc 1", host_wire[7] == 1u);
@@ -1211,10 +1213,16 @@ static int drum_kit_retired(void)
         for (r = 0; r < NTRK; r++) p.t[r].p[P_E0] = (int16_t)r;
         p.sum = proj_sum(&p);
         ok = !project_restore_runtime(&p);
-        for (r = 0; r < NTRK; r++) ok &= trk[r].p[P_E0] == MAP[r];
+        for (r = 0; r < NTRK; r++) {
+            uint32_t want = r < 4u ? MAP[r] : r > 8u ? 8u : r;
+            ok &= trk[r].p[P_E0] == want;
+        }
         for (r = 0; r < NTRK; r++) p.t[r].p[P_E0] = (int16_t)r;
         proj_bound(&p);
-        for (r = 0; r < NTRK; r++) ok &= p.t[r].p[P_E0] == MAP[r];
+        for (r = 0; r < NTRK; r++) {
+            uint32_t want = r < 4u ? MAP[r] : r > 8u ? 8u : r;
+            ok &= p.t[r].p[P_E0] == want;
+        }
         bad += check("a project of DRUM KIT 1..3 loads as 66 10 77 (STD stays)", ok);
     }
     return bad;
