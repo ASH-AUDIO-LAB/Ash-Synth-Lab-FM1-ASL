@@ -23,7 +23,7 @@ int main(void)
     if (!asl_track_set_step(&bank, 10u, 63u, &s)) return 3;
     if (asl_track_get_const(&bank, 10u)->step[63].note[0] != 60u) return 4;
     if (asl_track_get_const(&bank, 0u)->step[63].time != ST_REST) return 5;
-    if (asl_track_get(&bank, 11u) || asl_track_get(&bank, 0u)->step[64].time) return 6;
+    if (asl_track_get(&bank, 11u) || asl_track_set_step(&bank, 0u, 64u, &s)) return 6;
     asl_track_get(&bank, 10u)->eq[0] = -12;
     asl_track_get(&bank, 10u)->engine = 9u;
     if (asl_track_get_const(&bank, 0u)->eq[0] || asl_track_get_const(&bank, 0u)->engine == 9u) return 7;
