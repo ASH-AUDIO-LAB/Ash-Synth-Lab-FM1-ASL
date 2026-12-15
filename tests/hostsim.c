@@ -72,8 +72,7 @@ static uint64_t now_ns(void)
 static void host_tracks_init(void)                /* as felucca_init: defaults, empty patterns */
 {
     uint32_t i, k;
-    memset(trk_voice_pool, 0, sizeof trk_voice_pool);
-    trk_voice_bind();
+    /* Voice slots live in each track_t; there is no separate trk_voice_pool. */
     for (i = 0; i < G_COUNT; i++)
         song.g[i] = GP[i].def;
     song.g[G_RTYPE] = 0;                          /* ROOM, the power-on reverb until 1.2: the renders (goldens) as
