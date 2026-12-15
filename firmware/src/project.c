@@ -1179,6 +1179,10 @@ static int project_info(uint32_t slot, char *b, uint16_t *len48, uint32_t *den, 
     }
     if (!proj_import(&proj_scratch, &proj_slot[slot & 3u], sizeof(project_store_t)))
         return 0;
+#if FELUCCA_FLASH
+    if (flash_ok) proj_tracks_load(&proj_scratch, slot & 3u,
+                                   st_crc32(&proj_slot[slot & 3u], sizeof proj_slot[slot & 3u]));
+#endif
     proj_name_get(b, (const uint8_t *)proj_scratch.name);
     for (k = 0; len48 && k < NTRK; k++)
         len48[k] = (uint16_t)len48_of(proj_scratch.t[k].p[P_SLEN], proj_scratch.t[k].p[P_SDIV]);
@@ -1391,6 +1395,10 @@ static void project_load(uint32_t slot)
     if (flash_ok && !proj_import(&proj_scratch, &proj_slot[slot & 3u], sizeof(project_store_t))) proj_fetch(slot);
 #endif
     if (!proj_import(&proj_scratch, &proj_slot[slot & 3u], sizeof(project_store_t))) { asl_midi_tracks_clear(); ui_message("EMPTY SLOT"); return; }
+#if FELUCCA_FLASH
+    if (flash_ok) proj_tracks_load(&proj_scratch, slot & 3u,
+                                   st_crc32(&proj_slot[slot & 3u], sizeof proj_slot[slot & 3u]));
+#endif
     proj_bound(&proj_scratch);                          /* a retained RAM slot of an older format: as from flash */
     if (!project_restore_runtime(&proj_scratch)) {
         proj_cur = (uint8_t)(slot & 3u);
@@ -1476,6 +1484,9 @@ static uint32_t chain_prepare(void)
         if ((used >> i) & 1u) {
             project_t *p = &proj_scratch;
             if (!proj_import(p, &proj_slot[i], sizeof(project_store_t))) return 3u + i;
+#if FELUCCA_FLASH
+            if (flash_ok) proj_tracks_load(p, i, st_crc32(&proj_slot[i], sizeof proj_slot[i]));
+#endif
             chain.source[i].motion = p->motion;
             /* A song keeps its current instruments. Engine-specific motion from
              * another instrument would change a kit/wave/algorithm unexpectedly. */
@@ -1638,11 +1649,21 @@ static void autosave_poll(void)
     as.last = fm1_ms;
     as.wrote = 1;
     {
+        uint32_t previous_crc = 0u, new_crc;
+        int previous_valid = 0;
+        if (st_load(OBJ_AUTOSAVE, &proj_wire, sizeof proj_wire) == (int)sizeof proj_wire) {
+            previous_crc = st_crc32(&proj_wire, sizeof proj_wire);
+            previous_valid = 1;
+        }
         project_capture(&proj_scratch);
         proj_wire_gen++;
         if (!proj_pack(&proj_wire, &proj_scratch)) as.err = 1;
         else {
-            as.err = st_save(OBJ_AUTOSAVE, &proj_wire, sizeof proj_wire) != 0;
+            new_crc = st_crc32(&proj_wire, sizeof proj_wire);
+            as.err = proj_tracks_save(&proj_scratch, 4u, new_crc, previous_crc, previous_valid) != 0;
+            if (!as.err)
+                as.err = !proj_pack(&proj_wire, &proj_scratch) ||
+                         st_save(OBJ_AUTOSAVE, &proj_wire, sizeof proj_wire) != 0;
         }
     }
     if (!as.err) {
@@ -1663,11 +1684,15 @@ static int autosave_boot(int allowed)
         int n;
         proj_wire_gen++;
         n = st_load(OBJ_AUTOSAVE, &proj_wire, sizeof proj_wire);
-        if (n > 0 && proj_import(&proj_scratch, &proj_wire, n)) {
-            proj_bound(&proj_scratch);
+        {
+            uint32_t crc = n == (int)sizeof proj_wire ? st_crc32(&proj_wire, sizeof proj_wire) : 0u;
+            if (n > 0 && proj_import(&proj_scratch, &proj_wire, n)) {
+                if (crc) proj_tracks_load(&proj_scratch, 4u, crc);
+                proj_bound(&proj_scratch);
             if (!project_restore_runtime(&proj_scratch)) {
                 ui_message("RESTORED");
                 rc = 1;
+            }
             }
         }
     }
