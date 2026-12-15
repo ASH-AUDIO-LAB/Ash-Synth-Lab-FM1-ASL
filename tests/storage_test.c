@@ -166,7 +166,8 @@ int main(void)
         ok &= st_save_project_tracks(0u, x, ST_XDATA_PAYLOAD_MAX + 1u, 1u, 0u, 0) != 0;
         off0 = st_sector(OBJ_LOGICAL0, 0u); off1 = st_sector(OBJ_LOGICAL0, 1u);
         for (i = 0xF00u; i < ST_SECTOR; ++i)
-            ok &= nor[off0 + ST_SECTOR + i] == 0xFFu && nor[off1 + ST_SECTOR + i] == 0xFFu;
+            ok &= nor[off0 + i] == 0xFFu && nor[off1 + i] == 0xFFu &&
+                 nor[off0 + ST_SECTOR + i] == 0xFFu && nor[off1 + ST_SECTOR + i] == 0xFFu;
         ok &= st_sector(OBJ_LOGICAL0 + 4u, 1u) + 2u * ST_SECTOR == 0xFC000u;
         bad += check("five two-sector project/autosave A/B audio sidecars: CRC match, rollback copy and reserved loader tail", ok);
     }
