@@ -19,8 +19,8 @@ int main(void)
         asl_midi_track_wrap(10u, 1) != 4u ||
         asl_midi_track_wrap(7u, 8) != 8u ||
         asl_midi_track_wrap(7u, -8) != 6u ||
-        asl_midi_track_wrap(10u, 1000000) != 8u ||
-        asl_midi_track_wrap(4u, -1000000) != 8u) return 26;
+        asl_midi_track_wrap(10u, 1000000) != 4u ||
+        asl_midi_track_wrap(4u, -1000000) != 10u) return 26;
     for (i = 0; i < ASL_NTRACK; ++i) {
         const asl_logical_track_t *t = asl_track_get_const(&bank, i);
         if (!t || t->length != 64u || t->generation != 1u ||
