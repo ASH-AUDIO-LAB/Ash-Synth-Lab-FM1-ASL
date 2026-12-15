@@ -30,6 +30,8 @@ typedef struct {
     uint8_t swing;               /* track-local swing */
     uint8_t gate;                 /* track-local gate */
     uint8_t render_slot;          /* 0..3 while bound; NONE while queued/unrendered */
+    uint8_t clock_phase;          /* per-track master-clock divider accumulator */
+    uint8_t step_index;           /* independent 0..length-1 sequencer cursor */
     uint32_t generation;          /* incremented whenever identity is rebound */
     step_t step[NSTEP];           /* independent 64-step musical pattern */
 } asl_logical_track_t;
@@ -60,6 +62,8 @@ static inline void asl_tracks_init(asl_logical_track_bank_t *bank)
         track->division = 1u;
         track->gate = 100u;
         track->render_slot = ASL_RENDER_NONE;
+        track->clock_phase = 0u;
+        track->step_index = 0u;
         track->generation = 1u;
         for (s = 0; s < NSTEP; ++s)
             track->step[s].time = ST_REST;
@@ -116,6 +120,38 @@ static inline int asl_track_event_valid(const asl_logical_track_bank_t *bank, ui
     const asl_logical_track_t *track = asl_track_get_const(bank, id);
     return track && slot < ASL_RENDER_SLOTS && track->render_slot == slot &&
            track->generation == generation;
+}
+
+/* Advance all enabled logical tracks on one incoming master-clock pulse.
+ * division is the number of master pulses per logical step (1..255); muted tracks
+ * continue advancing so unmute never loses phase. The returned bitmask identifies
+ * tracks whose step boundary occurred on this pulse. No audio slot is required. */
+static inline uint16_t asl_tracks_clock_tick(asl_logical_track_bank_t *bank)
+{
+    uint16_t due = 0u;
+    uint32_t i;
+    if (!asl_tracks_valid(bank)) return 0u;
+    for (i = 0; i < ASL_NTRACK; ++i) {
+        asl_logical_track_t *track = &bank->track[i];
+        uint32_t div, len;
+        if (!(track->flags & ASL_TRACK_ENABLED)) continue;
+        div = track->division ? track->division : 1u;
+        len = track->length;
+        if (len < 1u || len > NSTEP) len = NSTEP;
+        if (++track->clock_phase >= div) {
+            track->clock_phase = 0u;
+            track->step_index = (uint8_t)((track->step_index + 1u) % len);
+            due |= (uint16_t)(1u << i);
+        }
+    }
+    return due;
+}
+
+static inline const step_t *asl_track_current_step(const asl_logical_track_bank_t *bank,
+                                                    uint32_t id)
+{
+    const asl_logical_track_t *track = asl_track_get_const(bank, id);
+    return track && track->step_index < NSTEP ? &track->step[track->step_index] : (const step_t *)0;
 }
 
 static inline int asl_track_set_step(asl_logical_track_bank_t *bank, uint32_t id,

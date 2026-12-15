@@ -38,8 +38,27 @@ int main(void)
         if (!asl_track_bind(&bank, 9u, 3u)) return 14;
         if (!asl_track_event_valid(&bank, 9u, 3u, asl_track_get_const(&bank, 9u)->generation)) return 15;
     }
+    /* All eleven logical clocks advance independently without render-slot ownership. */
+    {
+        uint16_t due;
+        asl_track_get(&bank, 0u)->division = 1u;
+        asl_track_get(&bank, 1u)->division = 2u;
+        asl_track_get(&bank, 10u)->division = 3u;
+        due = asl_tracks_clock_tick(&bank);
+        if (!(due & (1u << 0)) || (due & (1u << 1)) || (due & (1u << 10))) return 16;
+        due = asl_tracks_clock_tick(&bank);
+        if (!(due & (1u << 0)) || !(due & (1u << 1)) || (due & (1u << 10))) return 17;
+        due = asl_tracks_clock_tick(&bank);
+        if (!(due & (1u << 0)) || (due & (1u << 1)) || !(due & (1u << 10))) return 18;
+        if (asl_track_get_const(&bank, 0u)->step_index != 3u ||
+            asl_track_get_const(&bank, 1u)->step_index != 1u ||
+            asl_track_get_const(&bank, 10u)->step_index != 1u) return 19;
+        asl_track_get(&bank, 10u)->flags &= (uint8_t)~ASL_TRACK_ENABLED;
+        due = asl_tracks_clock_tick(&bank);
+        if (due & (1u << 10)) return 20;
+    }
     bank.count = 4u;
     if (asl_tracks_valid(&bank)) return 8;
-    puts("ASL logical tracks: 11 independent 64-step banks, EQ/mixer/MIDI metadata, four-slot leases and stale-event guards OK");
+    puts("ASL logical tracks: 11 independent 64-step banks, EQ/mixer/MIDI metadata, eleven independent clock cursors, four-slot leases and stale-event guards OK");
     return 0;
 }
