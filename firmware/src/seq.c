@@ -958,7 +958,6 @@ static void asl_midi_track_off(uint32_t id);
 void asl_midi_track_channel_delta(int32_t delta)
 {
     asl_logical_track_t *t;
-    int32_t n;
     if (!asl_tracks_valid(&asl_track_bank)) asl_tracks_init(&asl_track_bank);
     t = &asl_track_bank.track[asl_midi_selected];
     /* Release on the old channel before changing it, preventing stuck notes. */
@@ -993,6 +992,37 @@ uint32_t asl_midi_track_channel(void)
 {
     if (!asl_tracks_valid(&asl_track_bank)) asl_tracks_init(&asl_track_bank);
     return asl_track_bank.track[asl_midi_selected].midi_channel;
+}
+
+/* MUTE/SOLO controls operate on the selected external MIDI track.
+ * Muting releases any currently sounding notes immediately; its clock keeps running. */
+void asl_midi_track_mute_toggle(void)
+{
+    asl_logical_track_t *t;
+    if (!asl_tracks_valid(&asl_track_bank)) asl_tracks_init(&asl_track_bank);
+    t = &asl_track_bank.track[asl_midi_selected];
+    t->flags ^= ASL_TRACK_MUTE;
+    if (t->flags & ASL_TRACK_MUTE) asl_midi_track_off(asl_midi_selected);
+}
+
+void asl_midi_track_solo_toggle(void)
+{
+    asl_logical_track_t *t;
+    if (!asl_tracks_valid(&asl_track_bank)) asl_tracks_init(&asl_track_bank);
+    t = &asl_track_bank.track[asl_midi_selected];
+    t->flags ^= ASL_TRACK_SOLO;
+}
+
+uint32_t asl_midi_track_mute(void)
+{
+    if (!asl_tracks_valid(&asl_track_bank)) asl_tracks_init(&asl_track_bank);
+    return (asl_track_bank.track[asl_midi_selected].flags & ASL_TRACK_MUTE) != 0u;
+}
+
+uint32_t asl_midi_track_solo(void)
+{
+    if (!asl_tracks_valid(&asl_track_bank)) asl_tracks_init(&asl_track_bank);
+    return (asl_track_bank.track[asl_midi_selected].flags & ASL_TRACK_SOLO) != 0u;
 }
 
 void asl_midi_track_length_delta(int32_t delta)
