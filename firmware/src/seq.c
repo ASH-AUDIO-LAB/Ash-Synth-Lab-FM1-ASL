@@ -1056,22 +1056,28 @@ static void asl_midi_track_step(uint32_t id, uint32_t period)
     asl_logical_track_t *t = &asl_track_bank.track[id];
     const step_t *s;
     uint32_t idx = t->step_index, j, ch = t->midi_channel & 15u, vel;
-    if (idx >= NSTEP) idx = 0u;
+    uint32_t len = t->length ? t->length : NSTEP;
+    uint32_t wraps;
+    if (len > NSTEP) len = NSTEP;
+    if (idx >= len) idx = 0u;
+    wraps = idx + 1u >= len;
     t->last_step = (uint8_t)idx;
-    t->step_index = (uint8_t)((idx + 1u) % (t->length ? t->length : NSTEP));
-    if (!t->step_index) t->loop_count = (uint16_t)((t->loop_count + 1u) % 12u);
+    t->step_index = (uint8_t)((idx + 1u) % len);
     s = &t->step[idx];
     if ((t->flags & ASL_TRACK_MUTE) || s->time == ST_REST || (s->time == ST_NOTE && !s->n)) {
+        if (wraps) t->loop_count = (uint16_t)((t->loop_count + 1u) % 12u);
         asl_midi_track_off(id);
         return;
     }
-    /* Keep resident sequencer semantics: 0=100%, 101=silent, 102..112=conditions. */
+    /* Conditions see the loop that is playing now; advance only after evaluating this step. */
     if ((s->probability == 101u) ||
         (s->probability >= COND_FIRST && !asl_track_condition_pass(t, s, seq_fill)) ||
         (s->probability > 0u && s->probability <= 100u && rng() % 100u >= s->probability)) {
+        if (wraps) t->loop_count = (uint16_t)((t->loop_count + 1u) % 12u);
         asl_midi_track_off(id);
         return;
     }
+    if (wraps) t->loop_count = (uint16_t)((t->loop_count + 1u) % 12u);
     if (s->time == ST_TIE) {
         if (asl_midi_note_count[id]) asl_midi_off[id] += period;
         return;

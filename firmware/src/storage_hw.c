@@ -50,5 +50,11 @@ static int st_prog(uint32_t off, const void *src, uint32_t n)
 {
     if (!ST_OK(off, n))                         /* only inside the storage areas */
         return -8;
+    /* Keep the OTA loader's per-sector update-record tail erased. */
+    if (FL_IN(off, n, ST_LOGICAL_LO, ST_LOGICAL_HI)) {
+        uint32_t within = off & 0xFFFu;
+        if (within >= 0xF00u || n > 0xF00u - within)
+            return -8;
+    }
     return fl_write(off, src, n);
 }

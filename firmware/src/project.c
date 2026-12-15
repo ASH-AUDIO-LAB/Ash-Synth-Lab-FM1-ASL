@@ -962,7 +962,7 @@ static int project_save_as(uint32_t slot, const char *name)
     if (flash_ok) {
         uint32_t new_crc = st_crc32(&proj_wire, sizeof proj_wire);
         if (project_tracks_save(slot & 3u, new_crc, previous_crc, previous_valid)) {
-            ui_message("TRACK SAVE ERROR");
+            ui_message("SAVE ERROR");
             return 2;
         }
         if (st_save(OBJ_PROJECT0 + (slot & 3u), &proj_wire, sizeof proj_wire)) {
@@ -1233,6 +1233,7 @@ static int project_new(void)
     proj_fm6_init(q);                                   /* (and the sum) */
     if (project_restore_runtime(q))
         return 1;
+    asl_midi_tracks_clear();
     ui_message("ALL CLEARED");
     return 0;
 }
