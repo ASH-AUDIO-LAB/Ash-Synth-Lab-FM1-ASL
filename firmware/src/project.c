@@ -800,6 +800,7 @@ static int proj_unpack(project_t *q, const uint8_t *b, uint32_t st)
         uint32_t e = trk_def_engine(t);
         q->t[t].engine = (uint8_t)e;
         q->t[t].preset = 0u;
+        q->mch[t] = (uint8_t)(t & 15u);
         for (i = 0; i < P_COUNT; ++i) q->t[t].p[i] = param_desc_of(e, i)->def;
         for (i = 0; i < NSTEP; ++i) q->t[t].step[i].time = ST_REST;
     }
@@ -1033,12 +1034,15 @@ static void proj_bound(project_t *q)
 static void proj_fetch(uint32_t slot)
 {
     project_store_t *q = &proj_slot[slot & 3u];
+    uint32_t crc;
     int n;
     proj_wire_gen++;
     n = st_load(OBJ_PROJECT0 + (slot & 3u), &proj_wire, sizeof proj_wire);
+    crc = n == (int)sizeof proj_wire ? st_crc32(&proj_wire, sizeof proj_wire) : 0u;
     if (!proj_import(&proj_scratch, &proj_wire, n))
         memset(q->raw, 0, 4);
     else {
+        if (crc) proj_tracks_load(&proj_scratch, slot & 3u, crc);
         proj_bound(&proj_scratch);
         if (!proj_pack(q, &proj_scratch))
             memset(q->raw, 0, 4);
