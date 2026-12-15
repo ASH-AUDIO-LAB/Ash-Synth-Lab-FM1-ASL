@@ -9673,7 +9673,15 @@ static int test_fm6_ops(void)
  * still edit the selected track, ALGORITHM moves the selection, HOME's tap still goes HOME > MIXER > CLOCK > HOME;
  * MENU > LARGE: the cards as on a list page, the rows in the panel */
 static uint16_t tr_px(int32_t x, int32_t y) { return swap16(host_screen[(uint32_t)y * 240u + (uint32_t)x]); }
-static int32_t tr_y(uint32_t c) { return Y_GRAPH + (int32_t)c * TR_PITCH; }
+static int32_t tr_y(uint32_t c)
+{
+    uint32_t visible = ((uint32_t)cv_h + 2u) / TR_PITCH, start;
+    if (!visible) visible = 1u;
+    if (visible > NTRK) visible = NTRK;
+    start = song.sel > visible / 2u ? song.sel - visible / 2u : 0u;
+    if (start + visible > NTRK) start = NTRK - visible;
+    return Y_GRAPH + (int32_t)(c - start) * TR_PITCH;
+}
 static int32_t tr_x(uint32_t i) { return 3 + tr_bx(i) + TR_BW / 2; }   /* a step's bar, its middle column */
 /* 1.5 (#173): the FX map's columns light / dark in turn (ui_layer.c LS_ALT): an idle cell's fill, read inside its top
  * edge, the same in columns 1 and 3 and in 2 and 4 and different between them, every row, FLAT and LINE (LINE: the
@@ -9987,6 +9995,14 @@ static int test_home_tracks(void)
     frame();
     ok &= tr_px(3 + 22, tr_y(3) + 1) == T_THEME;
     bad += check("1.3 HOME > TRACKS: HOME tapped still goes HOME > MIXER > CLOCK > HOME (the rows back)", ok);
+
+    /* The HOME window must follow the selected track all the way to T11 and back. */
+    song.sel = NTRK - 1u; ui.force = 1; frame();
+    ok = tr_y(NTRK - 1u) == Y_GRAPH + 3 * TR_PITCH &&
+         tr_px(3 + 22, tr_y(NTRK - 1u) + 1) == T_THEME;
+    song.sel = 0u; ui.force = 1; frame();
+    ok &= tr_y(0u) == Y_GRAPH && tr_px(3 + 22, tr_y(0u) + 1) == T_THEME;
+    bad += check("ASH 11 tracks: HOME TRACKS scrolls to T11 and back to T1; selected row stays visible", ok);
 
     ui_prefs |= PREF_LARGE;                             /* MENU > LARGE: the cards as on a list page, the rows */
     ui.force = 1; frame();
