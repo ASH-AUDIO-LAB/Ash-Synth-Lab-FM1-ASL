@@ -586,7 +586,7 @@ static int chk_eleven_tracks(char *msg, uint32_t n)
     rel_at = fpos;
     finish();
     snprintf(msg, n, "%u/%u audio tracks hold independent notes together; peak %u/%u voices; release %.3f s",
-             NPART - (lost ? 1u : 0u), NPART, peak, NVOICE, R.free_s);
+             NPART - (lost ? 1u : 0u), NPART, peak, NVOICE_BUDGET, R.free_s);
     return !lost && peak == NPART && R.free_s >= 0.0;
 }
 
@@ -633,8 +633,8 @@ static int chk_budget(char *msg, uint32_t n)
     finish();
     snprintf(msg, n, "4 POLY parts, random notes: at most %u voices active (budget %u), VOICE part at most %u (cap 4), "
              "%u voices taken, %u still fading after their block, all free %.2f s after the note-offs",
-             worst, NVOICE, vworst, voice_kills - kills0, fading, R.free_s);
-    return worst <= NVOICE && vworst <= 4u && !fading && R.free_s >= 0 && voice_kills > kills0;
+             worst, NVOICE_BUDGET, vworst, voice_kills - kills0, fading, R.free_s);
+    return worst <= NVOICE_BUDGET && vworst <= 4u && !fading && R.free_s >= 0 && voice_kills > kills0;
 }
 
 /* MIDI packets in one audio block can reuse a voice before its stolen tail fades. */
@@ -710,7 +710,7 @@ static int chk_cap_mode_budget(char *msg, uint32_t n)
             trk_note_on(&trk[p], 70u + p * 3u, 100);
             i = voices_busy();
             worst = i > worst ? i : worst;
-            bad += i > NVOICE || !trk[0].v[0].gate || trk[0].v[0].note != 48u;
+            bad += i > NVOICE_BUDGET || !trk[0].v[0].gate || trk[0].v[0].note != 48u;
         }
         trk[1].p[P_VOICE] = V_POLY;
         trk_note_on(&trk[1], 84, 100);
@@ -718,7 +718,7 @@ static int chk_cap_mode_budget(char *msg, uint32_t n)
         worst = i > worst ? i : worst;
         bad += i > NVOICE || !trk[0].v[0].gate;
         blk();
-        bad += voices_busy() > NVOICE || !trk[0].v[0].gate;
+        bad += voices_busy() > NVOICE_BUDGET || !trk[0].v[0].gate;
         for (p = 1; p < NPART; p++)
             bad += !trk[p].v[0].gate;
         for (p = 0; p < NPART; p++)
@@ -760,7 +760,7 @@ static int chk_mode_budget(char *msg, uint32_t n)
             bad += voices_busy() > NVOICE;
             for (p = 0; p < NPART; p++) trk_all_off(&trk[p]);
         }
-    snprintf(msg, n, "POLY / UNISON chord -> MONO / LEGATO / UNISON: extra voices reclaimed, leads kept, budget %u", NVOICE);
+    snprintf(msg, n, "POLY / UNISON chord -> MONO / LEGATO / UNISON: extra voices reclaimed, leads kept, budget %u", NVOICE_BUDGET);
     return !bad;
 }
 
@@ -959,15 +959,15 @@ static int chk_keep(char *msg, uint32_t n, uint32_t mode)
         blk();
         busy = voices_busy();
         if (busy > peak) peak = busy;
-        lost += busy > NVOICE;
+        lost += busy > NVOICE_BUDGET;
         {
             const voice_t *v = &trk[0].v[0];
             lost += !(v->active && v->gate && v->note == 40u && v->stage != 4u);
         }
     }
     snprintf(msg, n, "%s bass protected across 11 tracks; peak %u/%u voices, %u steals, lost/over-budget blocks %u",
-             MN[mode], peak, NVOICE, voice_kills - kills0, lost);
-    return !lost && peak <= NVOICE && voice_kills > kills0;
+             MN[mode], peak, NVOICE_BUDGET, voice_kills - kills0, lost);
+    return !lost && peak <= NVOICE_BUDGET && voice_kills > kills0;
 }
 static int chk_keep_mono(char *m, uint32_t n) { return chk_keep(m, n, V_MONO); }
 static int chk_keep_legato(char *m, uint32_t n) { return chk_keep(m, n, V_LEGATO); }
@@ -1314,8 +1314,8 @@ int main(int argc, char **argv)
         if (r->tail_peak > LIM_TAIL)
             snprintf(why + strlen(why), sizeof why - strlen(why), " not silent at the end: peak %d (limit %d);",
                      r->tail_peak, LIM_TAIL);
-        if (r->vmax > NVOICE)
-            snprintf(why + strlen(why), sizeof why - strlen(why), " %u voices (budget %u);", r->vmax, NVOICE);
+        if (r->vmax > NVOICE_BUDGET)
+            snprintf(why + strlen(why), sizeof why - strlen(why), " %u voices (budget %u);", r->vmax, NVOICE_BUDGET);
         if (why[0]) {
             printf("regress: HEALTH FAIL  %s:%s\n", j->name, why);
             h_fail++;
