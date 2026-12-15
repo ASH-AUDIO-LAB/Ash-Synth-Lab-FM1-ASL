@@ -27,8 +27,19 @@ int main(void)
     asl_track_get(&bank, 10u)->eq[0] = -12;
     asl_track_get(&bank, 10u)->engine = 9u;
     if (asl_track_get_const(&bank, 0u)->eq[0] || asl_track_get_const(&bank, 0u)->engine == 9u) return 7;
+    /* Logical identity survives temporary use of one of four audio render slots. */
+    if (!asl_track_bind(&bank, 10u, 3u)) return 9;
+    {
+        uint32_t generation = asl_track_get_const(&bank, 10u)->generation;
+        if (!asl_track_event_valid(&bank, 10u, 3u, generation)) return 10;
+        if (asl_track_bind(&bank, 9u, 3u)) return 11; /* no duplicate slot owner */
+        if (!asl_track_unbind(&bank, 10u)) return 12;
+        if (asl_track_event_valid(&bank, 10u, 3u, generation)) return 13; /* stale event */
+        if (!asl_track_bind(&bank, 9u, 3u)) return 14;
+        if (!asl_track_event_valid(&bank, 9u, 3u, asl_track_get_const(&bank, 9u)->generation)) return 15;
+    }
     bank.count = 4u;
     if (asl_tracks_valid(&bank)) return 8;
-    puts("ASL logical tracks: 11 independent 64-step banks, EQ/mixer/MIDI metadata and bounds OK");
+    puts("ASL logical tracks: 11 independent 64-step banks, EQ/mixer/MIDI metadata, four-slot leases and stale-event guards OK");
     return 0;
 }

@@ -10,6 +10,8 @@
 #include <string.h>
 
 #define ASL_NTRACK 11u
+#define ASL_RENDER_SLOTS 4u       /* current bounded audio engines; logical identities remain eleven */
+#define ASL_RENDER_NONE 0xFFu
 #define ASL_TRACK_BANK_MAGIC 0x41534C31u /* "ASL1" */
 #define ASL_TRACK_ENABLED 0x01u
 #define ASL_TRACK_MUTE    0x02u
@@ -27,6 +29,7 @@ typedef struct {
     uint8_t division;            /* sequencer division selector */
     uint8_t swing;               /* track-local swing */
     uint8_t gate;                 /* track-local gate */
+    uint8_t render_slot;          /* 0..3 while bound; NONE while queued/unrendered */
     uint32_t generation;          /* incremented whenever identity is rebound */
     step_t step[NSTEP];           /* independent 64-step musical pattern */
 } asl_logical_track_t;
@@ -56,6 +59,7 @@ static inline void asl_tracks_init(asl_logical_track_bank_t *bank)
         track->length = NSTEP;
         track->division = 1u;
         track->gate = 100u;
+        track->render_slot = ASL_RENDER_NONE;
         track->generation = 1u;
         for (s = 0; s < NSTEP; ++s)
             track->step[s].time = ST_REST;
@@ -76,6 +80,42 @@ static inline asl_logical_track_t *asl_track_get(asl_logical_track_bank_t *bank,
 static inline const asl_logical_track_t *asl_track_get_const(const asl_logical_track_bank_t *bank, uint32_t id)
 {
     return asl_tracks_valid(bank) && id < ASL_NTRACK ? &bank->track[id] : (const asl_logical_track_t *)0;
+}
+
+/* A render slot is a temporary lease, never the logical track identity. A slot can
+ * belong to at most one logical track; rebinding advances generation so queued events
+ * from the previous owner can be rejected by the scheduler. */
+static inline int asl_track_bind(asl_logical_track_bank_t *bank, uint32_t id, uint32_t slot)
+{
+    uint32_t i;
+    asl_logical_track_t *track = asl_track_get(bank, id);
+    if (!track || slot >= ASL_RENDER_SLOTS) return 0;
+    for (i = 0; i < ASL_NTRACK; ++i)
+        if (i != id && bank->track[i].render_slot == slot) return 0;
+    if (track->render_slot != slot) {
+        track->render_slot = (uint8_t)slot;
+        if (++track->generation == 0u) track->generation = 1u;
+    }
+    return 1;
+}
+
+static inline int asl_track_unbind(asl_logical_track_bank_t *bank, uint32_t id)
+{
+    asl_logical_track_t *track = asl_track_get(bank, id);
+    if (!track) return 0;
+    if (track->render_slot != ASL_RENDER_NONE) {
+        track->render_slot = ASL_RENDER_NONE;
+        if (++track->generation == 0u) track->generation = 1u;
+    }
+    return 1;
+}
+
+static inline int asl_track_event_valid(const asl_logical_track_bank_t *bank, uint32_t id,
+                                        uint32_t slot, uint32_t generation)
+{
+    const asl_logical_track_t *track = asl_track_get_const(bank, id);
+    return track && slot < ASL_RENDER_SLOTS && track->render_slot == slot &&
+           track->generation == generation;
 }
 
 static inline int asl_track_set_step(asl_logical_track_bank_t *bank, uint32_t id,
