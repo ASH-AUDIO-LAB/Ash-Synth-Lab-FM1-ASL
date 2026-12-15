@@ -142,7 +142,7 @@ static uint32_t lowest_held(const track_t *t)           /* index of the lowest h
 
 /* the voice to give up for a new one (see the top); soft: only released voices and
  * extra voices of other non-POLY parts (also ones left after a mode / cap change).
- * With eleven tracks sharing eight voices, hard allocation must finally be able
+ * With eleven tracks sharing eleven voices, hard allocation must finally be able
  * to steal even a protected bass / held mono note rather than exceed the budget.
  * Returns its index, *pp its part; NVOICE_PART = none */
 static uint32_t voice_victim(const track_t *self, int soft, track_t **pp)
