@@ -13,6 +13,15 @@
 #define ASL_TRACK_BANK_MAGIC 0x41534C31u /* "ASL1" */
 #define ASL_TRACK_WIRE_SIZE 3256u       /* 7 tracks x 64 packed 7-byte steps + metadata/header */
 #define ASL_TRACK_WIRE_CAP  3584u       /* leaves XDATA sector bytes 0xF00..0xFFF erased */
+
+/* Wrap the seven externally sequenced tracks (logical IDs 4..10) without
+ * depending on encoder delta size. A zero delta deliberately keeps selection. */
+static inline uint32_t asl_midi_track_wrap(uint32_t current, int32_t delta)
+{
+    int32_t index = (int32_t)(current >= 4u && current <= 10u ? current - 4u : 0u);
+    index = (index + delta % 7 + 7) % 7;
+    return (uint32_t)(4 + index);
+}
 #define ASL_TRACK_ENABLED 0x01u
 #define ASL_TRACK_MUTE    0x02u
 #define ASL_TRACK_SOLO    0x04u
