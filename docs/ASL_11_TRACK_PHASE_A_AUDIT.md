@@ -1,6 +1,6 @@
 # ASH SYNTH LAB — 8–11 track Phase A implementation audit
 
-Status: source audit of `ash-synth-lab/beta-gold-integrated` at commit `bee9ea9996c289660e6127db9b0f6f55fc6ebdfc`. This is an engineering gate, not a claim that the multitrack firmware is implemented.
+Status: source audit of `ash-synth-lab/beta-gold-integrated` at commit `dc9d624ff3258cf387d5e2a08af7c228f3d3a129`. This is an engineering gate, not a claim that the multitrack firmware is implemented.
 
 ## Verified baseline
 
@@ -88,7 +88,7 @@ Do not set `GOLDEN_UPDATE=1` blindly. First identify and review the eight new re
 No 8–11-track firmware claim, Gold publication, or physical flash until A1–A5, the reviewed golden additions, target resource budgets, recovery checks and physical FM-1 validation pass.
 
 
-## Earlier integrated CI confirmation — 15 Dec 2026
+## Latest integrated CI confirmation — 15 Dec 2026
 
 Commit `dc9d624ff3258cf387d5e2a08af7c228f3d3a129`, workflow run `49533873242`, completed successfully.
 
@@ -104,17 +104,3 @@ Commit `dc9d624ff3258cf387d5e2a08af7c228f3d3a129`, workflow run `49533873242`, c
 - No physical FM-1 was flashed. Audio demo bundles remain subject to human listening review.
 
 This is a green four-part engineering candidate, not the 8–11-track Gold release. The track architecture, storage migration, scene/morph work, hardware operation and physical validation remain release gates.
-
-
-## Follow-up validation — commit bee9ea9
-
-Workflow run `49538343911` completed successfully on 15 Dec 2026 (job `152520556499`).
-
-- `ALL HOST TESTS PASSED`.
-- ASan/UBSan tests passed, including project-format, backup, robustness, FUN10, FM6 bank, MIDI drift and fuzz suites for SysEx/USB-MIDI, project import/restore/render, and user sample slot scanning/playback.
-- Target disassembly budgets passed, including `sample_render` 110/128, `grain_render` 1723/1723, `fm1_alnk0_irq` 4089/4196, `fm1_timer5_irq` 13887/14959, `mix_part` 1642/1754, track EQ and Filter Delay.
-- Installer tests passed, including refusal of modified official packages and validation of unmodified V15/V16 recovery packages.
-- Web editor and backup web tests passed.
-- The firmware payload hash and size are unchanged from the prior successful build: `2ff7a4f1f92a344c1e9bab1457b6e16af32d3594e5afc07f833169b911547691`, 569,529 bytes.
-
-The successful run validates the existing four-rendered-part candidate only. It does not validate or implement the 8–11-track expansion.
