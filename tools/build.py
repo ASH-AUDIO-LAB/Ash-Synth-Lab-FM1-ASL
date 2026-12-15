@@ -98,15 +98,19 @@ def tc(tool, *args):
                 rows = []
                 for line in symtab.splitlines():
                     fields = line.split()
-                    if len(fields) >= 6 and fields[-3] in (".bss", ".pool"):
+                    section = next((x for x in fields if x in (".bss", ".pool")), None)
+                    if section:
                         try:
-                            rows.append((int(fields[-2], 16), fields[-1], fields[-3]))
-                        except ValueError:
+                            si = fields.index(section)
+                            rows.append((int(fields[si + 1], 16), fields[-1], section))
+                        except (ValueError, IndexError):
                             pass
                 rows.sort(reverse=True)
                 sys.stderr.write("\\n--- largest firmware data symbols ---\\n")
-                for size, name, section in rows[:40]:
+                for size, name, section in rows[:60]:
                     sys.stderr.write(f"{section:5s} {size:7d} B {name}\\n")
+                if not rows:
+                    sys.stderr.write(symtab[-20000:])
         raise SystemExit(f"build: {tool} failed")
     if r.stderr.strip():
         sys.stderr.write(r.stderr)
