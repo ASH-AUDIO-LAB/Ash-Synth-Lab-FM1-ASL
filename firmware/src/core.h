@@ -9,7 +9,7 @@
 
 /* ------------------------------------------------------------ sizes --- */
 #define NVOICE 8                 /* global sounding-voice budget shared by all eleven audio tracks */
-#define NVOICE_PART NVOICE       /* per-track voice slots; structures live in .pool, active budget remains eight */
+#define NVOICE_PART NVOICE       /* eight per-track slots; global active budget remains eight */
 #define NPART 11                 /* ASL: eleven independently rendered audio parts */
 #define NTRK NPART               /* every musical track is a real audio part; no MIDI-only track bank */
 #define NTRK_LEGACY 4u            /* frozen project formats FUN1..FUN10 stored four tracks */
@@ -257,13 +257,12 @@ typedef struct {
 } chain_v9_t;
 _Static_assert(sizeof(chain_config_t) == 196u && sizeof(chain_v9_t) == 36u, "runtime 11-track chain / frozen FUN6..FUN9 layout");
 
-#define TRACK_VOICE_PAD ((4u * sizeof(voice_t) - sizeof(voice_t *)) & 15u)
 typedef struct track {
     int16_t p[P_COUNT];
     uint8_t engine, preset;      /* engine: what the audio ISR renders */
     uint8_t eng_req;             /* engine the UI asked for (the ISR switches at a block start) */
     uint8_t user;                /* user preset slot + 1 the sound came from (UI), 0 = none */
-    voice_t *v;                 /* per-track voice slots: backed by trk_voice_pool in .pool */
+    voice_t v[NVOICE_PART];
     /* LFO */
     uint32_t lfo_ph;
     int32_t lfo_val;             /* Q15 */
@@ -322,9 +321,9 @@ typedef struct track {
     uint8_t lfo_wrap;            /* the LFO's phase wrapped this block: its S&H is drawn after the parts (voice.c) */
     uint32_t esync_k[3];         /* ATK's step, DEC's and REL's coefficient (Q16) this block (voice.c esync_coef) */
     uint8_t spread_on;           /* SPREAD this block (fx.c mix_part, voice.c track_render) */
-    uint8_t rsv_sz[15u + TRACK_VOICE_PAD]; /* pointer-backed voice pool: retain 16-byte track stride */
+    uint8_t rsv_sz[15];             /* pad keeps sizeof(track_t) a multiple of 16 */
 #else
-    uint8_t rsv_sz[12u + TRACK_VOICE_PAD]; /* pointer-backed voice pool: retain 16-byte track stride */
+    uint8_t rsv_sz[12];             /* pad keeps sizeof(track_t) a multiple of 16 */
 #endif
     int16_t armp, aholdp;        /* P_AMODE / P_AHOLD as last seen by the ISR */
     /* engine switch (voice.c engine_block): the old engine's voices fade out, then it switches */
@@ -367,14 +366,7 @@ typedef struct {
 #define MCH_OFF 17u
 #define MCH_N 18u                    /* channels 1..16, OMNI, OFF */
 
-static track_t trk[NTRK];        /* eleven real audio parts */
-static voice_t trk_voice_pool[NPART][NVOICE_PART] __attribute__((section(".pool")));
-static void trk_voice_bind(void)
-{
-    uint32_t i;
-    for (i = 0; i < NPART; ++i)
-        trk[i].v = trk_voice_pool[i];
-}
+static track_t trk[NTRK] __attribute__((section(".pool"))); /* eleven real audio parts and their voice slots */
 static song_t song;
 #define TSEL (&trk[song.sel])    /* the selected track */
 /* MIDI IN TRACK: track i's channel 0..15, MCH_OMNI or MCH_OFF (song.mch), and set */
