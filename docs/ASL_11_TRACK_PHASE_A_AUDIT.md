@@ -138,3 +138,33 @@ Consequences for the 11-track implementation:
 4. The runtime track bank and the persistent project bank must be designed together. A RAM-only eleven-track array would appear to work until save/load and would not meet the user's requirement for independent saved patterns and patches.
 
 This finding is based on the current source definitions in `firmware/src/storage.c` (`ST_SECTOR`, `ST_PAYLOAD_MAX`, `st_sector`, object enum and flash map) and `firmware/src/project.c` (`PROJ_STORE_SIZE`, `project_t`, `proj_pack`, `proj_fetch`, `project_capture`). It is a verified capacity constraint, not an implementation claim.
+
+
+## Runtime dependency map — verified against the current source
+
+A source-level pass over `core.h`, `seq.c`, `project.c`, and `ui.c` confirms that the current track index is also used as an audio-part index in multiple subsystems. The following are integration blockers, not cosmetic references:
+
+- `core.h`: `trk[NTRK]` is the actual heavy `track_t` runtime array; `TSEL`, `C1_PI(t)`, `mch_get/set`, swing helpers and track-pointer arithmetic derive identity from that array. `C1_NP` and `C1_PI` are specifically render-copy selectors and must remain tied to rendered parts, not logical track IDs.
+- `seq.c`: the sequencer ticks a `track_t *`; `trk_index(t)` indexes per-track MIDI clock grids, while `held_key[NTRK][16]`, `held_dt[NTRK][16]`, `last_note[NTRK]`, MIDI channel routing and key ownership are sized/indexed from `NTRK`. These cannot simply be changed to 11 unless their owners become logical-track state and the scheduler maps logical tracks to bounded audio runtimes.
+- `project.c`: the packed project structure, FM6 patch arrays, MIDI channel arrays, checksum, capture, pack, unpack, import and bounds passes all iterate `NTRK`. The current fixed 3840-byte wire representation is already full. A migration must version both the logical track count and the storage layout while keeping old four-track imports safe.
+- `ui.c` and `ui_input.c`: selection, parameter editing, key gestures, display and navigation use `song.sel` as a direct `trk[]` index. They must be changed to edit logical track records and request runtime activation, rather than silently selecting one of four audio slots.
+
+### Required boundary between the two kinds of track
+
+The implementation must introduce two explicit identities:
+
+- **Logical musical track (11):** owns its patch selection, 64-step pattern, sequencer position/conditions, MIDI channel, per-track EQ/mix state and saved project data.
+- **Audio runtime slot (bounded by the measured FM-1 budget):** owns engine working memory, active voice/render state and DSP scratch. Logical tracks are scheduled/loaded into these slots; they are not aliases for the same array.
+
+The shared sounding-voice allocator remains a separate global budget. A logical track may retain its pattern and patch while not occupying an audio runtime slot; scheduling and voice-stealing policy must be explicit when several logical tracks need sound at once.
+
+### Unsafe shortcuts explicitly ruled out
+
+- Do not set `NTRK=11` while it aliases `NPART`.
+- Do not set `NPART=11` to obtain eleven UI tracks; engine pools and render copies scale with it.
+- Do not enlarge `track_t trk[]` to eleven without measuring RAM/.pool, stack, CPU and ISR timing.
+- Do not make a UI-only eleven-track selector over four hidden patterns.
+- Do not claim eleven independent saved tracks if project pack/load still serializes only four.
+- Do not reuse flash sectors belonging to samples, presets, FM6 voice banks, autosave or OTA/recovery.
+
+A correct first implementation slice is therefore a logical-track data model plus explicit logical-to-runtime scheduling and storage migration, followed by UI/MIDI routing. Merely adding the new model without wiring all three paths is not a feature and must not be presented as one.
