@@ -1610,6 +1610,14 @@ static void sample_notice(void)
     uint32_t k, code;
     for (k = 0; k < NTRK; k++) {
         code = 0;
+        if (eng_mem_fail[k]) {
+            eng_mem_fail[k] = 0u;
+            if (ui.msg_t)
+                str_cpy(ui.msg2, "ENGINE MEMORY FULL", sizeof ui.msg2);
+            else
+                ui_message("ENGINE MEMORY FULL");
+            return;
+        }
         if (!snd_missing(&trk[k], &code)) {
             snd_said[k] = 0;
             continue;
