@@ -2544,6 +2544,7 @@ static int test_chain(void)
 {
     uint32_t i, k, period, last, n = 32u;
     int bad = 0, ok;
+    chain_row_t expected;
     step_t before[NTRK][NSTEP];
     int16_t timing[NTRK][4], sounds[NTRK][P_COUNT];
     ui_power_on();
@@ -2591,7 +2592,7 @@ static int test_chain(void)
         for (k = 0; k < P_COUNT; k++)
             if (k < P_SLEN || k > P_SGATE) ok &= trk[i].p[k] == sounds[i][k];
     }
-    bad += check("SONG row change: four tracks together, sounds unchanged", ok);
+    bad += check("SONG row change: all eleven audio tracks together, sounds unchanged", ok);
     open_family(FAM_SEQ);
     for (k = 0; k < NPAGES && cur_page()->scope != SC_STEP; k++) open_family(FAM_SEQ);
     turn(EN_K2, 1); press(B_EDIT); hold(B_REC); hold(B_SAVE);
@@ -2636,10 +2637,10 @@ static int test_chain(void)
     bad += check("SONG K2 picks the lane (T3), K3 runs A..D then - (silent)", ui.song_trk == 2 &&
                  !memcmp(&chain_config.row[1], &(chain_row_t){{1, 0, CHAIN_SILENT, 0}, 3}, sizeof(chain_row_t)));
     turn(EN_K2, 9); turn(EN_K3, -2);
-    bad += check("SONG K2 stays in T1..T4, K3 back from - to C", ui.song_trk == 3 && chain_config.row[1].slot[3] == 0 &&
-                 chain_config.row[1].slot[2] == CHAIN_SILENT);
+    bad += check("SONG K2 reaches T11 (not capped at T4); K3 edits its own slot", ui.song_trk == NTRK - 1u &&
+                 chain_config.row[1].slot[NTRK - 1u] == 0 && chain_config.row[1].slot[2] == CHAIN_SILENT);
     turn(EN_K3, 2);
-    bad += check("  .. on T4: C", chain_config.row[1].slot[3] == 2);
+    bad += check("  .. on T11: C", chain_config.row[1].slot[NTRK - 1u] == 2);
     ui.song_trk = 1;
     k = key_at(0, 3);                                /* B3: the white key place 3, slot B; held over an audio block */
     fm1_in.notes |= 1u << k; host_notes |= 1u << k; frame(); events_block(32);
@@ -2652,9 +2653,12 @@ static int test_chain(void)
     ok = kb_note[k] != KB_SILENT;
     fm1_in.notes &= ~(1u << k); frame(); events_block(32);
     bad += check("SONG: the other keys play as anywhere", ok && chain_config.row[1].slot[1] == 1);
-    turn(EN_K1, 1); tap_key(key_at(0, 4));           /* (C4 on + ADD: a copy of section 2, its T2 on C) */
-    bad += check("SONG white key C (C4) on + ADD adds a section, a copy with the cell on C", chain_config.count == 3 &&
-                 !memcmp(&chain_config.row[2], &(chain_row_t){{1, 2, CHAIN_SILENT, 2}, 3}, sizeof(chain_row_t)));
+    turn(EN_K1, 1); tap_key(key_at(0, 4));           /* (C4 on + ADD: a copy of section 2, T2 on B, T11 on C) */
+    memset(&expected, 0, sizeof expected);
+    expected.slot[0] = 1; expected.slot[1] = 2; expected.slot[2] = CHAIN_SILENT;
+    expected.slot[NTRK - 1u] = 2; expected.repeat = 3;
+    bad += check("SONG white key C (C4) on + ADD adds a section, copying all eleven lanes", chain_config.count == 3 &&
+                 !memcmp(&chain_config.row[2], &expected, sizeof expected));
     chain_config.count = 2; ui.song_row = 1; ui.song_trk = 0;
     turn(EN_K4, 30);
     project_save(0);
