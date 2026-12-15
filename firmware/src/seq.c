@@ -47,7 +47,9 @@ static uint8_t held_key[NTRK][16];
 static int8_t held_dt[NTRK][16];
 static volatile uint8_t kb_asleep;       /* MENU > SCREEN OFF (ui.c): the screen dark or waking, a key pressed now only
                                           * wakes it (silent, no layer, its release nothing) */
-static uint8_t last_note[NTRK] = {60u, 60u, 60u, 60u};
+static uint8_t last_note[NTRK] = {
+    60u, 60u, 60u, 60u, 60u, 60u, 60u, 60u, 60u, 60u, 60u
+};
 /* ASH SYNTH LAB: each track remembers its own most recently played LIVE note. */
 uint8_t seq_last_note(const track_t *t) { return last_note[(uint32_t)(t - trk) % NTRK]; }
 void seq_set_last_note(const track_t *t, uint8_t note) { last_note[(uint32_t)(t - trk) % NTRK] = note; }
