@@ -179,7 +179,7 @@ int main(void)
                  P_COUNT == PROJ_NP_V3 + 57u && PROJ_NP_V3 == PROJ_NP_V2 + 4u);
     /* The extension sidecar carries full audio state for tracks 5..11, not MIDI-only placeholders. */
     {
-        static uint8_t wire[ST_XDATA_PAYLOAD_MAX];
+        static uint8_t wire[PROJ_EXT_CAP];
         project_t src, dst;
         uint32_t t, i, packed;
         memset(&src, 0, sizeof src);
