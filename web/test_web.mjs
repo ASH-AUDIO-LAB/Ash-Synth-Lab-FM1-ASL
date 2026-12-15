@@ -391,9 +391,9 @@ function mockTables() {
        ph.presets.length === 24 && !ph.presets.some((p) => p.name === "RAIN" || p.name === "DRUM KIT"),
        "editor: PHYS models MODAL STRNG MEMB SYMP (no DUST, no DRUM), 24 presets");
     ok(dr.name === "DRUM" && dr.edit.map((d) => d.label).join() === "KIT,TUNE,TONE,DECY,SNAP,ACC,KICK,DRV" &&
-       dr.presets.length === 10 && dr.presets.every((p) => p.pat === 12) &&
-       dr.presets.map((p) => p.name).join() === "DRUM KIT,DEEP KIT,TIGHT KIT,PERC KIT,ASH 808,ASH 909,ASH TRIBE,ASH IND,ASH GROOVE,ASH MINIMAL",
-       "editor: DRUM engine 10 (KIT TUNE TONE DECY SNAP ACC KICK DRV), ten kits including six ASH models suggesting BEAT");
+       dr.presets.length === 18 && dr.presets.every((p) => p.pat === 12) &&
+       dr.presets.map((p) => p.name).join() === "DRUM KIT,DEEP KIT,TIGHT KIT,PERC KIT,ASH 808,ASH 909,ASH TRIBE,ASH IND,ASH GROOVE,ASH MINIMAL,808 CLASSIC,808 DEEP,808 DUB,808 INDUSTRIAL,909 CLASSIC,909 HARD,909 DRY,909 HYPNO",
+       "editor: DRUM engine 10 (KIT TUNE TONE DECY SNAP ACC KICK DRV), 18 original/ASH/808/909 model presets suggesting BEAT");
   }
   const dj = DESC;
   if (!existsSync(dj)) { console.log("editor: mock tables == firmware (no build/host/desc.json)        skip"); return; }

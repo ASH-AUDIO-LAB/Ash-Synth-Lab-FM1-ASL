@@ -4,7 +4,7 @@
 **Development base:** continue the existing ASL repository and BETA work. BETA GOLD is the new combined target, not a second rewrite, not a replacement for BETA, and not a promise that an untested build is releasable.
 **Status:** integration and validation in progress. This document is a requirements and evidence ledger; a feature is not complete merely because it is listed here or compiles.
 
-**Scope precedence:** this BETA GOLD plan supersedes older eight-/eleven-track expansion proposals for this beta. Keep those documents as historical engineering exploration only; they do not authorize more than four simultaneous tracks in BETA GOLD.
+**Scope precedence:** BETA GOLD requires at least eight independent simultaneous musical tracks, with eleven as the target. Older four-part documents describe the current code baseline only; they do not cap the Gold architecture. The eleven selectable synth motors remain separate from the track count.
 
 **Active integration line:** `ash-synth-lab/beta-gold-integrated`, based on `ash-synth-lab/64-step-user-presets`. Draft integration PR: #24. This line preserves the four-track/64-step/user-preset work and adds the unified BETA GOLD specification, four-point track/master EQ display, tempo-control regression updates and expanded Filter Delay tempo coverage.
 
@@ -14,14 +14,14 @@
 2. Add the agreed advanced sampler/sequencer/performance capabilities to the same BETA GOLD target. Do not defer them to a separate future GOLD project.
 3. No destructive rewrite, no silent removal of a feature, and no direct merge of divergent branches without reviewing code, storage formats, test changes and resource effects.
 4. Keep original ASL implementations and sounds. Do not copy Elektron firmware, proprietary code, samples or protected presets.
-5. BETA GOLD is fixed at four simultaneous parts/tracks with the shared eight-voice sounding budget. Do not expand this beta to eight or eleven simultaneous tracks. Eleven selectable synth motors are not eleven simultaneous audio tracks. More than four parts is outside the BETA GOLD scope; keep stability and the four-part architecture.
+5. BETA GOLD must provide at least eight independent simultaneous musical tracks, with eleven as the target. Eleven selectable synth motors are a separate feature: any supported motor must be assignable independently to any track. Track playback count, active engine instances and sounding voice count are separate resource budgets; the shared voice allocator may remain bounded, but must schedule notes fairly across all tracks.
 6. No firmware is called BETA GOLD or installed until full regression, target budget, artifact integrity, recovery preflight and physical FM-1 checks have passed.
 7. Keep a known-good installer and official recovery route intact. Never flash the bootloader as part of ordinary firmware testing.
 
 ## 2. BETA features to retain and finish
 
-- Exactly four independent simultaneous parts/tracks (T1–T4), each with its own engine selection, sound parameters, pattern, level/mute/pan, routing and state. Keep the shared eight-voice sounding budget; no 8-track/11-track expansion in BETA GOLD.
-- Persistent track identity: T1 red, T2 amber, T3 green, T4 blue, always accompanied by a track number/marker. Carry the identity through sequencer steps, keyboard/note activity, mixer, editing, EQ and effects; colour must not be the only indication.
+- At least eight independent simultaneous parts/tracks, with eleven as the Gold target (T1–T11). Each has its own engine selection, sound parameters, pattern, level/mute/pan, routing, EQ and state. Shared voices and engine runtime must be budgeted separately from track metadata and playback.
+- Persistent identity for all 8–11 tracks: eleven distinguishable palette entries where possible, always accompanied by a track number/marker. Carry identity through sequencer steps, keyboard/note activity, mixer, editing, EQ and effects; colour must not be the only indication.
 - Eleven selectable synth motors on the black-key workflow, for the selected one of the four tracks: 1 ANALOG, 2 FM6, 3 PHASE, 4 LOFI, 5 SAMPLE, 6 VOICE, 7 TRIO, 8 WHEEL, 9 GRAIN, 10 PHYS, 11 NOISE. DRUM remains separately available in PRESETS and existing projects; it is not one of the eleven synth choices because the live rig uses the Roland TR-8 for drums. Preserve stored engine IDs.
 - Preserve normal keyboard playing with no modifier. Use the agreed Shift-style modifier behaviour for motor selection and ENV + black key for the engine enter/exit or confirmation gesture. The exact physical modifier binding must be reconciled with the FM-1 panel matrix; do not assume a dedicated SHIFT button exists and do not repurpose existing GLO/EDIT gestures without explicit mapping.
 - All existing synth, PHYS, DRUM, SAMPLE, GRAIN, SLICE and SLICER engines and their existing factory/user sound data.
@@ -46,7 +46,7 @@
 - Retrigs/repeats, advanced swing and per-track length/division.
 - Automation/motion lanes with predictable restore after probability/condition misses, pattern changes, stop/restart and undo.
 - Pattern variations, fills, performance mutations and non-destructive live editing.
-- Track colours remain fixed and consistent: T1 red, T2 amber, T3 green, T4 blue. Always pair colour with the track number/marker across the sequencer, keyboard/note activity, mixer, editing, EQ and effects.
+- Track identities remain fixed and consistent across all 8–11 tracks. Always pair colour with the track number/marker across the sequencer, keyboard/note activity, mixer, editing, EQ and effects.
 
 ### Modulation and performance
 - Independent per-track LFOs with tempo-sync/free modes and useful destinations.
@@ -114,7 +114,7 @@ Current evidence is four parts and a shared eight-voice budget. The eight-track 
 - [ ] All agreed advanced sequencer/performance/sample features are implemented or explicitly documented as blocked by measured hardware limits; no false completion claims.
 - [ ] No regression failures; no unexplained golden-render changes.
 - [ ] No UI clipping, unreachable controls or accidental BPM changes.
-- [ ] Four-part voice allocation and all effects remain within measured target budget.
+- [ ] Eight-track minimum / eleven-track target scheduler, shared voice allocation and all effects remain within measured target budget.
 - [ ] Project and preset formats round-trip and migrate without loss.
 - [ ] USB/TRS MIDI and Roland TR-8 sync verified.
 - [ ] Build and installer correspond to the exact reviewed source commit and hashes.
