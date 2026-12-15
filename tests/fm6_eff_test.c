@@ -98,7 +98,10 @@ static void reset(void)
     memset(&favorites, 0, sizeof favorites); memset(&settings, 0, sizeof settings); settings_init();
     memset(proj_slot, 0, sizeof proj_slot); memset(up_bank, 0, sizeof up_bank);
     memset(&um, 0, sizeof um); memset(usr_nz, 0, sizeof usr_nz);
-    memset(eng_mem, 0, sizeof eng_mem); memset(eng_mem_owner, 0, sizeof eng_mem_owner);
+    memset(eng_mem_pool.b, 0, sizeof eng_mem_pool.b);
+    memset(eng_mem_offset, 0, sizeof eng_mem_offset);
+    memset(eng_mem_size, 0, sizeof eng_mem_size);
+    memset(eng_mem_owner, 0, sizeof eng_mem_owner);
     memset(fm6_eff, 0, sizeof fm6_eff); memset(fm6_lfo, 0, sizeof fm6_lfo);
     host_progress = 1; host_wire_n = 0;
     transport_req = panic_req = 0; sx_ready = sx_collect = sx_busy = 0;
