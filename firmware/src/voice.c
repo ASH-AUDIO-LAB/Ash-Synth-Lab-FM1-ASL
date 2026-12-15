@@ -169,7 +169,7 @@ static uint32_t voice_victim(const track_t *self, int soft, track_t **pp)
                 c = 4;                                  /* last resort: oldest protected bass / held mono voice */
             else
                 continue;
-            if (c < cat || (c == cat && v->age < (*pp)->v[best].age)) {
+            if (c < cat || (c == cat && (c == 4u ? v->age > (*pp)->v[best].age : v->age < (*pp)->v[best].age))) {
                 cat = c;
                 best = i;
                 *pp = t;
@@ -197,7 +197,7 @@ static int voice_room(track_t *t, int soft)
     k = voice_victim(t, soft, &vp);
     if (k == NVOICE)
         return !soft;                                   /* hard: over the budget (cannot happen: each of the
-                                                         * NPART < NVOICE parts protects one voice at most) */
+                                                         * hard fallback selects a held voice only if all softer victims are exhausted) */
     voice_kill(&vp->v[k]);
     return 1;
 }
