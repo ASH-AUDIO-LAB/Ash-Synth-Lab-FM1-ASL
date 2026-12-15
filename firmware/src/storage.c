@@ -16,7 +16,8 @@
 #define ST_SECTOR 4096u
 #define ST_PAYLOAD_OFF 256u
 #define ST_PAYLOAD_MAX (ST_SECTOR - ST_PAYLOAD_OFF)
-#define ST_XDATA_PAYLOAD_MAX (2u * ST_SECTOR - ST_PAYLOAD_OFF - 256u) /* two sectors, retain final loader tail */
+#define ST_XDATA_HEAD_MAX (ST_PAYLOAD_MAX - 256u) /* 3584: preserve first sector's loader tail */
+#define ST_XDATA_PAYLOAD_MAX (ST_XDATA_HEAD_MAX + ST_SECTOR - 256u) /* 7424: preserve both sector tails */
 #define ST_LOGICAL_TAG 0x41534C32u /* ASL2 sidecar schema */
 
 /* flash map (FL_DATA 0x97000..0xDFFFF, FL_GLOB 0xFC000.., FL_AUTO 0xE5000..0xE6FFF, FL_VBANK 0xE7000): settings 0xFC000, projects
@@ -95,9 +96,16 @@ static int st_head(uint32_t obj, uint32_t copy, st_hdr_t *h)   /* commit record 
 
 static int st_body(uint32_t obj, uint32_t copy, const st_hdr_t *h)   /* payload -> st_buf, CRC ok: 0 */
 {
-    if (st_read(st_sector(obj, copy) + ST_PAYLOAD_OFF, st_buf, h->len) || st_crc32(st_buf, h->len) != h->crc)
+    uint32_t base = st_sector(obj, copy), first = h->len;
+    if (obj >= OBJ_LOGICAL0 && obj < OBJ_COUNT) {
+        if (first > ST_XDATA_HEAD_MAX) first = ST_XDATA_HEAD_MAX;
+        if (st_read(base + ST_PAYLOAD_OFF, st_buf, first)) return -1;
+        if (h->len > first &&
+            st_read(base + ST_SECTOR, st_buf + first, h->len - first)) return -1;
+    } else if (st_read(base + ST_PAYLOAD_OFF, st_buf, h->len)) {
         return -1;
-    return 0;
+    }
+    return st_crc32(st_buf, h->len) == h->crc ? 0 : -1;
 }
 
 /* the current copy: the newest valid sequence (A on a tie), -1 when
@@ -172,10 +180,24 @@ static int st_save_to_tag(uint32_t obj, const void *src, uint32_t len, int to,
         return rc;
     if (logical && (rc = st_erase(base + ST_SECTOR)) != 0)
         return rc;
-    for (off = 0; off < len; off += 256u) {
-        uint32_t n = len - off > 256u ? 256u : len - off;
-        if ((rc = st_prog(base + ST_PAYLOAD_OFF + off, st_buf + off, n)) != 0)
-            return rc;
+    if (logical) {
+        uint32_t first = len > ST_XDATA_HEAD_MAX ? ST_XDATA_HEAD_MAX : len;
+        for (off = 0; off < first; off += 256u) {
+            uint32_t n = first - off > 256u ? 256u : first - off;
+            if ((rc = st_prog(base + ST_PAYLOAD_OFF + off, st_buf + off, n)) != 0)
+                return rc;
+        }
+        for (off = 0; off < len - first; off += 256u) {
+            uint32_t n = len - first - off > 256u ? 256u : len - first - off;
+            if ((rc = st_prog(base + ST_SECTOR + off, st_buf + first + off, n)) != 0)
+                return rc;
+        }
+    } else {
+        for (off = 0; off < len; off += 256u) {
+            uint32_t n = len - off > 256u ? 256u : len - off;
+            if ((rc = st_prog(base + ST_PAYLOAD_OFF + off, st_buf + off, n)) != 0)
+                return rc;
+        }
     }
     h.magic = ST_MAGIC;
     h.type = (uint16_t)obj;
