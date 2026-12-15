@@ -29,6 +29,7 @@
 #undef memcmp
 static struct { volatile uint32_t notes, buttons; } fm1_in;
 #include "../firmware/src/core.h"
+#include "../firmware/src/logical_tracks.h" /* shared 11-track model used by seq.c */
 #include "../firmware/src/engines.c"
 #include "../firmware/src/params.c"
 #include "../firmware/src/mod.c"
