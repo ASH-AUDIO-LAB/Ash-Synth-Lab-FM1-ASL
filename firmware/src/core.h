@@ -257,11 +257,7 @@ typedef struct {
 } chain_v9_t;
 _Static_assert(sizeof(chain_config_t) == 196u && sizeof(chain_v9_t) == 36u, "runtime 11-track chain / frozen FUN6..FUN9 layout");
 
-#if defined(__SIZEOF_POINTER__) && __SIZEOF_POINTER__ >= 8
-#define TRACK_VOICE_PAD 8u
-#else
-#define TRACK_VOICE_PAD 12u
-#endif
+#define TRACK_VOICE_PAD ((4u * sizeof(voice_t) - sizeof(voice_t *)) & 15u)
 typedef struct track {
     int16_t p[P_COUNT];
     uint8_t engine, preset;      /* engine: what the audio ISR renders */
