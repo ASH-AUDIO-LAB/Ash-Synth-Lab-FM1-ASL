@@ -1782,8 +1782,9 @@ static void draw_tracks(void)
         cv_blit((uint32_t)CARD_X(c), Y_GRAPH);
     }
 }
-/* HOME > TRACKS (1.3, Discussions #112 / #134: MENU > DISPLAY > HOME TRACKS): the four tracks as rows in the panel, one
- * under the other (29 px, 2 apart), in place of the scope; the cards above stay HOME's four (the selected track's). A row:
+/* HOME > TRACKS: a scroll window of the eleven audio tracks in the panel, centred on the selected track where
+ * possible (28 px, 2 apart; four rows in the standard panel, two in LARGE), in place of the scope; the cards above stay
+ * HOME's four (the selected track's). A row:
  * the track's cushion at the left; on its first line the engine's icon and the sound's name (MENU > LARGE: the name in M,
  * no icon), a MUTE badge at its right when muted; under it the 16 steps of the page of the track's pattern that plays
  * (stopped: the selected track's cursor page, the others' first): a note a bar (accented: taller, the accent), a TIE after
@@ -1793,8 +1794,8 @@ static void draw_tracks(void)
  * its ink INK, as a list's selected row); a muted track's steps DIM. Each row is its own canvas with its own signature
  * (ts.col, the MIXER's: the two never show together); a meter that moved alone redraws its slot only. LINE: the rows on
  * BG, 1 px rules between them */
-#define TR_H 29                                      /* a row; rows TR_PITCH apart from Y_GRAPH, 3 .. 237 across */
-#define TR_PITCH 31
+#define TR_H 28                                      /* a row; rows 30 px apart, within the visible scroll window */
+#define TR_PITCH 30
 #define TR_W 234
 #define TR_NY(lg) ((lg) ? 2 : 4)                     /* the name line's capitals from row 4 (LARGE, M: 2) */
 #define TR_SB 26                                     /* the steps: bars standing on row 25 */
@@ -1811,13 +1812,13 @@ static void tr_meter(int32_t x, int32_t y, uint32_t c, uint16_t slot, uint16_t f
     if (m)
         cv_rrect(x, y + TR_MH - m, 4, m, m >= 4 ? 2 : 0, fill, slot);
 }
-static void home_track_row(uint32_t c)
+static void home_track_row(uint32_t c, uint32_t row)
 {
     track_t *t = &trk[c];
     const step_t *s = seq_steps(t);
     uint32_t sel = c == song.sel, mute = t->p[P_MUTE] != 0, large = (ui_prefs & PREF_LARGE) != 0u, lit = (uint32_t)midi_lit(c);
     uint32_t len = (uint32_t)clamp(t->p[P_SLEN], 1, NSTEP), np = (len + 15u) / 16u, pg, p0, ph, i, sig, carry = 0;
-    int32_t y = Y_GRAPH + (int32_t)c * TR_PITCH, m, x, xr = 222, ch = large ? AF_M_CAP_H : AF_S_CAP_H;
+    int32_t y = Y_GRAPH + (int32_t)row * TR_PITCH, m, x, xr = 222, ch = large ? AF_M_CAP_H : AF_S_CAP_H;
     uint16_t bg = sel ? T_THEME : T_SURF, half = ux_mix(T_THEME, T_INK, 35), tc = asl_track_color_theme(c);
     uint16_t cn = sel ? (mute ? ux_mix(T_THEME, T_INK, 55) : T_INK) : mute ? T_DIM : tc;   /* a note */
     uint16_t ca = sel || mute ? cn : T_ACCENT, cs = sel ? half : T_RAISE;   /* accented; a stub */
@@ -1903,14 +1904,25 @@ static void home_track_row(uint32_t c)
 }
 static void draw_home_tracks(void)
 {
-    uint32_t c;
-    if (ui.force) {                                  /* the BG round the rows only, they cover the rest (#181) */
+    static uint8_t last_start = 0xFFu;
+    uint32_t c, row, visible = ((uint32_t)cv_h + 2u) / TR_PITCH;
+    uint32_t start;
+    if (!visible) visible = 1u;
+    if (visible > NTRK) visible = NTRK;
+    start = song.sel > visible / 2u ? song.sel - visible / 2u : 0u;
+    if (start + visible > NTRK)
+        start = NTRK - visible;
+    if (start != last_start) {
+        memset(ts.col, 0, sizeof ts.col);             /* a track moved to another row: redraw its new position */
+        last_start = (uint8_t)start;
+    }
+    if (ui.force) {                                  /* the BG round the visible rows only; they cover the rest (#181) */
         lcd_fill(0, Y_GRAPH, 3, H_GRAPH, T_BG);
         lcd_fill(3 + TR_W, Y_GRAPH, 240 - 3 - TR_W, H_GRAPH, T_BG);
         for (c = 0; c < NTRK; c++)
             ts.meter[c] = 0;
-        for (c = 1; c < NTRK; c++) {                 /* the 2 rows between two rows; LINE: a rule on the first */
-            uint32_t y = (uint32_t)(Y_GRAPH + (int32_t)c * TR_PITCH - 2);
+        for (row = 1; row < visible; row++) {         /* the 2 px between visible rows; LINE: a rule on the first */
+            uint32_t y = (uint32_t)(Y_GRAPH + (int32_t)row * TR_PITCH - 2);
             if (ux.style) {
                 lcd_fill(3, y, TR_W, 1, T_RULE);
                 GFX_HOOK_RULE(3, y, TR_W, 1);
@@ -1918,8 +1930,10 @@ static void draw_home_tracks(void)
             lcd_fill(3, ux.style ? y + 1u : y, TR_W, ux.style ? 1u : 2u, T_BG);
         }
     }
-    for (c = 0; c < NTRK; c++)
-        home_track_row(c);
+    for (row = 0; row < visible; row++) {
+        c = start + row;
+        home_track_row(c, row);
+    }
 }
 /* oscilloscope of the output, triggered on a rising zero crossing: a RAISE centre line, the trace 2 px (in silence
  * a flat line on it; MENU > SCREEN OFF keeps it from staying on the panel for hours) */
