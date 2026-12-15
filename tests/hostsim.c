@@ -874,9 +874,6 @@ int main(int argc, char **argv)
     clock_t c0;
     FILE *w;
     if (getenv("ASL_TRACK_CODEC_TEST")) return asl_track_codec_test();
-    memset(trk_voice_pool, 0, sizeof trk_voice_pool);
-    trk_voice_bind();
-    inst.v = trk_voice_pool[0];
     w = fopen(out, "wb");
     if (getenv("SECS"))
         frames = FS * (uint32_t)atoi(getenv("SECS"));
