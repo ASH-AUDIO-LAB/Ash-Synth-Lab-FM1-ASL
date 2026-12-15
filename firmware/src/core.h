@@ -1,14 +1,14 @@
 /* SPDX-License-Identifier: GPL-3.0-only
  * Copyright (C) 2026 Leo Kuroshita (@kurogedelic), Hügelton Instruments */
 /* ASH SYNTH LAB core types: eleven resident audio tracks, engines, parameters and patterns.
- * Each track keeps eight engine-compatible voice slots; the eleven tracks share eleven sounding voices globally (voice.c).
+ * Each track keeps four engine-compatible voice slots for chords; all eleven tracks share eleven sounding voices globally (voice.c).
  * Project import retains the four-track legacy layouts, but runtime tracks are all audio parts. Drums are the DRUM
  * engine (General MIDI map) on any part; the SAMPLE engine's PERC set is retired (drum_from_perc).
  * Sections: sizes, parameters, voices and engines, tracks and the song, system. */
 #include <stdint.h>
 
 /* ------------------------------------------------------------ sizes --- */
-#define NVOICE 8                 /* engine ABI: reusable voice slots per track */
+#define NVOICE 4                 /* four local slots: enough for full chords without reserving eight per track */
 #define NVOICE_PART NVOICE
 #define NVOICE_BUDGET 11u         /* global sounding voices: enough for one on each of the eleven tracks */
 #define NPART 11                 /* ASL: eleven independently rendered audio parts */
