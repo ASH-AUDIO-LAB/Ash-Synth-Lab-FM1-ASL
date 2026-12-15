@@ -153,8 +153,8 @@ int main(void)
         static uint8_t x[ST_XDATA_PAYLOAD_MAX], y[ST_XDATA_PAYLOAD_MAX], back[ST_XDATA_PAYLOAD_MAX];
         uint32_t i, off0, off1;
         int ok = OBJ_LOGICAL0 == OBJ_AUTOSAVE + 1 && OBJ_COUNT == OBJ_LOGICAL0 + 5 &&
-                 st_sector(OBJ_LOGICAL0, 0) == 0xE8000u && st_sector(OBJ_LOGICAL0, 1) == 0xE9000u &&
-                 st_sector(OBJ_LOGICAL0 + 4, 0) == 0xF0000u && st_sector(OBJ_LOGICAL0 + 4, 1) == 0xF1000u;
+                 st_sector(OBJ_LOGICAL0, 0) == 0xE8000u && st_sector(OBJ_LOGICAL0, 1) == 0xEA000u &&
+                 st_sector(OBJ_LOGICAL0 + 4, 0) == 0xF8000u && st_sector(OBJ_LOGICAL0 + 4, 1) == 0xFA000u;
         memset(nor, 0xFF, sizeof nor);
         for (i = 0; i < sizeof x; ++i) { x[i] = (uint8_t)(i * 13u); y[i] = (uint8_t)(i * 29u + 7u); }
         ok &= st_save_project_tracks(0u, x, sizeof x, 0x11223344u, 0u, 0) == 0;
@@ -166,9 +166,9 @@ int main(void)
         ok &= st_save_project_tracks(0u, x, ST_XDATA_PAYLOAD_MAX + 1u, 1u, 0u, 0) != 0;
         off0 = st_sector(OBJ_LOGICAL0, 0u); off1 = st_sector(OBJ_LOGICAL0, 1u);
         for (i = 0xF00u; i < ST_SECTOR; ++i)
-            ok &= nor[off0 + i] == 0xFFu && nor[off1 + i] == 0xFFu;
-        ok &= st_sector(OBJ_LOGICAL0 + 4u, 1u) + ST_SECTOR == 0xF2000u;
-        bad += check("five project/autosave A/B track sidecars: CRC match, rollback copy and reserved loader tail", ok);
+            ok &= nor[off0 + ST_SECTOR + i] == 0xFFu && nor[off1 + ST_SECTOR + i] == 0xFFu;
+        ok &= st_sector(OBJ_LOGICAL0 + 4u, 1u) + 2u * ST_SECTOR == 0xFC000u;
+        bad += check("five two-sector project/autosave A/B audio sidecars: CRC match, rollback copy and reserved loader tail", ok);
     }
     {
         uint8_t copies[2 * ST_SECTOR];
