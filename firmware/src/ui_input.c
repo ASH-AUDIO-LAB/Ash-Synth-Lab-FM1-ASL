@@ -2093,11 +2093,12 @@ static void ui_input(void)
     } else if (song.grid) {
         grid_keys(notes);
     } else if (song.seq_mode && cur_page()->graph == GR_ROLL) {   /* STEP */
-        if (seq_counting() || live_rec_sel() || !((song.rec >> song.sel) & 1u)) /* LIVE REC uses the playhead;
-                                                         * unarmed keys only play */
+        uint32_t logical = asl_midi_track_editing();
+        if (logical == 0xFFFFFFFFu &&
+            (seq_counting() || live_rec_sel() || !((song.rec >> song.sel) & 1u))) /* resident tracks: normal REC rules */
             ui.entry_open = 0;
         else if (!chain_busy())
-            seq_entry(notes);                           /* STEP REC uses the cursor even during playback */
+            seq_entry(notes);                           /* logical MIDI tracks are always step-editable; resident STEP REC too */
         else if (notes)
             ui_message("STOP TO EDIT");
     }
