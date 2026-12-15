@@ -23,11 +23,11 @@ static void drift_setup(uint32_t source, uint32_t bpm)
         track_t *t=&trk[k];
         set_engine_of(t,0); apply_preset_to(t,0); t->engine=t->eng_req;
         memset(t->step,0,sizeof t->step);
-        t->p[P_SLEN]=len[k]; t->p[P_SDIV]=div[k]; t->p[P_SSWING]=0;
+        t->p[P_SLEN]=len[k % 4u]; t->p[P_SDIV]=div[k % 4u]; t->p[P_SSWING]=0;
     }
     drift_packet(source,0xFA,10);
     for(uint32_t k=0;k<NTRK;k++) {
-        trk[k].p[P_AMODE]=AM_UP; trk[k].p[P_ARATE]=rate[k]; trk[k].p[P_ASWING]=0;
+        trk[k].p[P_AMODE]=AM_UP; trk[k].p[P_ARATE]=rate[k % 4u]; trk[k].p[P_ASWING]=0;
         input_on(&trk[k],60,100); input_on(&trk[k],64,100);
     }
     drift_packet(source,0xF8,10);
