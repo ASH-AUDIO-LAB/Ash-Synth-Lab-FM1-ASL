@@ -1193,32 +1193,44 @@ static int project_info(uint32_t slot, char *b, uint16_t *len48, uint32_t *den, 
 static int project_rename(uint32_t slot, const char *name)
 {
     project_t *p = &proj_scratch;
+    uint32_t previous_crc, new_crc;
     if (transport_busy()) {
         ui_message("STOP TO SAVE");
         return 1;
     }
+#if FELUCCA_FLASH
+    if (!flash_ok) {
+        ui_message("FLASH REQUIRED");
+        return 2;
+    }
+    proj_fetch(slot & 3u);
+    previous_crc = st_crc32(&proj_slot[slot & 3u], sizeof proj_slot[slot & 3u]);
     if (!proj_import(p, &proj_slot[slot & 3u], sizeof(project_store_t))) {
         ui_message("EMPTY SLOT");
         return 1;
     }
+    proj_tracks_load(p, slot & 3u, previous_crc);
     memset(p->name, 0, sizeof p->name);
     memcpy(p->name, name, str_len(name) < PROJ_NAME_LEN ? str_len(name) : PROJ_NAME_LEN);
     proj_wire_gen++;
     if (!proj_pack(&proj_wire, p)) { ui_message("SAVE FORMAT ERROR"); return 2; }
-#if FELUCCA_FLASH
-    if (flash_ok && st_save(OBJ_PROJECT0 + (slot & 3u), &proj_wire, sizeof proj_wire)) {
+    new_crc = st_crc32(&proj_wire, sizeof proj_wire);
+    if (proj_tracks_save(p, slot & 3u, new_crc, previous_crc, 1) ||
+        !proj_pack(&proj_wire, p) ||
+        st_save(OBJ_PROJECT0 + (slot & 3u), &proj_wire, sizeof proj_wire)) {
         ui_message("SAVE ERROR");
         return 2;
     }
-#endif
     memcpy(&proj_slot[slot & 3u], &proj_wire, sizeof proj_wire);
     if (proj_cur == (slot & 3u))
         proj_name_get(proj_name, (const uint8_t *)p->name);
-#if FELUCCA_FLASH
-    if (flash_ok) { ui_message("RENAMED"); return 0; }
-#endif
-    ui_message("RENAMED (RAM)");
+    ui_message("RENAMED");
     return 0;
+#else
+    (void)slot; (void)name;
+    ui_message("FLASH REQUIRED");
+    return 2;
+#endif
 }
 
 /* 1.5.5 (#199): a stored project erased (SAVE > PROJECT, KNOB 2 ERASE, the dialog): the slot empty. Written as a save
