@@ -1,9 +1,8 @@
 /* SPDX-License-Identifier: GPL-3.0-only
  * Copyright (C) 2026 Leo Kuroshita (@kurogedelic), Hügelton Instruments */
-/* FELUCCA core types: tracks, voices, engines, parameters.
- * Current implementation: four rendered parts, each with its own engine, preset, parameters,
- * voices and 64-step pattern. The parts share one budget of NVOICE sounding voices (voice.c).
- * This four-part implementation baseline is distinct from ASL's 8-track minimum / 11-track Gold target. Drums are the DRUM
+/* ASH SYNTH LAB core types: eleven resident audio tracks, engines, parameters and patterns.
+ * Each track owns four voice slots; all eleven tracks share one budget of eight sounding voices (voice.c).
+ * Project import retains the four-track legacy layouts, but runtime tracks are all audio parts. Drums are the DRUM
  * engine (General MIDI map) on any part; the SAMPLE engine's PERC set is retired (drum_from_perc).
  * Sections: sizes, parameters, voices and engines, tracks and the song, system. */
 #include <stdint.h>
