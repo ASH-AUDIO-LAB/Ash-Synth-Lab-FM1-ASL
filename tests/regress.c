@@ -911,7 +911,7 @@ static int chk_steal_fade(char *msg, uint32_t n)
 static int chk_keep(char *msg, uint32_t n, uint32_t mode)
 {
     static const char *const MN[4] = {"POLY", "MONO", "LEGATO", "UNISON"};
-    uint32_t k, lost = 0, kills0 = voice_kills;
+    uint32_t k, lost = 0, peak = 0, busy, kills0 = voice_kills;
     host_tracks_init();
     host_preset(&trk[0], 0, 0);
     trk[0].p[P_VOICE] = (int16_t)mode;
@@ -928,14 +928,17 @@ static int chk_keep(char *msg, uint32_t n, uint32_t mode)
         if (k % 3u == 0u)
             trk_note_on(&trk[1u + k / 3u % (NPART - 1u)], 50u + k / 3u % 40u, 100);
         blk();
+        busy = voices_busy();
+        if (busy > peak) peak = busy;
+        lost += busy > NVOICE;
         {
             const voice_t *v = &trk[0].v[0];
             lost += !(v->active && v->gate && v->note == 40u && v->stage != 4u);
         }
     }
-    snprintf(msg, n, "%s part held its note through %u voices taken from the others: lost in %u blocks",
-             MN[mode], voice_kills - kills0, lost);
-    return !lost && voice_kills > kills0;
+    snprintf(msg, n, "%s bass protected across 11 tracks; peak %u/%u voices, %u steals, lost/over-budget blocks %u",
+             MN[mode], peak, NVOICE, voice_kills - kills0, lost);
+    return !lost && peak <= NVOICE && voice_kills > kills0;
 }
 static int chk_keep_mono(char *m, uint32_t n) { return chk_keep(m, n, V_MONO); }
 static int chk_keep_legato(char *m, uint32_t n) { return chk_keep(m, n, V_LEGATO); }
