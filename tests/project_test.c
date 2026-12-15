@@ -33,7 +33,7 @@ static int check(const char *what, int ok)
 /* the value parameter k (old id) of track t had in the old project */
 static int16_t oldv(uint32_t t, uint32_t k) { return (int16_t)(t * 100u + k * 3u + 1u); }
 
-static const uint8_t OLD_ENG[NTRK] = {7, 0, 6, 0};   /* WHEEL, ANALOG, TRIO; the drum track: 0 (no engine) */
+static const uint8_t OLD_ENG[NTRK_LEGACY] = {7, 0, 6, 0};   /* WHEEL, ANALOG, TRIO; the drum track: 0 (no engine) */
 static void fill_v2_track(proj_trk_v2_t *d, uint32_t t)
 {
     uint32_t k;
@@ -90,7 +90,7 @@ static void to_v4(project_v4_t *v, const project_t *q)
     v->sel = q->sel;
     v->parts = q->parts;
     v->phys = q->phys;
-    for (t = 0; t < NTRK; t++) {
+    for (t = 0; t < NTRK_LEGACY; t++) {
         for (k = 0; k < 61u; k++) v->t[t].p[k] = q->t[t].p[k];
         for (k = 0; k < 8u; k++) v->t[t].p[61u + k] = q->t[t].p[P_E0 + k];
         v->t[t].engine = q->t[t].engine;
@@ -240,7 +240,7 @@ int main(void)
     for (i = 0; i < PROJ_NG_V2; i++)
         v2.g[i] = (int16_t)(500 + i);
     v2.sel = 2;
-    for (t = 0; t < NTRK; t++)
+    for (t = 0; t < NTRK_LEGACY; t++)
         fill_v2_track(&v2.t[t], t);
     v2.sum = proj_hash(&v2, sizeof v2 - 4u);
     bad += check("FUN2 image is 2552 bytes (as stored)", sizeof v2 == 2552u);
@@ -252,7 +252,7 @@ int main(void)
         ok &= q.g[i] == (i == G_RTYPE ? 0 : i == G_DRLVL ? GP[G_DRLVL].def : i == G_DRREV ? GP[G_DRREV].def : (int16_t)(500 + i));
     bad += check("FUN2 -> FUN6: globals (id 24, the old drum channel: ROOM) and selected track", ok);
     ok = 1;
-    for (t = 0; t < NTRK; t++)
+    for (t = 0; t < NTRK_LEGACY; t++)
         ok &= track_ok(&q.t[t], &v2.t[t], t, t == 3u, 127, 127);   /* (G_DRLVL / G_DRREV 525 / 526: 127) */
     bad += check("FUN2 -> FUN6: every parameter mapped, SLICER and matrix OFF (4 tracks)", ok);
 
@@ -272,7 +272,7 @@ int main(void)
         v3.g[i] = (int16_t)(600 + i);
     v3.sel = 3;
     v3.parts = NPART;
-    for (t = 0; t < NTRK; t++)
+    for (t = 0; t < NTRK_LEGACY; t++)
         fill_v3_track(&v3.t[t], t);
     v3.sum = proj_hash(&v3, sizeof v3 - 4u);
     bad += check("FUN3 image is 2584 bytes (as stored)", sizeof v3 == 2584u);
@@ -281,7 +281,7 @@ int main(void)
          q.parts == NPART;
     for (i = 0; i < G_COUNT; i++)
         ok &= q.g[i] == (i == G_RTYPE ? 0 : i == G_DRLVL ? GP[G_DRLVL].def : i == G_DRREV ? GP[G_DRREV].def : (int16_t)(600 + i));
-    for (t = 0; t < NTRK; t++)
+    for (t = 0; t < NTRK_LEGACY; t++)
         ok &= track_v3_ok(&q.t[t], &v3.t[t], t);
     bad += check("FUN3 -> FUN6: every parameter kept, the matrix OFF, steps, globals (24: ROOM)", ok);
 
@@ -310,9 +310,8 @@ int main(void)
     q.t[0].engine = ENGI_DRUM;
     q.t[0].step[0] = (step_t){{36, 42, 0, 0}, 2, ST_NOTE, 0, 96, 1u << DV_SNARE, 1u << DV_SNARE};
     q.sum = proj_sum(&q);
-    memcpy(&buf, &q, sizeof q);
     bad += check("FUN6 -> FUN6: as stored (a matrix slot, engine 8, a DRUM step with notes and hits)",
-                 proj_import(&q2, &buf, (int)sizeof q) && !memcmp(&q, &q2, sizeof q) && q2.t[1].engine == 8 &&
+                 proj_import(&q2, &q, (int)sizeof q) && !memcmp(&q, &q2, sizeof q) && q2.t[1].engine == 8 &&
                  q2.t[2].p[P_M2AMT] == -17 && q2.t[0].step[0].n == 2u && q2.t[0].step[0].hit == 1u << DV_SNARE);
     q.t[0].engine = 3;
     q.t[0].step[0] = q.t[0].step[1];
@@ -322,7 +321,7 @@ int main(void)
         project_v5_t old;
         memset(&old, 0, sizeof old);
         memcpy(old.g, q.g, sizeof old.g); old.sel = q.sel; old.parts = q.parts; old.phys = q.phys;
-        for (uint32_t k = 0; k < NTRK; k++) {
+        for (uint32_t k = 0; k < NTRK_LEGACY; k++) {
             for (uint32_t j = 0; j < 61u; j++) old.t[k].p[j] = q.t[k].p[j];
             for (uint32_t j = 0; j < 8u; j++) old.t[k].p[61u + j] = q.t[k].p[P_E0 + j];
             old.t[k].engine = q.t[k].engine; old.t[k].preset = q.t[k].preset;
@@ -355,7 +354,7 @@ int main(void)
     memcpy(&buf, &v4, sizeof v4);
     ok = proj_import(&q2, &buf, (int)sizeof v4) && proj_ok(&q2) && q2.magic == PROJ_MAGIC && q2.sel == q.sel &&
          !memcmp(q2.g, q.g, sizeof q.g);
-    for (t = 0; t < NTRK; t++)
+    for (t = 0; t < NTRK_LEGACY; t++)
         ok &= !memcmp(q2.t[t].p, q.t[t].p, sizeof q.t[t].p) && q2.t[t].engine == q.t[t].engine &&
               steps_same(q2.t[t].step, v4.t[t].step);
     bad += check("FUN4 -> FUN6: parameters, engines, globals; steps as they were, no hits", ok);
@@ -385,9 +384,9 @@ int main(void)
     v3.t[0].p[7]++;
     memcpy(&buf, &v3, sizeof v3);
     bad += check("FUN3 with a bad checksum: refused", !proj_import(&q2, &buf, (int)sizeof v3));
-    memcpy(&buf, &q, sizeof q);
-    buf.v5.magic = PROJ_MAGIC_V3;
-    bad += check("FUN6 size with a FUN3 magic: refused", !proj_import(&q2, &buf, (int)sizeof q));
+    { project_t corrupt = q;
+      corrupt.magic = PROJ_MAGIC_V3;
+      bad += check("FUN6 size with a FUN3 magic: refused", !proj_import(&q2, &corrupt, (int)sizeof corrupt)); }
 
     /* damaged / wrong size */
     v2.t[1].p[3]++;
@@ -396,9 +395,9 @@ int main(void)
     v2.t[1].p[3]--;
     memcpy(&buf, &v2, sizeof v2);
     bad += check("FUN2 with a wrong length: refused", !proj_import(&q2, &buf, (int)sizeof v2 - 2));
-    memcpy(&buf, &q, sizeof q);
-    buf.v5.magic = PROJ_MAGIC_V2;
-    bad += check("FUN6 size with a FUN2 magic: refused", !proj_import(&q2, &buf, (int)sizeof q));
+    { project_t corrupt = q;
+      corrupt.magic = PROJ_MAGIC_V2;
+      bad += check("FUN6 size with a FUN2 magic: refused", !proj_import(&q2, &corrupt, (int)sizeof corrupt)); }
 
     /* format 1: one instrument -> track 1, the others their defaults */
     memset(&v1, 0, sizeof v1);
