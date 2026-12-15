@@ -1103,7 +1103,7 @@ static void asl_midi_tracks_tick(uint32_t n)
 {
     uint32_t i;
     if (!asl_tracks_valid(&asl_track_bank)) asl_tracks_init(&asl_track_bank);
-    asl_midi_solo_mask = asl_tracks_solo_mask(&asl_track_bank);
+    asl_midi_solo_mask = asl_midi_tracks_solo_mask(&asl_track_bank);
     for (i = 4u; i < ASL_NTRACK; ++i) {
         asl_logical_track_t *t = &asl_track_bank.track[i];
         uint32_t period, div, len, guard = 0u;
@@ -1165,6 +1165,7 @@ static uint16_t asl_wire_get16(const uint8_t *p) { return (uint16_t)(p[0] | ((ui
 void asl_midi_tracks_clear(void)
 {
     asl_midi_tracks_reset();
+    asl_midi_solo_mask = 0u;
     asl_tracks_init(&asl_track_bank);
     asl_midi_edit_active = 0u;
     asl_midi_selected = 4u;
