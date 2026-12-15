@@ -16,7 +16,7 @@
 #define ST_SECTOR 4096u
 #define ST_PAYLOAD_OFF 256u
 #define ST_PAYLOAD_MAX (ST_SECTOR - ST_PAYLOAD_OFF)
-#define ST_XDATA_PAYLOAD_MAX 0xE00u /* 3584 bytes; leave each sector's 0xF00..0xFFF update-record tail erased */
+#define ST_XDATA_PAYLOAD_MAX (2u * ST_SECTOR - ST_PAYLOAD_OFF) /* two-sector ASL audio-track sidecar */
 #define ST_LOGICAL_TAG 0x41534C32u /* ASL2 sidecar schema */
 
 /* flash map (FL_DATA 0x97000..0xDFFFF, FL_GLOB 0xFC000.., FL_AUTO 0xE5000..0xE6FFF, FL_VBANK 0xE7000): settings 0xFC000, projects
@@ -72,13 +72,13 @@ static uint32_t st_sector(uint32_t obj, uint32_t copy)  /* flash offset of copy 
     if (obj == OBJ_AUTOSAVE)
         return 0xE5000u + copy * ST_SECTOR;
     if (obj >= OBJ_LOGICAL0 && obj < OBJ_COUNT)
-        return 0xE8000u + (obj - OBJ_LOGICAL0) * 2u * ST_SECTOR + copy * ST_SECTOR;
+        return 0xE8000u + (obj - OBJ_LOGICAL0) * 4u * ST_SECTOR + copy * 2u * ST_SECTOR;
     if (obj >= OBJ_UPRESET0)
         return 0xDC000u + (obj - OBJ_UPRESET0) * 2u * ST_SECTOR + copy * ST_SECTOR;
     return 0x97000u + (obj - OBJ_PROJECT0) * 2u * ST_SECTOR + copy * ST_SECTOR;
 }
 
-static uint8_t st_buf[ST_PAYLOAD_MAX] __attribute__((aligned(4), section(".pool")));   /* (main loop only) */
+static uint8_t st_buf[ST_XDATA_PAYLOAD_MAX] __attribute__((aligned(4), section(".pool")));   /* (main loop only) */
 
 static int st_head(uint32_t obj, uint32_t copy, st_hdr_t *h)   /* commit record valid: 0 */
 {
@@ -86,7 +86,8 @@ static int st_head(uint32_t obj, uint32_t copy, st_hdr_t *h)   /* commit record 
         return -1;
     if (st_read(st_sector(obj, copy), h, sizeof *h))
         return -1;
-    if (h->magic != ST_MAGIC || h->type != obj || h->slot != copy || h->len > ST_PAYLOAD_MAX ||
+    if (h->magic != ST_MAGIC || h->type != obj || h->slot != copy ||
+        h->len > ((obj >= OBJ_LOGICAL0 && obj < OBJ_COUNT) ? ST_XDATA_PAYLOAD_MAX : ST_PAYLOAD_MAX) ||
         h->hcrc != st_crc32(h, sizeof *h - 4u))
         return -1;
     return 0;
@@ -168,6 +169,8 @@ static int st_save_to_tag(uint32_t obj, const void *src, uint32_t len, int to,
     for (off = 0; off < len; off++)
         st_buf[off] = ((const uint8_t *)src)[off];    /* the driver wants RAM sources */
     if ((rc = st_erase(base)) != 0)
+        return rc;
+    if (logical && (rc = st_erase(base + ST_SECTOR)) != 0)
         return rc;
     for (off = 0; off < len; off += 256u) {
         uint32_t n = len - off > 256u ? 256u : len - off;
