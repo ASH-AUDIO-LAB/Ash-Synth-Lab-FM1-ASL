@@ -961,6 +961,17 @@ void asl_midi_track_channel_delta(int32_t delta)
     t->midi_channel = (uint8_t)n;
 }
 
+uint32_t asl_midi_track_length(void)
+{
+    if (!asl_tracks_valid(&asl_track_bank)) asl_tracks_init(&asl_track_bank);
+    return asl_track_bank.track[asl_midi_selected].length;
+}
+uint32_t asl_midi_track_channel(void)
+{
+    if (!asl_tracks_valid(&asl_track_bank)) asl_tracks_init(&asl_track_bank);
+    return asl_track_bank.track[asl_midi_selected].midi_channel;
+}
+
 void asl_midi_track_length_delta(int32_t delta)
 {
     static const uint8_t lengths[4] = {16u, 32u, 48u, 64u};

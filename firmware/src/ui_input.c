@@ -2110,9 +2110,10 @@ static void ui_input(void)
     if (!lay && (s = panel_enc(EN_PRESET)) != 0) {
         if (asl_midi_track_editing() != 0xFFFFFFFFu) {
             static const char *const len_label[4] = {"MIDI LEN 16", "MIDI LEN 32", "MIDI LEN 48", "MIDI LEN 64"};
+            uint32_t len;
             asl_midi_track_length_delta(s);
-            ui_message(len_label[(asl_logical_track_step(0u, 0u) != 0) ?
-                (s > 0 ? 0u : 0u) : 0u]);
+            len = asl_midi_track_length();
+            ui_message(len_label[len == 16u ? 0u : len == 32u ? 1u : len == 48u ? 2u : 3u]);
         } else presets_turn(s);
     }
     if (!lay && (s = panel_enc(EN_ALGO)) != 0) {   /* GLO + ALGORITHM selects ASL MIDI tracks 5..11. */
@@ -2131,10 +2132,14 @@ static void ui_input(void)
     }
     if ((s = glo ? sel : panel_enc(EN_SELECT)) != 0) {
         if (glo && asl_midi_track_editing() != 0xFFFFFFFFu) {
-            char ch_label[16] = "MIDI CH 16";
+            static const char *const ch_label[16] = {
+                "MIDI CH 1", "MIDI CH 2", "MIDI CH 3", "MIDI CH 4",
+                "MIDI CH 5", "MIDI CH 6", "MIDI CH 7", "MIDI CH 8",
+                "MIDI CH 9", "MIDI CH 10", "MIDI CH 11", "MIDI CH 12",
+                "MIDI CH 13", "MIDI CH 14", "MIDI CH 15", "MIDI CH 16"
+            };
             asl_midi_track_channel_delta(s);
-            /* Channel label is updated from the selected logical track's live value. */
-            ui_message(ch_label);
+            ui_message(ch_label[asl_midi_track_channel() & 15u]);
         } else if (glo || sel_mode() == SEL_OFF) {       /* tempo is intentionally absent from SELECT and GLO+SELECT */
             /* CLOCK page KNOB 1 / TAP is the dedicated tempo control. */
         } else if (sel_mode() >= SEL_MODW) {         /* MENU > SELECT MODW / VEL (1.5.6, #84): it plays */
