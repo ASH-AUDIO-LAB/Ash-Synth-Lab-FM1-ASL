@@ -146,6 +146,7 @@ static inline uint16_t asl_tracks_clock_tick(asl_logical_track_bank_t *bank)
             track->clock_phase = 0u;
             track->last_step = track->step_index;
             track->step_index = (uint8_t)((track->step_index + 1u) % len);
+            if (!track->step_index) track->loop_count = (uint16_t)((track->loop_count + 1u) % 12u);
             due |= (uint16_t)(1u << i);
         }
     }
