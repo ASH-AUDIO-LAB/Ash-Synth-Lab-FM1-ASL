@@ -366,11 +366,12 @@ static uint32_t step_leds(void)
 {
     const track_t *t = TSEL;
     const step_t *st;
-    uint32_t i, k, note, used = 0, m = 0;
+    uint32_t i, k, note, used = 0, m = 0, logical = asl_midi_track_editing();
     if (ui.home || ui.menu || ui.confirm || !song.seq_mode || cur_page()->graph != GR_ROLL || song.playing ||
         chain_busy() || ui.cursor >= NSTEP)
         return 0;
-    st = &t->step[ui.cursor];
+    st = logical != 0xFFFFFFFFu ? asl_logical_track_step(logical, ui.cursor) : &t->step[ui.cursor];
+    if (!st) return 0;
     if (!st->n || st->time == ST_REST)
         return 0;
     for (k = 0; k < 27u; k++) {
