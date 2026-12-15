@@ -4,7 +4,7 @@
  * Runs in the audio ISR.
  *
  * Each synth part has NVOICE_PART slots (so MONO / LEGATO / UNISON keep using
- * v[0..]), but only NVOICE of all the parts' voices sound at once. At the limit a
+ * v[0..]), but only NVOICE_BUDGET of all the parts' voices sound at once. At the limit a
  * part takes a victim from any part: the oldest released voice, else an extra UNISON
  * voice, else a held non-bass POLY voice. With eleven tracks, if those are exhausted,
  * it takes the newest protected bass / held mono voice, preserving older bass lines
@@ -131,7 +131,7 @@ static uint32_t voices_busy(void)                       /* sounding voices of al
     return n;
 }
 
-static uint32_t lowest_held(const track_t *t)           /* index of the lowest held note (the bass), NVOICE = none */
+static uint32_t lowest_held(const track_t *t)           /* index of the lowest held note (the bass), NVOICE_PART = none */
 {
     uint32_t i, low = NVOICE_PART;
     for (i = 0; i < NVOICE_PART; i++)
@@ -144,10 +144,10 @@ static uint32_t lowest_held(const track_t *t)           /* index of the lowest h
  * extra voices of other non-POLY parts (also ones left after a mode / cap change).
  * With eleven tracks sharing eight voices, hard allocation must finally be able
  * to steal even a protected bass / held mono note rather than exceed the budget.
- * Returns its index, *pp its part; NVOICE = none */
+ * Returns its index, *pp its part; NVOICE_PART = none */
 static uint32_t voice_victim(const track_t *self, int soft, track_t **pp)
 {
-    uint32_t p, i, best = NVOICE, cat = 5;
+    uint32_t p, i, best = NVOICE_PART, cat = 5;
     for (p = 0; p < NPART; p++) {
         track_t *t = &trk[p];
         uint32_t mode = trk_vmode(t);
@@ -192,10 +192,10 @@ static int voice_room(track_t *t, int soft)
 {
     track_t *vp = 0;
     uint32_t k;
-    if (voices_busy() < NVOICE)
+    if (voices_busy() < NVOICE_BUDGET)
         return 1;
     k = voice_victim(t, soft, &vp);
-    if (k == NVOICE)
+    if (k == NVOICE_PART)
         return !soft;                                   /* hard: the last-resort fallback should find a held voice */
     voice_kill(&vp->v[k]);
     return 1;
@@ -230,12 +230,12 @@ static voice_t *voice_alloc(track_t *t, uint32_t note)
             return voice_reuse(t, &t->v[i]);
         nfree += !t->v[i].active;
     }
-    if (nfree && voices_busy() >= NVOICE) {
+    if (nfree && voices_busy() >= NVOICE_BUDGET) {
         track_t *vp = 0;
         uint32_t k = voice_victim(t, 0, &vp);
         if (k < np && vp == t)
             return &t->v[k];                            /* our own: restart it in place (no click) */
-        if (k < NVOICE)
+        if (k < NVOICE_PART)
             voice_kill(&vp->v[k]);
     }
     if (t->p[P_ALLOC] || t->p[P_GLIDE]) {
@@ -344,7 +344,7 @@ static void mono_play(track_t *t, uint32_t note, uint32_t vel, int retrig, int g
         voice_t *v = &t->v[i];
         int32_t k = 2 * (int32_t)i - (int32_t)(nv - 1u);   /* -7 .. 7 */
         if (nv > 1u && nv < NVOICE_PART)
-            k = k * (NVOICE - 1) / (int32_t)(nv - 1u);      /* fewer voices: the outer ones as wide */
+            k = k * (NVOICE_PART - 1) / (int32_t)(nv - 1u);      /* fewer voices: the outer ones as wide */
         v->fine = nv > 1u ? k * t->p[P_DETUNE] * 56 / 889 : 0;   /* up to ~±40 cents */
         if (retrig || !v->active || !v->gate) {
             if ((!v->active || v->stage == 4u) && !voice_room(t, i > 0))
