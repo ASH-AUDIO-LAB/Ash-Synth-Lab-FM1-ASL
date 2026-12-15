@@ -1083,10 +1083,25 @@ static void proj_kept_now(void);
 static int project_save_as(uint32_t slot, const char *name)
 {
     project_t *p = &proj_scratch;
-    if (transport_busy()) {                            /* a flash erase silences the audio and stalls the */
-        ui_message("STOP TO SAVE");                     /* sequencer (storage_hw.c): only while stopped */
+    uint32_t previous_crc = 0u, new_crc;
+    int previous_valid = 0;
+    if (transport_busy()) {
+        ui_message("STOP TO SAVE");
         return 1;
     }
+#if FELUCCA_FLASH
+    if (!flash_ok) {
+        ui_message("FLASH REQUIRED");
+        return 2;
+    }
+    proj_fetch(slot & 3u);
+    previous_valid = project_used(slot & 3u);
+    if (previous_valid)
+        previous_crc = st_crc32(&proj_slot[slot & 3u], sizeof proj_slot[slot & 3u]);
+#else
+    ui_message("FLASH REQUIRED");
+    return 2;
+#endif
     project_capture(p);
     if (name) {
         memset(p->name, 0, sizeof p->name);
@@ -1094,29 +1109,27 @@ static int project_save_as(uint32_t slot, const char *name)
     }
     proj_wire_gen++;
     if (!proj_pack(&proj_wire, p)) { ui_message("SAVE FORMAT ERROR"); return 2; }
-
 #if FELUCCA_FLASH
-    if (flash_ok) {
-        if (st_save(OBJ_PROJECT0 + (slot & 3u), &proj_wire, sizeof proj_wire)) {
-            ui_message("SAVE ERROR");
-            return 2;
-        }
-        memcpy(&proj_slot[slot & 3u], &proj_wire, sizeof proj_wire);
-        proj_name_get(proj_name, (const uint8_t *)p->name);
-        proj_cur = (uint8_t)(slot & 3u);
-        pat_from_set((slot & 3u) + 1u);
-        proj_kept_now();
-        ui_message("SAVED");
-        return 0;
+    new_crc = st_crc32(&proj_wire, sizeof proj_wire);
+    /* Commit the tagged extension first. Its A/B policy preserves the previous
+     * project's matching extension until the new main record is committed. */
+    if (proj_tracks_save(p, slot & 3u, new_crc, previous_crc, previous_valid)) {
+        ui_message("SAVE ERROR");
+        return 2;
     }
-#endif
+    if (!proj_pack(&proj_wire, p) ||
+        st_save(OBJ_PROJECT0 + (slot & 3u), &proj_wire, sizeof proj_wire)) {
+        ui_message("SAVE ERROR");
+        return 2;
+    }
     memcpy(&proj_slot[slot & 3u], &proj_wire, sizeof proj_wire);
     proj_name_get(proj_name, (const uint8_t *)p->name);
     proj_cur = (uint8_t)(slot & 3u);
     pat_from_set((slot & 3u) + 1u);
     proj_kept_now();
-    ui_message("SAVED (RAM)");
+    ui_message("SAVED");
     return 0;
+#endif
 }
 static int project_save(uint32_t slot) { return project_save_as(slot, 0); }
 static void project_cur_name(char *b) { str_cpy(b, proj_name, PROJ_NAME_LEN + 1u); }   /* b: 13 bytes */
