@@ -2,6 +2,7 @@
 # SPDX-License-Identifier: GPL-3.0-only
 # Copyright (C) 2026 Leo Kuroshita (@kurogedelic), Hügelton Instruments
 # Host tests of the Felucca sources (no hardware). Run from the repo root after ./build.sh:
+# ASL multitrack prototypes are host-only gates until integrated into the FM-1 runtime.
 #   tests/run_tests.sh
 #
 # ASH sound-bank static audit (tests/ash_sound_audit.py): fixed-bank counts and schemas plus the data-driven SAMPLE generator table, unique labels and parameter vectors,
