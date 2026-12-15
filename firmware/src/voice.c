@@ -3,7 +3,7 @@
 /* Voice allocation, envelopes, LFO and per-track rendering.
  * Runs in the audio ISR.
  *
- * Each synth part has its own NVOICE voices (so MONO / LEGATO / UNISON keep using
+ * Each synth part has NVOICE_PART slots (so MONO / LEGATO / UNISON keep using
  * v[0..]), but only NVOICE of all the parts' voices sound at once: a part that starts
  * a voice while the budget is full takes one from any part (voice_victim): the oldest
  * released voice, else the oldest extra UNISON voice, else the oldest held voice of a
