@@ -177,27 +177,36 @@ int main(void)
                  P_LN7 + 1 == P_LSYNC && P_LSYNC + 3 == P_SQNT && P_SQNT + 1 == P_SPRD && P_SPRD + 1 == P_ITYPE &&
                  P_ITYPE + 4 == P_IMIX && P_IMIX + 1 == P_FTYPE && P_FTYPE + 1 == P_ESYNC && P_ESYNC + 1 == P_ATSNS && P_ATSNS + 3 == P_E0 && P_E0 == 106 &&
                  P_COUNT == PROJ_NP_V3 + 57u && PROJ_NP_V3 == PROJ_NP_V2 + 4u);
-    /* ASL MIDI-track swing has a bounded edit API and survives its project sidecar. */
+    /* ASL MIDI-track swing is independent on all seven MIDI tracks and survives the project sidecar. */
     {
         static uint8_t wire[ASL_TRACK_WIRE_SIZE];
         static uint8_t wire2[ASL_TRACK_WIRE_SIZE];
         uint32_t packed;
         asl_midi_tracks_clear();
-        asl_midi_track_swing_delta(37);
-        ok = asl_midi_track_swing() == 37u;
+        ok = 1;
+        for (i = 0; i < 7u; ++i) {
+            uint32_t expected = (i + 1u) * 11u;
+            asl_midi_track_swing_delta((int32_t)expected);
+            ok &= asl_midi_track_swing() == expected;
+            asl_midi_track_select_delta(1);
+        }
+        /* Bounds are enforced independently of the currently selected track. */
         asl_midi_track_swing_delta(1000);
         ok &= asl_midi_track_swing() == 100u;
         asl_midi_track_swing_delta(-1000);
         ok &= asl_midi_track_swing() == 0u;
-        asl_midi_track_swing_delta(37);
+        asl_midi_track_select_delta(1);
         packed = asl_midi_tracks_pack(wire, sizeof wire);
         ok &= packed == ASL_TRACK_WIRE_SIZE;
         asl_midi_tracks_clear();
         ok &= asl_midi_tracks_unpack(wire, packed);
-        ok &= asl_midi_track_swing() == 37u;
+        for (i = 0; i < 7u; ++i) {
+            ok &= asl_midi_track_swing() == (i + 1u) * 11u;
+            asl_midi_track_select_delta(1);
+        }
         ok &= asl_midi_tracks_pack(wire2, sizeof wire2) == packed;
         ok &= !memcmp(wire, wire2, packed);
-        bad += check("ASH logical MIDI track swing clamps 0..100 and round-trips exactly in the project sidecar", ok);
+        bad += check("ASH seven MIDI tracks keep independent swing values, clamp 0..100 and round-trip exactly", ok);
     }
 
     bad += check("FUN10 fits one flash object, the retained cache in NOINIT", sizeof(project_store_t) <= 4096u - 256u &&
