@@ -897,6 +897,116 @@ static void proj_steps(step_t *s)            /* a loaded sequence stays inside i
     }
 }
 
+#define PROJ_EXT_MAGIC 0x32534C41u /* "ASL2": tracks 5..11, full audio state */
+static uint32_t proj_tracks_pack(const project_t *q, uint8_t *b, uint32_t cap)
+{
+    uint32_t pos = 12u, t, i, j;
+    if (!q || !b || cap < 12u || !chain_valid(&q->chain) || P_COUNT > 255u) return 0u;
+    memset(b, 0, 12u);
+    memcpy(b, &(uint32_t){PROJ_EXT_MAGIC}, 4u);
+    b[4] = 1u; b[5] = NTRK - NTRK_LEGACY; b[6] = q->chain.count; b[7] = (uint8_t)P_COUNT;
+    for (t = NTRK_LEGACY; t < NTRK; ++t) {
+        if (pos + 3u + P_COUNT + NSTEP * 9u + FM6_PACKED > cap ||
+            q->t[t].engine >= NENGINES || q->mch[t] > 17u) return 0u;
+        b[pos++] = q->t[t].engine;
+        b[pos++] = q->t[t].preset;
+        b[pos++] = q->mch[t];
+        for (i = 0; i < P_COUNT; ++i) {
+            if (q->t[t].p[i] < -64 || q->t[t].p[i] > 127) return 0u;
+            b[pos++] = (uint8_t)(q->t[t].p[i] + 64);
+        }
+        for (i = 0; i < NSTEP; ++i) {
+            const step_t *st = &q->t[t].step[i];
+            uint32_t rat = step_ratchet(st) - 1u;
+            uint32_t nd = (uint32_t)step_nudge(st) & 15u;
+            if (st->n > 4u || st->time > ST_REST ||
+                (st->flags & ~(3u | SF_RATCH | SF_NUDGE)) ||
+                st->probability >= COND_FIRST + NCOND || (st->acc & ~st->hit)) return 0u;
+            for (j = 0; j < 4u; ++j)
+                b[pos++] = (uint8_t)((st->note[j] > 127u ? 127u : st->note[j]) | ((nd >> j & 1u) << 7));
+            b[pos++] = (uint8_t)(st->n | st->time << 3 | (st->flags & 3u) << 5);
+            b[pos++] = (uint8_t)((st->vel > 127u ? 127u : st->vel) | (rat & 1u) << 7);
+            b[pos++] = st->hit;
+            b[pos++] = st->acc;
+            b[pos++] = (uint8_t)(st->probability | (rat >> 1) << 7);
+        }
+        for (i = 0; i < FM6_PACKED; ++i) {
+            if (q->fm6[t][i] > 127u) return 0u;
+            b[pos++] = q->fm6[t][i];
+        }
+    }
+    if (pos + (uint32_t)q->chain.count * (NTRK - NTRK_LEGACY) > cap) return 0u;
+    for (i = 0; i < q->chain.count; ++i)
+        for (t = NTRK_LEGACY; t < NTRK; ++t) {
+            if (q->chain.row[i].slot[t] > CHAIN_SILENT) return 0u;
+            b[pos++] = q->chain.row[i].slot[t];
+        }
+    return pos;
+}
+
+static int proj_tracks_unpack(project_t *q, const uint8_t *b, uint32_t len)
+{
+    uint32_t pos = 12u, t, i, j, magic;
+    if (!q || !b || len < 12u) return 0;
+    memcpy(&magic, b, 4u);
+    if (magic != PROJ_EXT_MAGIC || b[4] != 1u || b[5] != NTRK - NTRK_LEGACY ||
+        b[6] != q->chain.count || b[7] != P_COUNT) return 0;
+    for (t = NTRK_LEGACY; t < NTRK; ++t) {
+        if (pos + 3u + P_COUNT + NSTEP * 9u + FM6_PACKED > len) return 0;
+        q->t[t].engine = b[pos++];
+        q->t[t].preset = b[pos++];
+        q->mch[t] = b[pos++];
+        if (q->t[t].engine >= NENGINES || q->mch[t] > 17u) return 0;
+        for (i = 0; i < P_COUNT; ++i) {
+            if (b[pos] > 191u) return 0;
+            q->t[t].p[i] = (int16_t)b[pos++] - 64;
+        }
+        for (i = 0; i < NSTEP; ++i) {
+            step_t *st = &q->t[t].step[i];
+            uint32_t meta, nd = 0u;
+            for (j = 0; j < 4u; ++j) {
+                nd |= (uint32_t)(b[pos] >> 7) << j;
+                st->note[j] = b[pos++] & 127u;
+            }
+            meta = b[pos++];
+            st->n = meta & 7u; st->time = (meta >> 3) & 3u; st->flags = (meta >> 5) & 3u;
+            st->vel = b[pos] & 127u; meta |= (b[pos++] & 128u) << 1;
+            st->hit = b[pos++]; st->acc = b[pos++];
+            st->probability = b[pos] & 127u; meta |= (b[pos++] & 128u) << 2;
+            if ((meta & 255u) > 127u || st->n > 4u || st->time > ST_REST ||
+                st->probability >= COND_FIRST + NCOND || (st->acc & ~st->hit)) return 0;
+            step_set_ratchet(st, (meta >> 8) + 1u);
+            step_set_nudge(st, (int32_t)(nd ^ 8u) - 8);
+        }
+        for (i = 0; i < FM6_PACKED; ++i) {
+            if (b[pos] > 127u) return 0;
+            q->fm6[t][i] = b[pos++];
+        }
+    }
+    if (pos + (uint32_t)q->chain.count * (NTRK - NTRK_LEGACY) != len) return 0;
+    for (i = 0; i < q->chain.count; ++i)
+        for (t = NTRK_LEGACY; t < NTRK; ++t) {
+            q->chain.row[i].slot[t] = b[pos++];
+            if (q->chain.row[i].slot[t] > CHAIN_SILENT) return 0;
+        }
+    proj_bound(q);
+    return 1;
+}
+
+#if FELUCCA_FLASH
+static void proj_tracks_load(project_t *q, uint32_t slot, uint32_t project_crc)
+{
+    int n = st_load_project_tracks(slot, proj_wire_u.raw, sizeof proj_wire_u.raw, project_crc);
+    if (n > 0) (void)proj_tracks_unpack(q, proj_wire_u.raw, (uint32_t)n);
+}
+static int proj_tracks_save(const project_t *q, uint32_t slot, uint32_t project_crc,
+                            uint32_t previous_crc, int previous_valid)
+{
+    uint32_t n = proj_tracks_pack(q, proj_wire_u.raw, sizeof proj_wire_u.raw);
+    return n ? st_save_project_tracks(slot, proj_wire_u.raw, n, project_crc, previous_crc, previous_valid) : -1;
+}
+#endif
+
 /* an imported older format may hold values FUN7 cannot pack: keep them inside the fields and ranges */
 static void proj_bound(project_t *q)
 {
