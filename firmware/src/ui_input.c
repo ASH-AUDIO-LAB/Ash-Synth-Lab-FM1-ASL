@@ -2109,10 +2109,13 @@ static void ui_input(void)
         presets_turn(s);
     if (!lay && (s = panel_enc(EN_ALGO)) != 0) {   /* GLO + ALGORITHM selects ASL MIDI tracks 5..11. */
         if (glo) {
+            static const char *const midi_track_label[7] = {
+                "MIDI TRACK 5", "MIDI TRACK 6", "MIDI TRACK 7", "MIDI TRACK 8",
+                "MIDI TRACK 9", "MIDI TRACK 10", "MIDI TRACK 11"
+            };
             asl_midi_track_select_delta(s);
             ui.entry_open = 0u;
-            ui_message("ASL MIDI TRACK");
-            ui_message2((char [24]){0});
+            ui_message(midi_track_label[asl_midi_track_editing() - 4u]);
         } else {
             asl_midi_track_edit_exit();
             track_select((uint32_t)clamp((int32_t)song.sel + (s > 0 ? 1 : -1), 0, NTRK - 1));
