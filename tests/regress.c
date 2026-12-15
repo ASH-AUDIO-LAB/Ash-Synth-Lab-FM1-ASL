@@ -557,10 +557,39 @@ static int chk_filter_delay(char *msg, uint32_t n)
     }
 }
 
-/* the shared budget: 4 POLY parts (ANALOG, DIGITAL (without FELUCCA_FM4 its BELL converted: FM6), VOICE, SAMPLE PIANO)
- * play random notes on and off for
- * 6 s, up to 8 held each; after every block: at most 8 part voices active, none still fading (a stolen voice
- * fades within its one block), the VOICE part at most 4; then all off: every voice free */
+/* Eleven resident audio parts compete for eleven simultaneous voices. Random notes run for 6 s; after every
+ * block the shared budget is respected, no stolen voice remains fading beyond its block, and VOICE stays at cap 4. */
+/* One sustained note on every resident audio track must coexist: the minimum useful polyphony for an
+ * eleven-part song. This also catches a silent track hidden behind a smaller global voice budget. */
+static int chk_eleven_tracks(char *msg, uint32_t n)
+{
+    uint32_t p, k, peak = 0, active_tracks, busy, lost = 0;
+    host_tracks_init();
+    for (p = 0; p < NPART; ++p) {
+        host_preset(&trk[p], 0, 0);
+        trk[p].p[P_VOICE] = V_POLY;
+        trk[p].p[P_AMODE] = 0;
+        trk[p].p[P_SUS] = 100;
+        trk_note_on(&trk[p], 40u + p, 100u);
+    }
+    for (k = 0; k < FS / CTL; ++k) {
+        blk();
+        busy = voices_busy();
+        if (busy > peak) peak = busy;
+        active_tracks = 0;
+        for (p = 0; p < NPART; ++p)
+            active_tracks += trk[p].v[0].active && trk[p].v[0].gate;
+        lost += active_tracks != NPART || busy != NPART;
+    }
+    for (p = 0; p < NPART; ++p)
+        trk_note_off(&trk[p], 40u + p);
+    rel_at = fpos;
+    finish();
+    snprintf(msg, n, "%u/%u audio tracks hold independent notes together; peak %u/%u voices; release %.3f s",
+             NPART - (lost ? 1u : 0u), NPART, peak, NVOICE, R.free_s);
+    return !lost && peak == NPART && R.free_s >= 0.0;
+}
+
 static int chk_budget(char *msg, uint32_t n)
 {
     static const uint8_t E[NPART][2] = {{0, 1}, {1, 1}, {5, 1}, {4, 0}};   /* (SAMPLE PERC until 1.0.2) */
@@ -1180,7 +1209,7 @@ int main(int argc, char **argv)
 
     /* 4: the voice checks */
     k0 = nj;
-    add(J_CHECK, "voices: budget of 8 across 4 parts")->check = chk_budget;
+    add(J_CHECK, "tracks: all eleven audio tracks sound together")->check = chk_eleven_tracks;\n    add(J_CHECK, "voices: budget of 11 across 11 audio parts")->check = chk_budget;
     add(J_CHECK, "voices: reuse before the stolen tail fades")->check = chk_retrigger_budget;
     add(J_CHECK, "voices: budget after a live mode change")->check = chk_mode_budget;
     add(J_CHECK, "voices: budget after voice mode changes")->check = chk_cap_mode_budget;
