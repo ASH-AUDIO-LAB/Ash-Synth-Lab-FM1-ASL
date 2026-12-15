@@ -598,6 +598,7 @@ static void eng_mem_claim(track_t *t)
     eng_mem_size[p] = 0u;
     eng_mem_owner[p] = 0u;
     if (!n) {
+        eng_mem_fail[p] = 0u;
         return;
     }
     off = eng_mem_find(n, p);
