@@ -707,7 +707,9 @@ static void grid_acc(track_t *t, uint32_t i, uint32_t l, uint32_t on)
 /* SEQ cursor: wraps inside the pattern length, the bank follows, a step entry ends */
 static void cursor_set(int32_t c)
 {
-    int32_t len = TSEL->p[P_SLEN] > 0 ? TSEL->p[P_SLEN] : 1;
+    uint32_t logical = asl_midi_track_editing();
+    int32_t len = logical != 0xFFFFFFFFu ? (int32_t)asl_midi_track_length() :
+        (TSEL->p[P_SLEN] > 0 ? TSEL->p[P_SLEN] : 1);
     if (len > (int32_t)NSTEP)
         len = (int32_t)NSTEP;
     if (c < 0)
@@ -721,7 +723,9 @@ static void cursor_set(int32_t c)
 
 static void cursor_fix(void)                           /* LEN changed: keep cursor and viewport bank in range */
 {
-    uint32_t len = TSEL->p[P_SLEN] > 0 ? (uint32_t)TSEL->p[P_SLEN] : 1u;
+    uint32_t logical = asl_midi_track_editing();
+    uint32_t len = logical != 0xFFFFFFFFu ? asl_midi_track_length() :
+        (TSEL->p[P_SLEN] > 0 ? (uint32_t)TSEL->p[P_SLEN] : 1u);
     uint32_t pages;
     if (len > NSTEP)
         len = NSTEP;

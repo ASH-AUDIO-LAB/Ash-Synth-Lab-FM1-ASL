@@ -764,7 +764,8 @@ static void cursor_move(int32_t c)
 {
     cursor_set(c);
     follow_hold();                                      /* (1.6, #242: the roll stays where the cursor is) */
-    if ((ui_prefs2 & (PREF_PREVIEW >> 16)) && !song.playing && !seq_counting() && transport_req != 1u && !chain_busy() &&
+    if (asl_midi_track_editing() == 0xFFFFFFFFu &&
+        (ui_prefs2 & (PREF_PREVIEW >> 16)) && !song.playing && !seq_counting() && transport_req != 1u && !chain_busy() &&
         !ui.home && song.seq_mode && cur_page()->graph == GR_ROLL)
         aud_req = (uint16_t)((uint32_t)ui.cursor << 8 | (song.sel + 1u));
     else
@@ -774,7 +775,9 @@ static void cursor_move(int32_t c)
 /* the grid's page down (-1) / up (+1): the cursor to the same place on it (at most the last step) */
 static void page_go(int32_t d)
 {
-    uint32_t len = TSEL->p[P_SLEN] > 0 ? (uint32_t)TSEL->p[P_SLEN] : 1u;
+    uint32_t logical = asl_midi_track_editing();
+    uint32_t len = logical != 0xFFFFFFFFu ? asl_midi_track_length() :
+        (TSEL->p[P_SLEN] > 0 ? (uint32_t)TSEL->p[P_SLEN] : 1u);
     uint32_t pages, b;
     int32_t next;
     if (len > NSTEP)
@@ -1389,7 +1392,7 @@ static void seq_entry(uint32_t pressed)
     if (logical != 0xFFFFFFFFu) {
         step_t next, *dst;
         uint32_t cursor = ui.cursor, k, done = 0u;
-        if (cursor >= NSTEP) { ui.entry_open = 0u; return; }
+        if (cursor >= NSTEP || cursor >= asl_midi_track_length()) { ui.entry_open = 0u; return; }
         dst = asl_logical_track_step(logical, cursor);
         if (!dst) { ui.entry_open = 0u; return; }
         memcpy(&next, dst, sizeof next);
