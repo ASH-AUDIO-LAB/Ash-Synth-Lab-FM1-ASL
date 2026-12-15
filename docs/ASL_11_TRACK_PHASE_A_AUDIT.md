@@ -1,6 +1,6 @@
 # ASH SYNTH LAB — 8–11 track Phase A implementation audit
 
-Status: source audit of `ash-synth-lab/beta-gold-integrated` at commit `3cc1fef16a04ad42e88fdc6bdc5f9085d0ac5429`. This is an engineering gate, not a claim that the multitrack firmware is implemented.
+Status: source audit of `ash-synth-lab/beta-gold-integrated` at commit `dc9d624ff3258cf387d5e2a08af7c228f3d3a129`. This is an engineering gate, not a claim that the multitrack firmware is implemented.
 
 ## Verified baseline
 
@@ -70,7 +70,7 @@ The Gold acceptance target remains at least eight independent simultaneous track
 - Test all 11 track identities on the real key matrix and screen.
 - Run host regressions, target build, target memory/CPU/stack audits, recovery package checks and physical hardware validation. The installer must come from the exact tested commit.
 
-## Current CI result for commit 3cc1fef
+## Latest CI result for commit dc9d624
 
 The target firmware build and recovery-package validation completed successfully. The host regression job failed for a specific golden-file reason:
 
@@ -86,3 +86,21 @@ Do not set `GOLDEN_UPDATE=1` blindly. First identify and review the eight new re
 ## Gate
 
 No 8–11-track firmware claim, Gold publication, or physical flash until A1–A5, the reviewed golden additions, target resource budgets, recovery checks and physical FM-1 validation pass.
+
+
+## Latest integrated CI confirmation — 15 Dec 2026
+
+Commit `dc9d624ff3258cf387d5e2a08af7c228f3d3a129`, workflow run `49533873242`, completed successfully.
+
+- FM-1 target firmware build: passed.
+- Official V15/V16 recovery-package fingerprint verification: passed.
+- Full host regression: `ALL HOST TESTS PASSED`.
+- Three regression render passes (one-core, two-core, threaded split): each reported 310 golden renders, 0 changed, 0 gone, 0 health failures, 0 voice/routing failures and 0 crashes.
+- ASan/UBSan engine checks: passed, including 122 golden renders.
+- Target disassembly budget: all required render/ISR functions passed their stored instruction-loop budgets, including `fm1_alnk0_irq` 4089 / 4196, `mix_part` 1642 / 1754, `ash_eq_sample` 40 / 40, `ash_eq_track_block` 6 / 6 and `filter_delay_block` 39 / 39.
+- Installer/package safety tests: passed; short, damaged and invalid packages were refused without erasing flash, and simulated installation preserved the bootloader area.
+- Installable artifact: `ASH-SYNTH-LAB-FM1-fwsc`, 569,529 bytes. Firmware payload SHA-256: `2ff7a4f1f92a344c1e9bab1457b6e16af32d3594e5afc07f833169b911547691`.
+- The host did not expose `proc_pid_rusage`; host instruction-count CPU measurement was skipped. The target disassembly budget did run and pass.
+- No physical FM-1 was flashed. Audio demo bundles remain subject to human listening review.
+
+This is a green four-part engineering candidate, not the 8–11-track Gold release. The track architecture, storage migration, scene/morph work, hardware operation and physical validation remain release gates.

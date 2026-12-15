@@ -205,3 +205,20 @@ Product goal: build an original, lower-cost FM-1 performance instrument with an 
 ## SAVE + SCENE MORPH input-order audit — 14 Dec 2026
 
 The physical-control candidate has been refined after reading the actual input loop. SAVE hold currently fires at 700 ms before the regular encoder scan, so an immediate hold event would execute UNDO before KNOB 1 can be interpreted. The correct implementation must defer long-hold UNDO until release if no encoder movement occurs; SAVE+KNOB 1 movement consumes the combo as logical A/B morph. SAVE tap remains the SAVE-family action. This behaviour is documented as not implemented until regression and physical FM-1 validation pass.
+
+
+## 10. Latest integrated CI evidence — 15 Dec 2026
+
+Validated commit: `dc9d624ff3258cf387d5e2a08af7c228f3d3a129` on `ash-synth-lab/beta-gold-integrated`. GitHub Actions run `49533873242` completed successfully.
+
+- FM-1 firmware build and official V15/V16 recovery-package verification passed.
+- Full host suite: `ALL HOST TESTS PASSED`.
+- One-core, two-core and threaded-split regression passes each reported 310 golden renders, 0 changed, 0 gone, 0 health failures, 0 voice/routing failures and 0 crashes.
+- ASan/UBSan engine checks passed.
+- Target disassembly instruction-loop budgets passed, including the audio ISR, part mixer, per-track EQ and Filter Delay.
+- Installer safety tests passed, including refusal of short/damaged packages without erasing flash and preservation of the bootloader region in the simulated install.
+- Artifact: `ASH-SYNTH-LAB-FM1-fwsc`, 569,529 bytes. Firmware payload SHA-256: `2ff7a4f1f92a344c1e9bab1457b6e16af32d3594e5afc07f833169b911547691`.
+- Host instruction-count CPU checks using `proc_pid_rusage` were unavailable and skipped; target disassembly budgets did run and pass.
+- No physical FM-1 was flashed. PHYS/DRUM audio bundles still require listening review.
+
+**Scope remains explicit:** this successful artifact is the existing four-rendered-part baseline. It does not implement eight or eleven independent musical tracks. Do not install or label it as BETA GOLD. The 8-track minimum / 11-track target, versioned storage migration, UI/MIDI expansion, scenes/morph, hardware resource measurements and physical FM-1 validation remain open.
