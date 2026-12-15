@@ -88,7 +88,7 @@ def tc(tool, *args):
             if mp.exists():
                 report = mp.read_text(errors="replace")
                 for name in (".bss", ".pool"):
-                    at = report.find("\\n" + name + " ")
+                    at = report.find("\n" + name + " ")
                     if at >= 0:
                         sys.stderr.write("\\n--- " + name + " linker map ---\\n")
                         sys.stderr.write(report[at:at + 24000])
