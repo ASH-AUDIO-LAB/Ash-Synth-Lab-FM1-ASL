@@ -20,14 +20,13 @@
 /* Engine state is allocated by actual engine size, not by reserving the largest
  * possible engine block for every track. This keeps eleven light/medium tracks
  * affordable; heavy PHYS/ADPCM engines compete for the bounded shared pool. */
-#define ENG_MEM_POOL_SIZE 16384u
+#define ENG_MEM_POOL_SIZE 13344u
 static union {
     uint64_t align;
     uint8_t b[ENG_MEM_POOL_SIZE];
 } eng_mem_pool __attribute__((section(".pool")));
 static uint16_t eng_mem_offset[NPART], eng_mem_size[NPART];
 static uint8_t eng_mem_owner[NPART];
-static volatile uint32_t eng_mem_lock;       /* engine index + 1 whose state owns this block; 0 = free */
 #define ENG_MEM(p) ((void *)(eng_mem_pool.b + eng_mem_offset[p]))
 #define ENG_MEM_FITS(name, size) _Static_assert((size) <= ENG_MEM_PART, name " state over ENG_MEM_PART")
 
@@ -578,9 +577,7 @@ static void eng_mem_claim(track_t *t)
         return;
     e = eng_idx(t->engine);
     n = ENGINES[e]->mem;
-    while (__sync_lock_test_and_set(&eng_mem_lock, 1u)) { }
     if (eng_mem_owner[p] == e + 1u && eng_mem_size[p] >= n) {
-        __sync_lock_release(&eng_mem_lock);
         return;
     }
     /* The old engine has completed its fade before this call; its state can be
@@ -588,7 +585,6 @@ static void eng_mem_claim(track_t *t)
     eng_mem_size[p] = 0u;
     eng_mem_owner[p] = 0u;
     if (!n) {
-        __sync_lock_release(&eng_mem_lock);
         return;
     }
     off = eng_mem_find(n, p);
@@ -597,7 +593,6 @@ static void eng_mem_claim(track_t *t)
          * memory-free ANALOG engine rather than corrupting adjacent pool data. */
         t->engine = 0u;
         t->eng_req = 0u;
-        __sync_lock_release(&eng_mem_lock);
         return;
     }
     eng_mem_offset[p] = (uint16_t)off;
@@ -606,7 +601,6 @@ static void eng_mem_claim(track_t *t)
     w = (uint32_t *)ENG_MEM(p);
     for (k = 0; k < (n + 3u) / 4u; ++k)
         w[k] = 0u;
-    __sync_lock_release(&eng_mem_lock);
 }
 
 /* the sample source a track's sound plays that has no data (SAMPLE's SET, GRAIN's SRC, SLICE's SRC: an empty or
