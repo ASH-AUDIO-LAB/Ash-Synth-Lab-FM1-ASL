@@ -301,7 +301,7 @@ static void proj_trk_from_v2(proj_trk_t *d, const proj_trk_v2_t *s)
  * project_load gives it DRUM's kit (PROJ_DEF_KEEP; the SAMPLE PERC sound until 1.0.2). Idempotent */
 static void proj_drums_to_part(project_t *q)
 {
-    proj_trk_t *d = &q->t[NTRK - 1u];
+    proj_trk_t *d = &q->t[NTRK_LEGACY - 1u];
     if (q->parts != 0u)
         return;                                  /* only the historical zero means the retired GM drum part */
     d->engine = ENGI_DRUM;                      /* DRUM's first kit: independent of today's power-on drum sound */
@@ -422,7 +422,7 @@ static int proj_from_v4(project_t *q, const project_v4_t *v4, int n)
     q->sel = v4->sel;
     q->parts = v4->parts;
     q->phys = v4->phys;
-    for (i = 0; i < NTRK; i++)
+    for (i = 0; i < NTRK_LEGACY; i++)
         proj_trk_from(&q->t[i], v4->t[i].p, PROJ_NP_V4, v4->t[i].engine, v4->t[i].preset, v4->t[i].step);
     q->sum = proj_sum(q);
     proj_drums_to_part(q);
@@ -443,7 +443,7 @@ static int proj_from_v3(project_t *q, const project_v3_t *v3, int n)
     proj_rtype_room(q->g);
     q->sel = v3->sel;
     q->parts = v3->parts;
-    for (i = 0; i < NTRK; i++)
+    for (i = 0; i < NTRK_LEGACY; i++)
         proj_trk_from(&q->t[i], v3->t[i].p, PROJ_NP_V3, v3->t[i].engine, v3->t[i].preset, v3->t[i].step);
     q->sum = proj_sum(q);
     proj_drums_to_part(q);                     /* (a format 3 of firmware before 1.0: parts 0) */
@@ -462,7 +462,7 @@ static int proj_from_v2(project_t *q, const project_v2_t *v2, int n)
     q->size = sizeof *q;
     proj_g_from_v2(q->g, v2->g);
     q->sel = v2->sel;
-    for (i = 0; i < NTRK; i++)
+    for (i = 0; i < NTRK_LEGACY; i++)
         proj_trk_from_v2(&q->t[i], &v2->t[i]);
     proj_drums_to_part(q);                     /* (format 2 had the drum track: parts 0) */
     return 1;
@@ -570,7 +570,7 @@ static int proj_import_old(project_t *q, const void *b, int n)
             memcpy(q->g, v->g, sizeof q->g);
             proj_rtype_room(q->g);
             q->sel = v->sel; q->parts = v->parts; q->phys = v->phys;
-            for (i = 0; i < NTRK; i++) {
+            for (i = 0; i < NTRK_LEGACY; i++) {
                 int16_t def[P_COUNT];
                 if (v->t[i].engine >= NENGINES) return 0;
                 for (k = 0; k < P_COUNT; k++) def[k] = param_desc_of(v->t[i].engine, k)->def;
@@ -624,7 +624,7 @@ static uint32_t proj_name_get(char *d, const uint8_t *s)   /* its length */
 static uint32_t proj_route_fallback(const uint8_t *mch)
 {
     uint32_t k;
-    for (k = 1; k < NTRK; k++)
+    for (k = 1; k < NTRK_LEGACY; k++)
         if (mch[k] != mch[0])
             return 0;
     return mch[0] % 4u || mch[0] >= 16u ? 0u : mch[0] ? mch[0] / 4u + 1u : 0u;
@@ -788,6 +788,13 @@ static int proj_unpack(project_t *q, const uint8_t *b, uint32_t st)
             step_set_ratchet(s, (meta >> 8) + 1u);
             step_set_nudge(s, (int32_t)(nd ^ 8u) - 8);
         }
+    }
+    for (t = NTRK_LEGACY; t < NTRK; ++t) {
+        uint32_t e = trk_def_engine(t);
+        q->t[t].engine = (uint8_t)e;
+        q->t[t].preset = 0u;
+        for (i = 0; i < P_COUNT; ++i) q->t[t].p[i] = param_desc_of(e, i)->def;
+        for (i = 0; i < NSTEP; ++i) q->t[t].step[i].time = ST_REST;
     }
     if (v10) {                                          /* FUN10's stored chain remains four tracks */
         chain_v10_t c10;
