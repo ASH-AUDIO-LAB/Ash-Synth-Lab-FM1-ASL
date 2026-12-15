@@ -141,11 +141,13 @@ static uint32_t lowest_held(const track_t *t)           /* index of the lowest h
 }
 
 /* the voice to give up for a new one (see the top); soft: only released voices and
- * extra voices of other non-POLY parts (also ones left after a mode change).
+ * extra voices of other non-POLY parts (also ones left after a mode / cap change).
+ * With eleven tracks sharing eight voices, hard allocation must finally be able
+ * to steal even a protected bass / held mono note rather than exceed the budget.
  * Returns its index, *pp its part; NVOICE = none */
 static uint32_t voice_victim(const track_t *self, int soft, track_t **pp)
 {
-    uint32_t p, i, best = NVOICE, cat = 4;
+    uint32_t p, i, best = NVOICE, cat = 5;
     for (p = 0; p < NPART; p++) {
         track_t *t = &trk[p];
         uint32_t mode = trk_vmode(t);
@@ -163,6 +165,8 @@ static uint32_t voice_victim(const track_t *self, int soft, track_t **pp)
                 c = 2;                                  /* extra UNISON, or a voice left by a mode / cap change */
             else if (!soft && mode == V_POLY && i != low)
                 c = 3;                                  /* held, not the bass */
+            else if (!soft)
+                c = 4;                                  /* last resort: oldest protected bass / held mono voice */
             else
                 continue;
             if (c < cat || (c == cat && v->age < (*pp)->v[best].age)) {
