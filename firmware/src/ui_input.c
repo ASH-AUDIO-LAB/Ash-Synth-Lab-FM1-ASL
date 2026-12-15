@@ -2113,8 +2113,10 @@ static void ui_input(void)
     if (!lay && (s = panel_enc(EN_PRESET)) != 0) {
         if (asl_midi_track_editing() != 0xFFFFFFFFu) {
             if (glo) {
+                char b[8];
                 asl_midi_track_swing_delta(s);
-                ui_message("MIDI SWING");
+                fmt_int(b, asl_midi_track_swing());
+                ui_say("SWING ", b);
             } else {
                 static const char *const len_label[4] = {"MIDI LEN 16", "MIDI LEN 32", "MIDI LEN 48", "MIDI LEN 64"};
                 uint32_t len;
