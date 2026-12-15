@@ -205,7 +205,12 @@ int main(void)
         }
         ok &= asl_midi_tracks_pack(wire2, sizeof wire2) == packed;
         ok &= !memcmp(wire, wire2, packed);
-        bad += check("ASH seven MIDI tracks keep independent swing values, clamp 0..100 and round-trip exactly", ok);
+        /* First MIDI record starts at byte 8; swing is byte 14 of its 16-byte header. */
+        wire[22u] = 255u;
+        asl_midi_tracks_clear();
+        ok &= asl_midi_tracks_unpack(wire, packed);
+        ok &= asl_midi_track_swing() == 100u;
+        bad += check("ASH seven MIDI tracks keep independent swing values, clamp corrupt restores to 100 and round-trip exactly", ok);
     }
 
     bad += check("FUN10 fits one flash object, the retained cache in NOINIT", sizeof(project_store_t) <= 4096u - 256u &&
