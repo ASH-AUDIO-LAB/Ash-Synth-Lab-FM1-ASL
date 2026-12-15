@@ -631,7 +631,7 @@ static int chk_budget(char *msg, uint32_t n)
                 trk_note_off(&trk[p], k);
     rel_at = fpos;
     finish();
-    snprintf(msg, n, "4 POLY parts, random notes: at most %u voices active (budget %u), VOICE part at most %u (cap 4), "
+    snprintf(msg, n, "11 audio parts, random notes: at most %u voices active (budget %u), VOICE part at most %u (cap 4), "
              "%u voices taken, %u still fading after their block, all free %.2f s after the note-offs",
              worst, NVOICE_BUDGET, vworst, voice_kills - kills0, fading, R.free_s);
     return worst <= NVOICE_BUDGET && vworst <= 4u && !fading && R.free_s >= 0 && voice_kills > kills0;
@@ -716,9 +716,9 @@ static int chk_cap_mode_budget(char *msg, uint32_t n)
         trk_note_on(&trk[1], 84, 100);
         i = voices_busy();
         worst = i > worst ? i : worst;
-        bad += i > NVOICE || !trk[0].v[0].gate;
+        bad += i > NVOICE_BUDGET || !trk[0].v[0].gate;
         blk();
-        bad += voices_busy() > NVOICE_BUDGET || !trk[0].v[0].gate;
+        bad += voices_busy() > NVOICE_BUDGET_BUDGET || !trk[0].v[0].gate;
         for (p = 1; p < NPART; p++)
             bad += !trk[p].v[0].gate;
         for (p = 0; p < NPART; p++)
@@ -727,7 +727,7 @@ static int chk_cap_mode_budget(char *msg, uint32_t n)
             blk();
         bad += !parts_free();
     }
-    snprintf(msg, n, "POLY -> MONO / LEGATO and lower UNISON cap: at most %u voices, all four leads kept, all released",
+    snprintf(msg, n, "POLY -> MONO / LEGATO and lower UNISON cap: at most %u voices, lead protected, all released",
              worst);
     return !bad;
 }
@@ -760,7 +760,7 @@ static int chk_mode_budget(char *msg, uint32_t n)
             bad += voices_busy() > NVOICE;
             for (p = 0; p < NPART; p++) trk_all_off(&trk[p]);
         }
-    snprintf(msg, n, "POLY / UNISON chord -> MONO / LEGATO / UNISON: extra voices reclaimed, leads kept, budget %u", NVOICE_BUDGET);
+    snprintf(msg, n, "POLY / UNISON chord -> MONO / LEGATO / UNISON: extra voices reclaimed, lead protected, budget %u", NVOICE_BUDGET);
     return !bad;
 }
 
@@ -1066,12 +1066,12 @@ static int chk_hang(char *msg, uint32_t n)
             uint32_t cap = fpos + FREE_CAP_S * FS;
             while (!parts_free() && fpos < cap)
                 blk();
-            for (c = 0; c < NPART * NVOICE && !parts_free() && !bad; c++) {
-                const voice_t *v = &trk[c / NVOICE].v[c % NVOICE];
+            for (c = 0; c < NPART * NVOICE_PART && !parts_free() && !bad; c++) {
+                const voice_t *v = &trk[c / NVOICE_PART].v[c % NVOICE_PART];
                 if (v->active) {
                     bad = 2;
                     snprintf(who, sizeof who, "part %u voice %u note %u still active %d s after the note-offs (gate %u "
-                             "stage %u)", c / NVOICE + 1u, c % NVOICE, v->note, FREE_CAP_S, v->gate, v->stage);
+                             "stage %u)", c / NVOICE_PART + 1u, c % NVOICE_PART, v->note, FREE_CAP_S, v->gate, v->stage);
                 }
             }
         }
