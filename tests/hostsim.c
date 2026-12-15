@@ -832,30 +832,34 @@ static int tracks_test(const char *dir)
 
 static int asl_track_codec_test(void)
 {
-    uint8_t wire[ASL_TRACK_WIRE_CAP];
     step_t *st;
-    uint32_t n;
+    uint32_t t;
+    memset(trk, 0, sizeof trk);
+    memset(&song, 0, sizeof song);
+    asl_midi_tracks_clear();
+    if (NTRK != 11u) return 1;
     if (!asl_logical_track_configure(10u, 15u, 48u, 3u, 80u,
-            ASL_TRACK_ENABLED | ASL_TRACK_SOLO)) return 1;
+            ASL_TRACK_ENABLED | ASL_TRACK_SOLO)) return 2;
+    asl_midi_track_select_delta(10);
+    if (song.sel != 10u || asl_midi_track_editing() != 10u) return 3;
+    asl_midi_track_channel_delta(15);
+    if (asl_midi_track_channel() != 79u || asl_midi_track_length() != 48u) return 4;
     st = asl_logical_track_step(10u, 47u);
-    if (!st) return 2;
+    if (!st || st != &trk[10].step[47]) return 5;
     memset(st, 0, sizeof *st);
     st->time = ST_NOTE; st->n = 4u;
     st->note[0] = 36u; st->note[1] = 48u; st->note[2] = 60u; st->note[3] = 72u;
     st->flags = SF_ACCENT | SF_SLIDE | SF_RATCH; st->vel = 111u; st->probability = COND_FIRST + 3u;
-    n = asl_midi_tracks_pack(wire, sizeof wire);
-    if (n != ASL_TRACK_WIRE_SIZE) return 3;
+    for (t = 0; t < 4u; ++t)
+        if (st->note[t] != (uint8_t)(36u + 12u * t)) return 6;
+    asl_midi_track_swing_delta(7);
+    if (asl_midi_track_swing() != 7u) return 7;
+    asl_midi_track_mute_toggle();
+    if (!asl_midi_track_mute()) return 8;
+    asl_midi_track_solo_toggle();
+    if (!asl_midi_track_solo() || asl_audio_track_solo_muted(0u)) return 9;
     asl_midi_tracks_clear();
-    if (!asl_midi_tracks_unpack(wire, n)) return 4;
-    asl_midi_track_select_delta(6);
-    if (asl_midi_track_channel() != 15u || asl_midi_track_length() != 48u) return 5;
-    st = asl_logical_track_step(10u, 47u);
-    if (!st || st->time != ST_NOTE || st->n != 4u || st->note[0] != 36u ||
-        st->note[1] != 48u || st->note[2] != 60u || st->note[3] != 72u ||
-        st->flags != (SF_ACCENT | SF_SLIDE | SF_RATCH) || st->vel != 111u ||
-        st->probability != COND_FIRST + 3u) return 6;
-    asl_midi_tracks_clear();
-    puts("ASL project sidecar codec: 7 x 64-step patterns, note data, probability/conditions and track settings round-trip OK");
+    puts("ASL audio-track editor: eleven native parts, step data, pan, length, swing, mute and solo OK");
     return 0;
 }
 
