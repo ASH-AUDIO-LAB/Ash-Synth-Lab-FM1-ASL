@@ -12,6 +12,7 @@
 #define NVOICE 8                 /* global sounding-voice budget shared by all eleven audio tracks */
 #define NPART 11                 /* ASL: eleven independently rendered audio parts */
 #define NTRK NPART               /* every musical track is a real audio part; no MIDI-only track bank */
+#define NTRK_LEGACY 4u            /* frozen project formats FUN1..FUN10 stored four tracks */
 #define NSTEP 64
 #define HALF_FRAMES 128          /* I2S half buffer: 2.9 ms at 44.1 kHz (a key waits 0..1 half, then plays 1 half later) */
 #ifndef FELUCCA_SLICE
@@ -254,7 +255,7 @@ typedef struct {
     uint8_t count, rsv[3];
     chain_row_v9_t row[CHAIN_ROWS];
 } chain_v9_t;
-_Static_assert(sizeof(chain_config_t) == 84u && sizeof(chain_v9_t) == 36u, "song chain layouts (FUN10 / FUN6..FUN9)");
+_Static_assert(sizeof(chain_config_t) == 196u && sizeof(chain_v9_t) == 36u, "runtime 11-track chain / frozen FUN6..FUN9 layout");
 
 typedef struct track {
     int16_t p[P_COUNT];
