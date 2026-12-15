@@ -1201,7 +1201,8 @@ int asl_midi_tracks_unpack(const uint8_t *src, uint32_t length)
         t->pan = (int16_t)asl_wire_get16(src + pos); pos += 2u;
         for (j = 0; j < 4u; ++j) t->eq[j] = (int8_t)src[pos++];
         t->length = src[pos++]; t->division = src[pos++];
-        t->swing = src[pos++]; t->gate = src[pos++];
+        t->swing = src[pos++]; if (t->swing > 100u) t->swing = 100u;
+        t->gate = src[pos++];
         if (!t->length || t->length > NSTEP) t->length = NSTEP;
         if (!t->division || t->division > 16u) t->division = 1u;
         if (!t->gate || t->gate > 127u) t->gate = 100u;
