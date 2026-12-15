@@ -7,6 +7,8 @@
 #ifndef ASL_LOGICAL_TRACKS_H
 #define ASL_LOGICAL_TRACKS_H
 
+#include <string.h>
+
 #define ASL_NTRACK 11u
 #define ASL_TRACK_BANK_MAGIC 0x41534C31u /* "ASL1" */
 #define ASL_TRACK_ENABLED 0x01u
