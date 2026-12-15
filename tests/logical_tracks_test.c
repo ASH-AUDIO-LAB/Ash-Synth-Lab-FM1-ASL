@@ -35,6 +35,18 @@ int main(void)
     asl_track_get(&bank, 10u)->eq[0] = -12;
     asl_track_get(&bank, 10u)->engine = 9u;
     if (asl_track_get_const(&bank, 0u)->eq[0] || asl_track_get_const(&bank, 0u)->engine == 9u) return 7;
+    /* Solo is global across the logical bank; disabled solo flags do not engage it. */
+    if (asl_tracks_solo_mask(&bank) != 0u) return 27;
+    asl_track_get(&bank, 5u)->flags |= ASL_TRACK_SOLO;
+    if (asl_tracks_solo_mask(&bank) != (uint16_t)(1u << 5)) return 28;
+    asl_track_get(&bank, 8u)->flags |= ASL_TRACK_SOLO;
+    if (asl_tracks_solo_mask(&bank) != (uint16_t)((1u << 5) | (1u << 8))) return 29;
+    asl_track_get(&bank, 5u)->flags &= (uint8_t)~ASL_TRACK_ENABLED;
+    if (asl_tracks_solo_mask(&bank) != (uint16_t)(1u << 8)) return 30;
+    asl_track_get(&bank, 5u)->flags |= ASL_TRACK_ENABLED;
+    asl_track_get(&bank, 5u)->flags &= (uint8_t)~ASL_TRACK_SOLO;
+    asl_track_get(&bank, 8u)->flags &= (uint8_t)~ASL_TRACK_SOLO;
+
     /* Logical identity survives temporary use of one of four audio render slots. */
     if (!asl_track_bind(&bank, 10u, 3u)) return 9;
     {
