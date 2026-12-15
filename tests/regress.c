@@ -563,7 +563,7 @@ static int chk_filter_delay(char *msg, uint32_t n)
  * eleven-part song. This also catches a silent track hidden behind a smaller global voice budget. */
 static int chk_eleven_tracks(char *msg, uint32_t n)
 {
-    uint32_t p, k, peak = 0, active_tracks, busy, lost = 0;
+    uint32_t p, k, peak = 0, active_tracks, min_tracks = NPART, busy, lost = 0;
     host_tracks_init();
     for (p = 0; p < NPART; ++p) {
         host_preset(&trk[p], 0, 0);
@@ -579,6 +579,7 @@ static int chk_eleven_tracks(char *msg, uint32_t n)
         active_tracks = 0;
         for (p = 0; p < NPART; ++p)
             active_tracks += trk[p].v[0].active && trk[p].v[0].gate;
+        if (active_tracks < min_tracks) min_tracks = active_tracks;
         lost += active_tracks != NPART || busy != NPART;
     }
     for (p = 0; p < NPART; ++p)
@@ -586,7 +587,7 @@ static int chk_eleven_tracks(char *msg, uint32_t n)
     rel_at = fpos;
     finish();
     snprintf(msg, n, "%u/%u audio tracks hold independent notes together; peak %u/%u voices; release %.3f s",
-             NPART - (lost ? 1u : 0u), NPART, peak, NVOICE_BUDGET, R.free_s);
+             min_tracks, NPART, peak, NVOICE_BUDGET, R.free_s);
     return !lost && peak == NPART && R.free_s >= 0.0;
 }
 
