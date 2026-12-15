@@ -849,57 +849,10 @@ static int proj_unpack(project_t *q, const uint8_t *b, uint32_t st)
     return 1;
 }
 
+/* Full eleven-track extension codec is shared with the host project regression. */
 #ifndef PROJ_HOST
-/* the GM drum part of a project of before 1.0 (proj_drums_to_part): DRUM's first kit, as a preset load sets it
- * (until 1.0.2 the SAMPLE engine's PERC set, retired since) */
-static void proj_legacy_drums(track_t *t)
-{
-    static const uint8_t FX_DEF[4] = {0, 24, 28, 36};
-    const preset_t *pr = &ENGINES[ENGI_DRUM]->presets[0];
-    uint32_t i;
-    t->eng_req = ENGI_DRUM;
-    t->preset = 0;
-    for (i = 0; i < P_E0; i++)
-        if (!param_kept(i))
-            t->p[i] = TP[i].def;
-    for (i = 0; i < 8u; i++)
-        t->p[P_E0 + i] = pr->e[i];
-    t->p[P_ATK] = pr->env[0];
-    t->p[P_DEC] = pr->env[1];
-    t->p[P_SUS] = pr->env[2];
-    t->p[P_REL] = pr->env[3];
-    t->p[P_ED_FLT] = pr->fenv;
-    t->p[P_VOICE] = pr->mono ? V_LEGATO : V_POLY;
-    for (i = 0; i < 4u; i++)
-        t->p[P_DIST + i] = (int16_t)(pr->fx[i] ? pr->fx[i] - 1 : FX_DEF[i]);
-}
-
-static project_t proj_scratch               /* decoded main-loop work, never audio ISR */
-    __attribute__((section(".pool")));
-static char proj_name[PROJ_NAME_LEN + 1u]    /* the name of the music as it is now (loaded, saved, the editor's */
-    __attribute__((section(".pool")));       /* runtime restore); "" = none. A save takes it unless one is given */
-#define PROJ_NO_SLOT 0xFFu
-static uint8_t proj_cur = PROJ_NO_SLOT;      /* the slot the music was loaded from or last saved to (a rename of it
-                                              * renames the music too); PROJ_NO_SLOT none (the editor's restore) */
-static union {                               /* serialized main-loop work; no retained expansion */
-    project_store_t s;
-        uint8_t raw[PROJ_EXT_CAP];                    /* main project or two-sector eleven-track sidecar staging */
-} proj_wire_u __attribute__((section(".pool")));
-#define proj_wire (proj_wire_u.s)
-static uint8_t proj_wire_gen;                /* +1 whenever proj_wire is rewritten (a backup's runtime copy lives there) */
-
-static void proj_steps(step_t *s)            /* a loaded sequence stays inside its fixed fields */
-{
-    uint32_t i, j;
-    for (i = 0; i < NSTEP; i++) {
-        if (s[i].n > 4u) s[i].n = 4;
-        if (s[i].time > ST_REST) s[i].time = ST_REST;
-        for (j = 0; j < 4u; j++) s[i].note[j] &= 127u;
-        s[i].acc &= s[i].hit;
-    }
-}
-
 static void proj_bound(project_t *q);
+#endif
 #define PROJ_EXT_MAGIC 0x32534C41u /* "ASL2": tracks 5..11, full audio state */
 static uint32_t proj_tracks_pack(const project_t *q, uint8_t *b, uint32_t cap)
 {
@@ -993,10 +946,64 @@ static int proj_tracks_unpack(project_t *q, const uint8_t *b, uint32_t len)
             if (q->chain.row[i].slot[t] > CHAIN_SILENT) return 0;
         }
     if (!chain_valid(&q->chain) || !motion_valid(&q->motion)) return 0;
+#ifndef PROJ_HOST
     proj_bound(q);
+#endif
     return 1;
 }
 
+
+#ifndef PROJ_HOST
+/* the GM drum part of a project of before 1.0 (proj_drums_to_part): DRUM's first kit, as a preset load sets it
+ * (until 1.0.2 the SAMPLE engine's PERC set, retired since) */
+static void proj_legacy_drums(track_t *t)
+{
+    static const uint8_t FX_DEF[4] = {0, 24, 28, 36};
+    const preset_t *pr = &ENGINES[ENGI_DRUM]->presets[0];
+    uint32_t i;
+    t->eng_req = ENGI_DRUM;
+    t->preset = 0;
+    for (i = 0; i < P_E0; i++)
+        if (!param_kept(i))
+            t->p[i] = TP[i].def;
+    for (i = 0; i < 8u; i++)
+        t->p[P_E0 + i] = pr->e[i];
+    t->p[P_ATK] = pr->env[0];
+    t->p[P_DEC] = pr->env[1];
+    t->p[P_SUS] = pr->env[2];
+    t->p[P_REL] = pr->env[3];
+    t->p[P_ED_FLT] = pr->fenv;
+    t->p[P_VOICE] = pr->mono ? V_LEGATO : V_POLY;
+    for (i = 0; i < 4u; i++)
+        t->p[P_DIST + i] = (int16_t)(pr->fx[i] ? pr->fx[i] - 1 : FX_DEF[i]);
+}
+
+static project_t proj_scratch               /* decoded main-loop work, never audio ISR */
+    __attribute__((section(".pool")));
+static char proj_name[PROJ_NAME_LEN + 1u]    /* the name of the music as it is now (loaded, saved, the editor's */
+    __attribute__((section(".pool")));       /* runtime restore); "" = none. A save takes it unless one is given */
+#define PROJ_NO_SLOT 0xFFu
+static uint8_t proj_cur = PROJ_NO_SLOT;      /* the slot the music was loaded from or last saved to (a rename of it
+                                              * renames the music too); PROJ_NO_SLOT none (the editor's restore) */
+static union {                               /* serialized main-loop work; no retained expansion */
+    project_store_t s;
+        uint8_t raw[PROJ_EXT_CAP];                    /* main project or two-sector eleven-track sidecar staging */
+} proj_wire_u __attribute__((section(".pool")));
+#define proj_wire (proj_wire_u.s)
+static uint8_t proj_wire_gen;                /* +1 whenever proj_wire is rewritten (a backup's runtime copy lives there) */
+
+static void proj_steps(step_t *s)            /* a loaded sequence stays inside its fixed fields */
+{
+    uint32_t i, j;
+    for (i = 0; i < NSTEP; i++) {
+        if (s[i].n > 4u) s[i].n = 4;
+        if (s[i].time > ST_REST) s[i].time = ST_REST;
+        for (j = 0; j < 4u; j++) s[i].note[j] &= 127u;
+        s[i].acc &= s[i].hit;
+    }
+}
+
+static void proj_bound(project_t *q);
 #if FELUCCA_FLASH
 static void proj_tracks_load(project_t *q, uint32_t slot, uint32_t project_crc)
 {
