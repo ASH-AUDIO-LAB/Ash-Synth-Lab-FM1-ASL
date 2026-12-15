@@ -453,8 +453,7 @@ int main(void)
         ok &= q2.t[0].step[0].n == 0 && q2.t[0].step[0].hit == ((1u << DV_KICK) | (1u << DV_HATC));   /* the grid */
         ok &= !memcmp(q2.t[1].step, q.t[1].step, sizeof q.t[1].step);   /* (PHYS: as they were) */
         bad += check("FUN4 phys 1: PHYS MODEL DRUM -> DRUM engine (its lane notes as hits), MEMB kept", ok);
-        memcpy(&buf, &q2, sizeof q2);
-        bad += check("FUN6 after it: imported again, as it is", proj_import(&q, &buf, (int)sizeof q2) &&
+        bad += check("FUN6 after it: imported again, as it is", proj_import(&q, &q2, (int)sizeof q2) &&
                                                                 !memcmp(&q, &q2, sizeof q));
         q.phys = 0;                                     /* before 1.0: MODEL 2 was DUST */
         q.t[1].engine = ENGI_PHYS;
