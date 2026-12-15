@@ -225,6 +225,12 @@ run "ASH preset-bank curation: counts, unique engine vectors, ADSR, FX and phras
 run "ASH heavy-engine architecture: GRAIN decode ceilings, PHYS state/models, FM6 voice lifetime" python3 tests/engine_arch_audit.py
 run "ASL multitrack voice-pool reference: 8/11 reservations and overflow stealing" python3 tests/multitrack_voice_allocator.py
 run "ASL 11-track bitmask width audit: REC, panic and MIDI routing" python3 tests/multitrack_mask_audit.py
+run "ASL multitrack voice-pool reference: 8/11 reservations and overflow stealing" python3 tests/multitrack_voice_allocator.py
+$CC -O2 -Wall -Wextra -Werror -Itests -o "$OUT/global_voice_pool_c_test" tests/global_voice_pool_c_test.c
+run "ASL global voice-pool C prototype: 8/11 reservations and overflow stealing" "$OUT/global_voice_pool_c_test"
+$CC -O2 -Wall -Wextra -Werror -Itests -o "$OUT/engine_state_arena_c_test" tests/engine_state_arena_c_test.c
+run "ASL variable-size engine-state arena prototype: alignment, non-overlap and rollback" "$OUT/engine_state_arena_c_test"
+run "ASL 11-track bitmask width audit: REC, panic and MIDI routing" python3 tests/multitrack_mask_audit.py
 run "package flash boundaries (synthetic SDK)" python3 tests/fm1pkg_test.py
 run "package flash boundaries (Python -O, synthetic SDK)" python3 -O tests/fm1pkg_test.py
 
