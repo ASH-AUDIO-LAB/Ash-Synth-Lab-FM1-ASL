@@ -9243,10 +9243,15 @@ static int test_song_lanes_drawn(void)
     ok = 1;
     {
         int32_t sp = SG_X0 + song_playx(&L) - sgv.off;
-        for (k = 0; k < NTRK; k++) ok &= sg_px(sp, SG_LY(k) + 1) == T_ACCENT;
+        for (k = sg_start; k < sg_start + SG_VISIBLE; k++) ok &= sg_px(sp, SG_LY(k) + 1) == T_ACCENT;
         ok &= sp > SG_X0 + 4 && sg_px(sp, SG_Y + SG_H) == T_ACCENT && sg_px(sp, SG_RY + 3) == T_ACCENT;
     }
-    bad += check("SONG lanes drawn: the playhead crosses the four lanes to the ruler (ACCENT)", ok);
+    bad += check("SONG lanes drawn: the playhead crosses the four visible lanes to the ruler (ACCENT)", ok);
+    ui.song_trk = NTRK - 1u; ui.song_row = 0; frames(100);
+    ok = sg_start == NTRK - SG_VISIBLE &&
+         SG_LY(NTRK - 1u) == SG_Y + (SG_VISIBLE - 1u) * (SG_LH + SG_LG) &&
+         sg_px(SG_X0 + L.x[0] + 4, SG_LY(NTRK - 1u)) == T_THEME;
+    bad += check("SONG 11 tracks: K2 scrolls the lane window to T11 and selects its lane", ok);
     seq_stop(); frames(50);
     ui_prefs &= ~PREF_ANIM_OFF;
     chain_defaults(&chain_config);
