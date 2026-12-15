@@ -947,6 +947,21 @@ static uint32_t asl_midi_phase[ASL_NTRACK];
 static uint32_t asl_midi_off[ASL_NTRACK];
 static uint8_t asl_midi_notes[ASL_NTRACK][4];
 static uint8_t asl_midi_note_count[ASL_NTRACK];
+static uint8_t asl_midi_edit_active;
+static uint8_t asl_midi_selected = 4u;
+
+void asl_midi_track_select_delta(int32_t delta)
+{
+    int32_t n = (int32_t)asl_midi_selected + delta;
+    while (n < 4) n += 7;
+    while (n > 10) n -= 7;
+    asl_midi_selected = (uint8_t)n;
+    asl_midi_edit_active = 1u;
+}
+
+uint32_t asl_midi_track_editing(void) { return asl_midi_edit_active ? asl_midi_selected : 0xFFFFFFFFu; }
+void asl_midi_track_edit_exit(void) { asl_midi_edit_active = 0u; }
+
 
 static void asl_midi_track_off(uint32_t id)
 {

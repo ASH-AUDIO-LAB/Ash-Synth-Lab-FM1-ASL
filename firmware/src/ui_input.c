@@ -1384,6 +1384,32 @@ static void step_toggle(const track_t *t, step_t *st, const uint8_t *ch, uint32_
  * cursor moves by KNOB 1 (STEP) or PRESETS only, as it always could (EDIT still clears the step and moves on) */
 static void seq_entry(uint32_t pressed)
 {
+    uint32_t logical = asl_midi_track_editing();
+    if (logical != 0xFFFFFFFFu) {
+        step_t next, *dst;
+        uint32_t cursor = ui.cursor, k, done = 0u;
+        if (cursor >= NSTEP) { ui.entry_open = 0u; return; }
+        dst = asl_logical_track_step(logical, cursor);
+        if (!dst) { ui.entry_open = 0u; return; }
+        memcpy(&next, dst, sizeof next);
+        for (k = 0; k < 27u; ++k) if ((pressed >> k) & 1u) {
+            uint32_t note = kb_map(TSEL, k), j;
+            if (note == KB_SILENT) continue;
+            if (!ui.entry_open) {
+                ui.entry_open = 1u;
+                next.n = 0u;
+                next.hit = next.acc = 0u;
+                next.time = ST_NOTE;
+                next.vel = 96u;
+                next.probability = 0u;
+            }
+            for (j = 0; j < next.n && next.note[j] != (uint8_t)(note & 127u); ++j) { }
+            if (j == next.n && next.n < 4u) next.note[next.n++] = (uint8_t)(note & 127u);
+            done = 1u;
+        }
+        if (done) *dst = next;
+        return;
+    }
     track_t *t = TSEL;
     uint32_t cursor = ui.cursor, f;
     step_t next, *st = &next;
@@ -2081,8 +2107,17 @@ static void ui_input(void)
     kq |= lay;
     if (!lay && (s = panel_enc(EN_PRESET)) != 0)
         presets_turn(s);
-    if (!lay && (s = panel_enc(EN_ALGO)) != 0)     /* ALGORITHM: the selected track, on every page */
-        track_select((uint32_t)clamp((int32_t)song.sel + (s > 0 ? 1 : -1), 0, NTRK - 1));
+    if (!lay && (s = panel_enc(EN_ALGO)) != 0) {   /* GLO + ALGORITHM selects ASL MIDI tracks 5..11. */
+        if (glo) {
+            asl_midi_track_select_delta(s);
+            ui.entry_open = 0u;
+            ui_message("ASL MIDI TRACK");
+            ui_message2((char [24]){0});
+        } else {
+            asl_midi_track_edit_exit();
+            track_select((uint32_t)clamp((int32_t)song.sel + (s > 0 ? 1 : -1), 0, NTRK - 1));
+        }
+    }
     if ((s = glo ? sel : panel_enc(EN_SELECT)) != 0) {
         if (glo || sel_mode() == SEL_OFF) {       /* tempo is intentionally absent from SELECT and GLO+SELECT */
             /* CLOCK page KNOB 1 / TAP is the dedicated tempo control. */
