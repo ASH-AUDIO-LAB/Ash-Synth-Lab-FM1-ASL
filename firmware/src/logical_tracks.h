@@ -31,7 +31,8 @@ typedef struct {
     uint8_t gate;                 /* track-local gate */
     uint8_t render_slot;          /* 0..3 while bound; NONE while queued/unrendered */
     uint8_t clock_phase;          /* per-track master-clock divider accumulator */
-    uint8_t step_index;           /* independent 0..length-1 sequencer cursor */
+    uint8_t step_index;           /* next independent 0..length-1 sequencer cursor */
+    uint8_t last_step;            /* step boundary most recently emitted by the logical clock */
     uint32_t generation;          /* incremented whenever identity is rebound */
     step_t step[NSTEP];           /* independent 64-step musical pattern */
 } asl_logical_track_t;
@@ -64,6 +65,7 @@ static inline void asl_tracks_init(asl_logical_track_bank_t *bank)
         track->render_slot = ASL_RENDER_NONE;
         track->clock_phase = 0u;
         track->step_index = 0u;
+        track->last_step = 0u;
         track->generation = 1u;
         for (s = 0; s < NSTEP; ++s)
             track->step[s].time = ST_REST;
@@ -140,6 +142,7 @@ static inline uint16_t asl_tracks_clock_tick(asl_logical_track_bank_t *bank)
         if (len < 1u || len > NSTEP) len = NSTEP;
         if (++track->clock_phase >= div) {
             track->clock_phase = 0u;
+            track->last_step = track->step_index;
             track->step_index = (uint8_t)((track->step_index + 1u) % len);
             due |= (uint16_t)(1u << i);
         }
@@ -151,7 +154,7 @@ static inline const step_t *asl_track_current_step(const asl_logical_track_bank_
                                                     uint32_t id)
 {
     const asl_logical_track_t *track = asl_track_get_const(bank, id);
-    return track && track->step_index < NSTEP ? &track->step[track->step_index] : (const step_t *)0;
+    return track && track->last_step < NSTEP ? &track->step[track->last_step] : (const step_t *)0;
 }
 
 static inline int asl_track_set_step(asl_logical_track_bank_t *bank, uint32_t id,

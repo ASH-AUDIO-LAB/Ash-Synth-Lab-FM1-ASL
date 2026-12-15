@@ -52,7 +52,8 @@ int main(void)
         if (!(due & (1u << 0)) || (due & (1u << 1)) || !(due & (1u << 10))) return 18;
         if (asl_track_get_const(&bank, 0u)->step_index != 3u ||
             asl_track_get_const(&bank, 1u)->step_index != 1u ||
-            asl_track_get_const(&bank, 10u)->step_index != 1u) return 19;
+            asl_track_get_const(&bank, 10u)->step_index != 1u ||
+            asl_track_get_const(&bank, 0u)->last_step != 2u) return 19;
         asl_track_get(&bank, 10u)->flags &= (uint8_t)~ASL_TRACK_ENABLED;
         due = asl_tracks_clock_tick(&bank);
         if (due & (1u << 10)) return 20;
