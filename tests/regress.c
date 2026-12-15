@@ -906,8 +906,8 @@ static int chk_steal_fade(char *msg, uint32_t n)
     return nev >= 4u && !bad;
 }
 
-/* MONO / LEGATO / UNISON keep their note: part 1 holds note 40 in mode m while parts 2 and 3 (POLY)
- * flood the budget with new notes for 2 s; part 1's voice 0 must sound note 40, gate on, every block */
+/* MONO / LEGATO / UNISON keep their note: part 1 holds note 40 in mode m while parts 2..11 (POLY)
+ * flood the shared budget with new notes for 2 s; part 1's voice 0 must sound note 40, gate on, every block. */
 static int chk_keep(char *msg, uint32_t n, uint32_t mode)
 {
     static const char *const MN[4] = {"POLY", "MONO", "LEGATO", "UNISON"};
@@ -926,7 +926,7 @@ static int chk_keep(char *msg, uint32_t n, uint32_t mode)
     trk_note_on(&trk[0], 40, 100);
     for (k = 0; k < 2u * FS / CTL; k++) {
         if (k % 3u == 0u)
-            trk_note_on(&trk[1u + k / 3u % 2u], 50u + k / 3u % 40u, 100);
+            trk_note_on(&trk[1u + k / 3u % (NPART - 1u)], 50u + k / 3u % 40u, 100);
         blk();
         {
             const voice_t *v = &trk[0].v[0];
