@@ -76,7 +76,7 @@ static void ash_eq_track_block(track_t *t, int32_t *b, uint32_t n, uint32_t chan
  * (chorus, original tempo delay, independent Filter Delay, reverb). */
 #define DLY_LEN 65536u           /* original tempo delay: kept unchanged */
 #define CHO_LEN 2048u
-#define FDLY_LEN 8192u           /* Filter Delay: 22.05 kHz, up to 1/8 dotted at 134 BPM */
+#define FDLY_LEN 4096u           /* Filter Delay: half-rate line still fits 1/8 dotted at 134 BPM */
 static int16_t dly_buf[DLY_LEN] __attribute__((section(".pool")));
 static int16_t cho_buf[CHO_LEN] __attribute__((section(".pool")));
 static int16_t fdly_buf[FDLY_LEN] __attribute__((section(".pool")));
