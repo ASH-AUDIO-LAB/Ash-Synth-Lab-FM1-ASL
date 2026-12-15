@@ -948,6 +948,7 @@ static uint32_t asl_midi_phase[ASL_NTRACK];
 static uint32_t asl_midi_off[ASL_NTRACK];
 static uint8_t asl_midi_notes[ASL_NTRACK][4];
 static uint8_t asl_midi_note_count[ASL_NTRACK];
+static uint16_t asl_midi_solo_mask;
 static volatile uint8_t seq_fill;
 static uint8_t asl_midi_edit_active;
 static uint8_t asl_midi_selected = 4u;
@@ -1064,7 +1065,9 @@ static void asl_midi_track_step(uint32_t id, uint32_t period)
     t->last_step = (uint8_t)idx;
     t->step_index = (uint8_t)((idx + 1u) % len);
     s = &t->step[idx];
-    if ((t->flags & ASL_TRACK_MUTE) || s->time == ST_REST || (s->time == ST_NOTE && !s->n)) {
+    if ((t->flags & ASL_TRACK_MUTE) ||
+        (asl_midi_solo_mask && !(asl_midi_solo_mask & (uint16_t)(1u << id))) ||
+        s->time == ST_REST || (s->time == ST_NOTE && !s->n)) {
         if (wraps) t->loop_count = (uint16_t)((t->loop_count + 1u) % 12u);
         asl_midi_track_off(id);
         return;
@@ -1099,9 +1102,8 @@ static void asl_midi_track_step(uint32_t id, uint32_t period)
 static void asl_midi_tracks_tick(uint32_t n)
 {
     uint32_t i;
-    uint16_t solo_mask;
     if (!asl_tracks_valid(&asl_track_bank)) asl_tracks_init(&asl_track_bank);
-    solo_mask = asl_tracks_solo_mask(&asl_track_bank);
+    asl_midi_solo_mask = asl_tracks_solo_mask(&asl_track_bank);
     for (i = 4u; i < ASL_NTRACK; ++i) {
         asl_logical_track_t *t = &asl_track_bank.track[i];
         uint32_t period, div, len, guard = 0u;
@@ -1109,10 +1111,9 @@ static void asl_midi_tracks_tick(uint32_t n)
             if (asl_midi_off[i] <= n) asl_midi_track_off(i);
             else asl_midi_off[i] -= n;
         }
-        if (solo_mask && !(solo_mask & (uint16_t)(1u << i))) {
+        if ((asl_midi_solo_mask && !(asl_midi_solo_mask & (uint16_t)(1u << i))) ||
+            (t->flags & ASL_TRACK_MUTE))
             asl_midi_track_off(i);
-            continue;
-        }
         if (!song.playing || !(t->flags & ASL_TRACK_ENABLED)) continue;
         len = t->length ? t->length : NSTEP;
         if (len > NSTEP) len = NSTEP;
