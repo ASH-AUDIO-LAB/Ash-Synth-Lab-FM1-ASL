@@ -942,7 +942,8 @@ static __attribute__((noinline)) void kt_block(void)
 /* ASH SYNTH LAB: logical tracks 5..11 are independent MIDI sequencers. The four
  * resident synth parts keep their original audio ISR path; these seven tracks use
  * the same 64-step data model and emit USB/TRS MIDI without allocating audio voices. */
-static asl_logical_track_bank_t asl_track_bank;
+/* Keep the 11x64 logical pattern bank out of scarce .bss; the bounded .pool has room. */
+static asl_logical_track_bank_t asl_track_bank __attribute__((section(".pool")));
 static uint32_t asl_midi_phase[ASL_NTRACK];
 static uint32_t asl_midi_off[ASL_NTRACK];
 static uint8_t asl_midi_notes[ASL_NTRACK][4];
