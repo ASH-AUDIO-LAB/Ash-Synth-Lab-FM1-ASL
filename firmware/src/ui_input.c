@@ -2018,13 +2018,13 @@ static void ui_input(void)
         case B_EDIT:
             if (glo && asl_midi_track_editing() != 0xFFFFFFFFu) {
                 asl_midi_track_mute_toggle();
-                ui_message(asl_midi_track_mute() ? "MIDI MUTE ON" : "MIDI MUTE OFF");
+                ui_message(asl_midi_track_mute() ? "TRACK MUTE ON" : "TRACK MUTE OFF");
             }
             break;
         case B_FX:
             if (glo && asl_midi_track_editing() != 0xFFFFFFFFu) {
                 asl_midi_track_solo_toggle();
-                ui_message(asl_midi_track_solo() ? "MIDI SOLO ON" : "MIDI SOLO OFF");
+                ui_message(asl_midi_track_solo() ? "TRACK SOLO ON" : "TRACK SOLO OFF");
             }
             break;
         case B_HOME:
@@ -2129,7 +2129,7 @@ static void ui_input(void)
                 fmt_int(b, asl_midi_track_swing());
                 ui_say("SWING ", b);
             } else {
-                static const char *const len_label[4] = {"MIDI LEN 16", "MIDI LEN 32", "MIDI LEN 48", "MIDI LEN 64"};
+                static const char *const len_label[4] = {"LENGTH 16", "LENGTH 32", "LENGTH 48", "LENGTH 64"};
                 uint32_t len;
                 asl_midi_track_length_delta(s);
                 len = asl_midi_track_length();
@@ -2137,15 +2137,13 @@ static void ui_input(void)
             }
         } else presets_turn(s);
     }
-    if (!lay && (s = panel_enc(EN_ALGO)) != 0) {   /* GLO + ALGORITHM selects ASL MIDI tracks 5..11. */
+    if (!lay && (s = panel_enc(EN_ALGO)) != 0) {   /* GLO + ALGORITHM selects the eleven resident audio tracks. */
         if (glo) {
-            static const char *const midi_track_label[7] = {
-                "MIDI TRACK 5", "MIDI TRACK 6", "MIDI TRACK 7", "MIDI TRACK 8",
-                "MIDI TRACK 9", "MIDI TRACK 10", "MIDI TRACK 11"
-            };
+            char b[8];
             asl_midi_track_select_delta(s);
             ui.entry_open = 0u;
-            ui_message(midi_track_label[asl_midi_track_editing() - 4u]);
+            fmt_int(b, (int32_t)asl_midi_track_editing() + 1);
+            ui_say("AUDIO TRACK ", b);
         } else {
             asl_midi_track_edit_exit();
             track_select((uint32_t)clamp((int32_t)song.sel + (s > 0 ? 1 : -1), 0, NTRK - 1));
@@ -2153,16 +2151,10 @@ static void ui_input(void)
     }
     if ((s = glo ? sel : panel_enc(EN_SELECT)) != 0) {
         if (glo && asl_midi_track_editing() != 0xFFFFFFFFu) {
-            static const char *const ch_label[18] = {
-                "MIDI CH 1", "MIDI CH 2", "MIDI CH 3", "MIDI CH 4",
-                "MIDI CH 5", "MIDI CH 6", "MIDI CH 7", "MIDI CH 8",
-                "MIDI CH 9", "MIDI CH 10", "MIDI CH 11", "MIDI CH 12",
-                "MIDI CH 13", "MIDI CH 14", "MIDI CH 15", "MIDI CH 16",
-                "MIDI OMNI", "MIDI OFF"
-            };
+            char b[8];
             asl_midi_track_channel_delta(s);
-            ui_message(ch_label[asl_midi_track_channel() <= 17u ?
-                                asl_midi_track_channel() : 0u]);
+            fmt_int(b, (int32_t)asl_midi_track_channel() - 64);
+            ui_say("PAN ", b);
         } else if (glo || sel_mode() == SEL_OFF) {       /* tempo is intentionally absent from SELECT and GLO+SELECT */
             /* CLOCK page KNOB 1 / TAP is the dedicated tempo control. */
         } else if (sel_mode() >= SEL_MODW) {         /* MENU > SELECT MODW / VEL (1.5.6, #84): it plays */
