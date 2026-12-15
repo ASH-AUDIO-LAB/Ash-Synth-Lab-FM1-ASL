@@ -991,6 +991,7 @@ static int proj_tracks_unpack(project_t *q, const uint8_t *b, uint32_t len)
             q->chain.row[i].slot[t] = b[pos++];
             if (q->chain.row[i].slot[t] > CHAIN_SILENT) return 0;
         }
+    if (!chain_valid(&q->chain) || !motion_valid(&q->motion)) return 0;
     proj_bound(q);
     return 1;
 }
@@ -999,7 +1000,14 @@ static int proj_tracks_unpack(project_t *q, const uint8_t *b, uint32_t len)
 static void proj_tracks_load(project_t *q, uint32_t slot, uint32_t project_crc)
 {
     int n = st_load_project_tracks(slot, proj_wire_u.raw, sizeof proj_wire_u.raw, project_crc);
-    if (n > 0) (void)proj_tracks_unpack(q, proj_wire_u.raw, (uint32_t)n);
+    if (n <= 0 || !proj_tracks_unpack(q, proj_wire_u.raw, (uint32_t)n)) {
+        uint32_t t, r;
+        proj_extra_track_defaults(q);
+        for (t = NTRK_LEGACY; t < NTRK; ++t) q->mch[t] = (uint8_t)(t & 15u);
+        for (r = 0; r < q->chain.count && r < CHAIN_ROWS; ++r)
+            for (t = NTRK_LEGACY; t < NTRK; ++t)
+                q->chain.row[r].slot[t] = CHAIN_SILENT;
+    }
 }
 static int proj_tracks_save(const project_t *q, uint32_t slot, uint32_t project_crc,
                             uint32_t previous_crc, int previous_valid)
