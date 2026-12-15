@@ -89,6 +89,7 @@ static __attribute__((noinline)) int c1_wait(void) { return fm1_cpu1_wait(); }  
 
 /* ----------------------------------------------------------- sound --- */
 #include "core.h"
+#include "logical_tracks.h"  /* ASL logical-track model and independent 11-track clock core */
 #include "engines.c"             /* dsp.c, the eng_*.c files, the factory patterns */
 #include "params.c"
 #include "mod.c"               /* the modulation matrix, used by voice.c and fx.c */
