@@ -1469,7 +1469,7 @@ static int autosave_quiet(void)
     if (transport_busy() || fm1_in.notes || fm1_in.buttons)
         return 0;
     for (k = 0; k < NTRK; k++)
-        for (i = 0; i < NVOICE; i++)
+        for (i = 0; i < NVOICE_PART; i++)
             if (trk[k].v[i].active)
                 return 0;
     return 1;
