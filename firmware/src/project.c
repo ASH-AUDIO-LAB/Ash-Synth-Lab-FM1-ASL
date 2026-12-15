@@ -94,6 +94,7 @@
  *
  * Built on the Mac too (tests/project_test.c, -DPROJ_HOST): the part above the #ifndef
  * PROJ_HOST needs core.h, params.c (TP) and engines.c. */
+#define PROJ_EXT_CAP 7680u
 #define PROJ_MAGIC 0x46554E42u                 /* "FUNB" (FUN11): Filter Delay has its own project schema */
 #define PROJ_MAGIC_V10 0x46554E41u              /* "FUNA": FUN10, before Filter Delay reused the two legacy drum globals */
 #define PROJ_MAGIC_V9 0x46554E39u              /* "FUN9": FUN8, 64 bytes longer (the DRUM lane levels, 99 parameters) */
@@ -882,8 +883,7 @@ static uint8_t proj_cur = PROJ_NO_SLOT;      /* the slot the music was loaded fr
                                               * renames the music too); PROJ_NO_SLOT none (the editor's restore) */
 static union {                               /* serialized main-loop work; no retained expansion */
     project_store_t s;
-    #define PROJ_EXT_CAP 7680u
-    uint8_t raw[PROJ_EXT_CAP];                    /* main project or two-sector eleven-track sidecar staging */
+        uint8_t raw[PROJ_EXT_CAP];                    /* main project or two-sector eleven-track sidecar staging */
 } proj_wire_u __attribute__((section(".pool")));
 #define proj_wire (proj_wire_u.s)
 static uint8_t proj_wire_gen;                /* +1 whenever proj_wire is rewritten (a backup's runtime copy lives there) */
