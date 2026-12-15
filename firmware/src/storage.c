@@ -16,7 +16,7 @@
 #define ST_SECTOR 4096u
 #define ST_PAYLOAD_OFF 256u
 #define ST_PAYLOAD_MAX (ST_SECTOR - ST_PAYLOAD_OFF)
-#define ST_XDATA_PAYLOAD_MAX (2u * ST_SECTOR - ST_PAYLOAD_OFF) /* two-sector ASL audio-track sidecar */
+#define ST_XDATA_PAYLOAD_MAX (2u * ST_SECTOR - ST_PAYLOAD_OFF - 256u) /* two sectors, retain final loader tail */
 #define ST_LOGICAL_TAG 0x41534C32u /* ASL2 sidecar schema */
 
 /* flash map (FL_DATA 0x97000..0xDFFFF, FL_GLOB 0xFC000.., FL_AUTO 0xE5000..0xE6FFF, FL_VBANK 0xE7000): settings 0xFC000, projects
