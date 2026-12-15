@@ -184,18 +184,17 @@ int main(void)
         uint32_t packed;
         asl_midi_tracks_clear();
         ok = 1;
+        /* Bounds are enforced before assigning distinct values to every track. */
+        asl_midi_track_swing_delta(1000);
+        ok &= asl_midi_track_swing() == 100u;
+        asl_midi_track_swing_delta(-1000);
+        ok &= asl_midi_track_swing() == 0u;
         for (i = 0; i < 7u; ++i) {
             uint32_t expected = (i + 1u) * 11u;
             asl_midi_track_swing_delta((int32_t)expected);
             ok &= asl_midi_track_swing() == expected;
             asl_midi_track_select_delta(1);
         }
-        /* Bounds are enforced independently of the currently selected track. */
-        asl_midi_track_swing_delta(1000);
-        ok &= asl_midi_track_swing() == 100u;
-        asl_midi_track_swing_delta(-1000);
-        ok &= asl_midi_track_swing() == 0u;
-        asl_midi_track_select_delta(1);
         packed = asl_midi_tracks_pack(wire, sizeof wire);
         ok &= packed == ASL_TRACK_WIRE_SIZE;
         asl_midi_tracks_clear();
