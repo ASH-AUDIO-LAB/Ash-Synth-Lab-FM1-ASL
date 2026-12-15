@@ -118,3 +118,23 @@ Workflow run `49538343911` completed successfully on 15 Dec 2026 (job `152520556
 - The firmware payload hash and size are unchanged from the prior successful build: `2ff7a4f1f92a344c1e9bab1457b6e16af32d3594e5afc07f833169b911547691`, 569,529 bytes.
 
 The successful run validates the existing four-rendered-part candidate only. It does not validate or implement the 8–11-track expansion.
+
+
+## Storage-layout finding — verified on 15 Dec 2026, branch beta-gold-integrated
+
+The flash map makes the storage migration a first-order design constraint, not a later cleanup:
+
+- `ST_SECTOR` is 4096 bytes and `ST_PAYLOAD_MAX` is 3840 bytes after the 256-byte header area.
+- Project objects occupy `0x97000..0x9EFFF`: exactly eight sectors.
+- `OBJ_PROJECT0` through `OBJ_PROJECT0+3` are four project slots. Each slot owns an A/B sector pair, so the existing design supports four independently power-safe project saves.
+- `PROJ_STORE_SIZE` is exactly 3840 bytes. FUN10/FUN11 consume the entire payload; the packed format cannot grow in place.
+- `project_t` and `project_store_t` both size their track arrays with `NTRK`; the capture, pack, unpack, import, checksum and UI paths all assume the same count.
+
+Consequences for the 11-track implementation:
+
+1. The existing project-sector allocation cannot simply be doubled per project while retaining four slots and A/B atomic saves. The eight sectors are already fully assigned.
+2. The old project reader must remain able to load four-track projects. A new version must explicitly migrate tracks 1–4 and initialize 5–11, without modifying FUN1–FUN11 readers.
+3. Before coding a new wire format, the project-storage policy must be selected and budgeted against the real map: either reduce the number of project slots, relocate/reclaim flash regions after auditing every owner, or use a more compact split/banked representation with a power-fail-safe commit protocol. Reusing the autosave, user sample, user preset, FM6, or recovery/OTA sectors without proving ownership and migration safety is prohibited.
+4. The runtime track bank and the persistent project bank must be designed together. A RAM-only eleven-track array would appear to work until save/load and would not meet the user's requirement for independent saved patterns and patches.
+
+This finding is based on the current source definitions in `firmware/src/storage.c` (`ST_SECTOR`, `ST_PAYLOAD_MAX`, `st_sector`, object enum and flash map) and `firmware/src/project.c` (`PROJ_STORE_SIZE`, `project_t`, `proj_pack`, `proj_fetch`, `project_capture`). It is a verified capacity constraint, not an implementation claim.
