@@ -1000,12 +1000,16 @@ void asl_midi_track_length_delta(int32_t delta)
 {
     static const uint8_t lengths[4] = {16u, 32u, 48u, 64u};
     asl_logical_track_t *t;
+    int32_t offset;
     uint32_t i;
+    if (!delta) return;
     if (!asl_tracks_valid(&asl_track_bank)) asl_tracks_init(&asl_track_bank);
     t = &asl_track_bank.track[asl_midi_selected];
     for (i = 0; i < 4u && lengths[i] != t->length; ++i) { }
     if (i == 4u) i = 3u;
-    i = (uint32_t)((int32_t)i + (delta > 0 ? 1 : -1) + 4) % 4u;
+    /* Preserve the full encoder delta, including wraparound and multi-detent moves. */
+    offset = delta % 4;
+    i = (uint32_t)(((int32_t)i + offset + 4) % 4);
     t->length = lengths[i];
     if (t->step_index >= t->length) t->step_index = 0u;
 }
