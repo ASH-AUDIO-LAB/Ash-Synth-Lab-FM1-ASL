@@ -968,23 +968,10 @@ static void proj_kept_now(void);
 static int project_save_as(uint32_t slot, const char *name)
 {
     project_t *p = &proj_scratch;
-#if FELUCCA_FLASH
-    uint32_t previous_crc = 0u;
-    int previous_valid = 0;
-#endif
     if (transport_busy()) {                            /* a flash erase silences the audio and stalls the */
         ui_message("STOP TO SAVE");                     /* sequencer (storage_hw.c): only while stopped */
         return 1;
     }
-#if FELUCCA_FLASH
-    if (flash_ok) {
-        proj_fetch(slot & 3u);
-        if (proj_import(&proj_scratch, &proj_slot[slot & 3u], sizeof(project_store_t))) {
-            previous_crc = st_crc32(&proj_slot[slot & 3u], sizeof proj_slot[slot & 3u]);
-            previous_valid = 1;
-        }
-    }
-#endif
     project_capture(p);
     if (name) {
         memset(p->name, 0, sizeof p->name);
@@ -1077,19 +1064,10 @@ static int project_info(uint32_t slot, char *b, uint16_t *len48, uint32_t *den, 
 static int project_rename(uint32_t slot, const char *name)
 {
     project_t *p = &proj_scratch;
-#if FELUCCA_FLASH
-    uint32_t previous_crc = 0u;
-#endif
     if (transport_busy()) {
         ui_message("STOP TO SAVE");
         return 1;
     }
-#if FELUCCA_FLASH
-    if (flash_ok) {
-        proj_fetch(slot & 3u);
-        previous_crc = st_crc32(&proj_slot[slot & 3u], sizeof proj_slot[slot & 3u]);
-    }
-#endif
     if (!proj_import(p, &proj_slot[slot & 3u], sizeof(project_store_t))) {
         ui_message("EMPTY SLOT");
         return 1;
@@ -1519,14 +1497,10 @@ static void autosave_poll(void)
     as.last = fm1_ms;
     as.wrote = 1;
     {
-        int old_n = st_load(OBJ_AUTOSAVE, &proj_wire, sizeof proj_wire);
-        uint32_t new_crc;
         project_capture(&proj_scratch);
         proj_wire_gen++;
         if (!proj_pack(&proj_wire, &proj_scratch)) as.err = 1;
         else {
-            new_crc = st_crc32(&proj_wire, sizeof proj_wire);
-            (void)new_crc;
             as.err = st_save(OBJ_AUTOSAVE, &proj_wire, sizeof proj_wire) != 0;
         }
     }
