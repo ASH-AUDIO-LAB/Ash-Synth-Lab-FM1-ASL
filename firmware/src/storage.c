@@ -16,6 +16,8 @@
 #define ST_SECTOR 4096u
 #define ST_PAYLOAD_OFF 256u
 #define ST_PAYLOAD_MAX (ST_SECTOR - ST_PAYLOAD_OFF)
+#define ST_XDATA_PAYLOAD_MAX 0xE00u /* 3584 bytes; leave each sector's 0xF00..0xFFF update-record tail erased */
+#define ST_LOGICAL_TAG 0x41534C32u /* ASL2 sidecar schema */
 
 /* flash map (FL_DATA 0x97000..0xDFFFF, FL_GLOB 0xFC000.., FL_AUTO 0xE5000..0xE6FFF, FL_VBANK 0xE7000): settings 0xFC000, projects
  * 0x97000..0x9EFFF, user sample slots 0xA0000..0xDBFFF (eng_sample.c), user preset banks 0xDC000..0xDFFFF (upreset.c),
@@ -29,7 +31,7 @@
  * The FM6 voice bank (1.4.1, fm6_vbank.c): 0xE7000, the sector above the autosave, with a commit record of the same
  * kind (type OBJ_FM6VB, not an st_load object); a new bank is first staged in the autosave's older copy (fm6_vbank.c). */
 enum { OBJ_SETTINGS, OBJ_PROJECT0, OBJ_UPRESET0 = OBJ_PROJECT0 + 4, OBJ_FM6BANK = OBJ_UPRESET0 + 2, OBJ_UPFM6,
-       OBJ_AUTOSAVE, OBJ_COUNT };
+       OBJ_AUTOSAVE, OBJ_LOGICAL0, OBJ_COUNT = OBJ_LOGICAL0 + 5 };
 #define OBJ_FM6VB 32u                          /* the voice bank's commit records (fm6_vbank.c; >= OBJ_COUNT: st_load
                                                 * never takes one, no object here takes its sectors) */
 
@@ -69,6 +71,8 @@ static uint32_t st_sector(uint32_t obj, uint32_t copy)  /* flash offset of copy 
         return copy ? 0xFE000u : 0x9F000u;
     if (obj == OBJ_AUTOSAVE)
         return 0xE5000u + copy * ST_SECTOR;
+    if (obj >= OBJ_LOGICAL0 && obj < OBJ_COUNT)
+        return 0xE8000u + (obj - OBJ_LOGICAL0) * 2u * ST_SECTOR + copy * ST_SECTOR;
     if (obj >= OBJ_UPRESET0)
         return 0xDC000u + (obj - OBJ_UPRESET0) * 2u * ST_SECTOR + copy * ST_SECTOR;
     return 0x97000u + (obj - OBJ_PROJECT0) * 2u * ST_SECTOR + copy * ST_SECTOR;
@@ -133,17 +137,33 @@ static int st_load(uint32_t obj, void *dst, uint32_t max)
 }
 
 /* save into copy `to` (0 A, 1 B; -1: the one that is not the current copy, as st_save) */
-static int st_save_to(uint32_t obj, const void *src, uint32_t len, int to)
+static int st_save_to_tag(uint32_t obj, const void *src, uint32_t len, int to,
+                           uint32_t tag, uint32_t preserve_tag, int preserve_valid)
 {
-    uint32_t seq, base, off;
-    int cur, rc;
+    uint32_t seq, base, off, max_len;
+    int cur, rc, logical = obj >= OBJ_LOGICAL0 && obj < OBJ_COUNT;
     st_hdr_t h;
-    if (obj >= OBJ_COUNT || len > ST_PAYLOAD_MAX || to > 1)
+    if (obj >= OBJ_COUNT || to > 1 || (len && !src))
+        return -1;
+    max_len = logical ? ST_XDATA_PAYLOAD_MAX : ST_PAYLOAD_MAX;
+    if (len > max_len)
         return -1;
     cur = st_current(obj, &h);
     seq = cur < 0 ? 0u : h.seq;
+    if (to < 0 && logical && preserve_valid) {
+        st_hdr_t a, b;
+        int pa = st_head(obj, 0u, &a) == 0 && a.rsv[0] == preserve_tag &&
+                 a.rsv[1] == ST_LOGICAL_TAG && st_body(obj, 0u, &a) == 0;
+        int pb = st_head(obj, 1u, &b) == 0 && b.rsv[0] == preserve_tag &&
+                 b.rsv[1] == ST_LOGICAL_TAG && st_body(obj, 1u, &b) == 0;
+        /* Preserve the previous project's matching copy even when a newer sidecar
+         * was committed but its matching project record was not. */
+        if (pa && !pb) to = 1;
+        else if (pb && !pa) to = 0;
+        else if (pa && pb) to = cur == 0 ? 1 : 0;
+    }
     if (to < 0)
-        to = cur == 0 ? 1 : 0;                        /* write the other copy */
+        to = cur == 0 ? 1 : 0;                       /* write the other copy */
     base = st_sector(obj, (uint32_t)to);
     for (off = 0; off < len; off++)
         st_buf[off] = ((const uint8_t *)src)[off];    /* the driver wants RAM sources */
@@ -160,7 +180,8 @@ static int st_save_to(uint32_t obj, const void *src, uint32_t len, int to)
     h.seq = seq + 1u;
     h.len = len;
     h.crc = st_crc32(st_buf, len);
-    h.rsv[0] = h.rsv[1] = 0xFFFFFFFFu;
+    h.rsv[0] = logical ? tag : 0xFFFFFFFFu;
+    h.rsv[1] = logical ? ST_LOGICAL_TAG : 0xFFFFFFFFu;
     h.hcrc = st_crc32(&h, sizeof h - 4u);
     if ((rc = st_prog(base, &h, sizeof h)) != 0)       /* the commit record, last */
         return rc;
@@ -171,6 +192,40 @@ static int st_save_to(uint32_t obj, const void *src, uint32_t len, int to)
             return -7;
     }
     return 0;
+}
+
+static int st_save_to(uint32_t obj, const void *src, uint32_t len, int to)
+{
+    return st_save_to_tag(obj, src, len, to, 0xFFFFFFFFu, 0u, 0);
+}
+
+/* Project sidecars carry the CRC of the project record they belong to. A load
+ * searches both A/B copies for that CRC, so a failed project commit can fall
+ * back to the previous project's still-valid track bank. */
+static int st_save_project_tracks(uint32_t slot, const void *src, uint32_t len,
+                                  uint32_t project_crc, uint32_t previous_crc, int previous_valid)
+{
+    if (slot >= 5u) return -1;
+    return st_save_to_tag(OBJ_LOGICAL0 + slot, src, len, -1,
+                          project_crc, previous_crc, previous_valid);
+}
+
+static int st_load_project_tracks(uint32_t slot, void *dst, uint32_t max, uint32_t project_crc)
+{
+    st_hdr_t h[2];
+    int valid[2] = {0, 0}, copy;
+    if (slot >= 5u || !dst) return -1;
+    for (copy = 0; copy < 2; ++copy)
+        if (st_head(OBJ_LOGICAL0 + slot, (uint32_t)copy, &h[copy]) == 0 &&
+            h[copy].rsv[0] == project_crc && h[copy].rsv[1] == ST_LOGICAL_TAG &&
+            h[copy].len <= max && st_body(OBJ_LOGICAL0 + slot, (uint32_t)copy, &h[copy]) == 0)
+            valid[copy] = 1;
+    if (!valid[0] && !valid[1]) return -1;
+    copy = valid[1] && (!valid[0] ||
+            (h[1].seq != h[0].seq && h[1].seq - h[0].seq < 0x80000000u)) ? 1 : 0;
+    if (st_body(OBJ_LOGICAL0 + slot, (uint32_t)copy, &h[copy]) != 0) return -1;
+    for (uint32_t i = 0; i < h[copy].len; ++i) ((uint8_t *)dst)[i] = st_buf[i];
+    return (int)h[copy].len;
 }
 
 static int st_save(uint32_t obj, const void *src, uint32_t len) { return st_save_to(obj, src, len, -1); }

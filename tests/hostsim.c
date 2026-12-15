@@ -830,6 +830,35 @@ static int tracks_test(const char *dir)
     return fail;
 }
 
+static int asl_track_codec_test(void)
+{
+    uint8_t wire[ASL_TRACK_WIRE_CAP];
+    step_t *st;
+    uint32_t n;
+    if (!asl_logical_track_configure(10u, 15u, 48u, 3u, 80u,
+            ASL_TRACK_ENABLED | ASL_TRACK_SOLO)) return 1;
+    st = asl_logical_track_step(10u, 47u);
+    if (!st) return 2;
+    memset(st, 0, sizeof *st);
+    st->time = ST_NOTE; st->n = 4u;
+    st->note[0] = 36u; st->note[1] = 48u; st->note[2] = 60u; st->note[3] = 72u;
+    st->flags = SF_ACCENT | SF_SLIDE | SF_RATCH; st->vel = 111u; st->probability = COND_FIRST + 3u;
+    n = asl_midi_tracks_pack(wire, sizeof wire);
+    if (n != ASL_TRACK_WIRE_SIZE) return 3;
+    asl_midi_tracks_clear();
+    if (!asl_midi_tracks_unpack(wire, n)) return 4;
+    asl_midi_track_select_delta(6);
+    if (asl_midi_track_channel() != 15u || asl_midi_track_length() != 48u) return 5;
+    st = asl_logical_track_step(10u, 47u);
+    if (!st || st->time != ST_NOTE || st->n != 4u || st->note[0] != 36u ||
+        st->note[1] != 48u || st->note[2] != 60u || st->note[3] != 72u ||
+        st->flags != (SF_ACCENT | SF_SLIDE | SF_RATCH) || st->vel != 111u ||
+        st->probability != COND_FIRST + 3u) return 6;
+    asl_midi_tracks_clear();
+    puts("ASL project sidecar codec: 7 x 64-step patterns, note data, probability/conditions and track settings round-trip OK");
+    return 0;
+}
+
 int main(int argc, char **argv)
 {
     int eng = argc > 1 ? atoi(argv[1]) : 0, preset = argc > 2 ? atoi(argv[2]) : 4;
@@ -837,7 +866,9 @@ int main(int argc, char **argv)
     const char *out = argc > 4 ? argv[4] : "out.wav";
     uint32_t i, frames = FS * (getenv("SWEEP") ? 4 : 2), f, nk = 0;
     clock_t c0;
-    FILE *w = fopen(out, "wb");
+    FILE *w;
+    if (getenv("ASL_TRACK_CODEC_TEST")) return asl_track_codec_test();
+    w = fopen(out, "wb");
     if (getenv("SECS"))
         frames = FS * (uint32_t)atoi(getenv("SECS"));
     if (getenv("CHORD"))

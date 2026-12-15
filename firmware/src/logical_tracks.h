@@ -11,6 +11,8 @@
 #define ASL_RENDER_SLOTS 4u       /* current bounded audio engines; logical identities remain eleven */
 #define ASL_RENDER_NONE 0xFFu
 #define ASL_TRACK_BANK_MAGIC 0x41534C31u /* "ASL1" */
+#define ASL_TRACK_WIRE_SIZE 3256u       /* 7 tracks x 64 packed 7-byte steps + metadata/header */
+#define ASL_TRACK_WIRE_CAP  3584u       /* leaves XDATA sector bytes 0xF00..0xFFF erased */
 #define ASL_TRACK_ENABLED 0x01u
 #define ASL_TRACK_MUTE    0x02u
 #define ASL_TRACK_SOLO    0x04u

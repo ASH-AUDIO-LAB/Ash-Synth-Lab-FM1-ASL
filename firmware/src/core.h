@@ -416,4 +416,7 @@ uint32_t asl_midi_track_editing(void);
 void asl_midi_track_edit_exit(void);
 int asl_logical_track_configure(uint32_t track, uint32_t channel, uint32_t length,
                                 uint32_t division, uint32_t gate, uint32_t flags);
+uint32_t asl_midi_tracks_pack(uint8_t *dst, uint32_t capacity);
+int asl_midi_tracks_unpack(const uint8_t *src, uint32_t length);
+void asl_midi_tracks_clear(void);
 

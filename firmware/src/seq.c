@@ -1120,6 +1120,88 @@ int asl_logical_track_configure(uint32_t track, uint32_t channel, uint32_t lengt
     return 1;
 }
 
+/* Compact, versioned project sidecar codec. Seven MIDI tracks, 64 steps each.
+ * Each step uses 52 bits in seven bytes: four 7-bit notes, count, time, flags,
+ * velocity and chance/condition. Drum hit/acc lanes are intentionally not part
+ * of MIDI-track records. Packing runs only in the stopped main-loop save path. */
+static void asl_wire_put16(uint8_t *p, uint16_t v) { p[0] = (uint8_t)v; p[1] = (uint8_t)(v >> 8); }
+static uint16_t asl_wire_get16(const uint8_t *p) { return (uint16_t)(p[0] | ((uint16_t)p[1] << 8)); }
+
+void asl_midi_tracks_clear(void)
+{
+    asl_midi_tracks_reset();
+    asl_tracks_init(&asl_track_bank);
+    asl_midi_edit_active = 0u;
+    asl_midi_selected = 4u;
+}
+
+uint32_t asl_midi_tracks_pack(uint8_t *dst, uint32_t capacity)
+{
+    uint32_t pos = 0u, id, i, j;
+    if (!dst || capacity < ASL_TRACK_WIRE_SIZE) return 0u;
+    if (!asl_tracks_valid(&asl_track_bank)) asl_tracks_init(&asl_track_bank);
+    dst[pos++] = 'A'; dst[pos++] = 'S'; dst[pos++] = 'L'; dst[pos++] = '2';
+    dst[pos++] = 1u; dst[pos++] = 7u; dst[pos++] = 7u; dst[pos++] = 0u;
+    for (id = 4u; id < ASL_NTRACK; ++id) {
+        const asl_logical_track_t *t = &asl_track_bank.track[id];
+        dst[pos++] = t->engine; dst[pos++] = t->preset; dst[pos++] = t->midi_channel;
+        dst[pos++] = t->flags;
+        asl_wire_put16(dst + pos, (uint16_t)t->level); pos += 2u;
+        asl_wire_put16(dst + pos, (uint16_t)t->pan); pos += 2u;
+        for (j = 0; j < 4u; ++j) dst[pos++] = (uint8_t)t->eq[j];
+        dst[pos++] = t->length; dst[pos++] = t->division;
+        dst[pos++] = t->swing; dst[pos++] = t->gate;
+        for (i = 0; i < NSTEP; ++i) {
+            const step_t *st = &t->step[i];
+            uint64_t bits = 0u;
+            for (j = 0; j < 4u; ++j) bits |= (uint64_t)(st->note[j] & 127u) << (j * 7u);
+            bits |= (uint64_t)(st->n > 4u ? 4u : st->n) << 28;
+            bits |= (uint64_t)(st->time & 3u) << 31;
+            bits |= (uint64_t)(st->flags & 31u) << 33;
+            bits |= (uint64_t)(st->vel & 127u) << 38;
+            bits |= (uint64_t)(st->probability & 127u) << 45;
+            for (j = 0; j < 7u; ++j) dst[pos++] = (uint8_t)(bits >> (j * 8u));
+        }
+    }
+    return pos == ASL_TRACK_WIRE_SIZE ? pos : 0u;
+}
+
+int asl_midi_tracks_unpack(const uint8_t *src, uint32_t length)
+{
+    uint32_t pos = 8u, id, i, j;
+    if (!src || length != ASL_TRACK_WIRE_SIZE || src[0] != 'A' || src[1] != 'S' ||
+        src[2] != 'L' || src[3] != '2' || src[4] != 1u || src[5] != 7u ||
+        src[6] != 7u || src[7] != 0u) return 0;
+    asl_midi_tracks_clear();
+    for (id = 4u; id < ASL_NTRACK; ++id) {
+        asl_logical_track_t *t = &asl_track_bank.track[id];
+        t->engine = src[pos++]; t->preset = src[pos++];
+        t->midi_channel = src[pos++] & 15u;
+        t->flags = src[pos++] & (ASL_TRACK_ENABLED | ASL_TRACK_MUTE | ASL_TRACK_SOLO);
+        t->level = (int16_t)asl_wire_get16(src + pos); pos += 2u;
+        t->pan = (int16_t)asl_wire_get16(src + pos); pos += 2u;
+        for (j = 0; j < 4u; ++j) t->eq[j] = (int8_t)src[pos++];
+        t->length = src[pos++]; t->division = src[pos++];
+        t->swing = src[pos++]; t->gate = src[pos++];
+        if (!t->length || t->length > NSTEP) t->length = NSTEP;
+        if (!t->division || t->division > 16u) t->division = 1u;
+        if (!t->gate || t->gate > 127u) t->gate = 100u;
+        for (i = 0; i < NSTEP; ++i) {
+            step_t *st = &t->step[i];
+            uint64_t bits = 0u;
+            for (j = 0; j < 7u; ++j) bits |= (uint64_t)src[pos++] << (j * 8u);
+            for (j = 0; j < 4u; ++j) st->note[j] = (uint8_t)((bits >> (j * 7u)) & 127u);
+            st->n = (uint8_t)((bits >> 28) & 7u); if (st->n > 4u) st->n = 4u;
+            st->time = (uint8_t)((bits >> 31) & 3u); if (st->time > ST_REST) st->time = ST_REST;
+            st->flags = (uint8_t)((bits >> 33) & 31u);
+            st->vel = (uint8_t)((bits >> 38) & 127u);
+            st->probability = (uint8_t)((bits >> 45) & 127u);
+            st->hit = 0u; st->acc = 0u;
+        }
+    }
+    return pos == length;
+}
+
 /* -------------------------------------------------------- sequencer --- */
 static void seq_start(void)
 {

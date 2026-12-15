@@ -216,6 +216,20 @@ typedef struct {                               /* format 1 (until 0.5 beta), rea
 _Static_assert(sizeof(project_v2_t) == 2552u && sizeof(project_v1_t) == 688u && sizeof(project_v3_t) == 2584u &&
                sizeof(project_v4_t) == 2680u, "formats 1 / 2 / 3 / 4 as they were stored");
 project_store_t proj_slot[4] __attribute__((section(".noinit")));
+#if FELUCCA_FLASH
+static uint8_t asl_track_wire[ASL_TRACK_WIRE_CAP] __attribute__((section(".pool")));
+static int project_tracks_save(uint32_t slot, uint32_t new_crc, uint32_t old_crc, int old_valid)
+{
+    uint32_t n = asl_midi_tracks_pack(asl_track_wire, sizeof asl_track_wire);
+    return n ? st_save_project_tracks(slot, asl_track_wire, n, new_crc, old_crc, old_valid) : -1;
+}
+static void project_tracks_load(uint32_t slot, uint32_t project_crc)
+{
+    int n = st_load_project_tracks(slot, asl_track_wire, sizeof asl_track_wire, project_crc);
+    if (n <= 0 || !asl_midi_tracks_unpack(asl_track_wire, (uint32_t)n))
+        asl_midi_tracks_clear();
+}
+#endif
 
 static uint32_t proj_hash(const void *p, uint32_t n)   /* FNV-1a over n bytes */
 {
@@ -919,10 +933,23 @@ static void proj_kept_now(void);
 static int project_save_as(uint32_t slot, const char *name)
 {
     project_t *p = &proj_scratch;
+#if FELUCCA_FLASH
+    uint32_t previous_crc = 0u;
+    int previous_valid = 0;
+#endif
     if (transport_busy()) {                            /* a flash erase silences the audio and stalls the */
         ui_message("STOP TO SAVE");                     /* sequencer (storage_hw.c): only while stopped */
         return 1;
     }
+#if FELUCCA_FLASH
+    if (flash_ok) {
+        proj_fetch(slot & 3u);
+        if (proj_import(&proj_scratch, &proj_slot[slot & 3u], sizeof(project_store_t))) {
+            previous_crc = st_crc32(&proj_slot[slot & 3u], sizeof proj_slot[slot & 3u]);
+            previous_valid = 1;
+        }
+    }
+#endif
     project_capture(p);
     if (name) {
         memset(p->name, 0, sizeof p->name);
@@ -933,6 +960,11 @@ static int project_save_as(uint32_t slot, const char *name)
 
 #if FELUCCA_FLASH
     if (flash_ok) {
+        uint32_t new_crc = st_crc32(&proj_wire, sizeof proj_wire);
+        if (project_tracks_save(slot & 3u, new_crc, previous_crc, previous_valid)) {
+            ui_message("TRACK SAVE ERROR");
+            return 2;
+        }
         if (st_save(OBJ_PROJECT0 + (slot & 3u), &proj_wire, sizeof proj_wire)) {
             ui_message("SAVE ERROR");
             return 2;
@@ -1015,10 +1047,19 @@ static int project_info(uint32_t slot, char *b, uint16_t *len48, uint32_t *den, 
 static int project_rename(uint32_t slot, const char *name)
 {
     project_t *p = &proj_scratch;
+#if FELUCCA_FLASH
+    uint32_t previous_crc = 0u;
+#endif
     if (transport_busy()) {
         ui_message("STOP TO SAVE");
         return 1;
     }
+#if FELUCCA_FLASH
+    if (flash_ok) {
+        proj_fetch(slot & 3u);
+        previous_crc = st_crc32(&proj_slot[slot & 3u], sizeof proj_slot[slot & 3u]);
+    }
+#endif
     if (!proj_import(p, &proj_slot[slot & 3u], sizeof(project_store_t))) {
         ui_message("EMPTY SLOT");
         return 1;
@@ -1028,7 +1069,8 @@ static int project_rename(uint32_t slot, const char *name)
     proj_wire_gen++;
     if (!proj_pack(&proj_wire, p)) { ui_message("SAVE FORMAT ERROR"); return 2; }
 #if FELUCCA_FLASH
-    if (flash_ok && st_save(OBJ_PROJECT0 + (slot & 3u), &proj_wire, sizeof proj_wire)) {
+    if (flash_ok && (project_tracks_save(slot & 3u, st_crc32(&proj_wire, sizeof proj_wire), previous_crc, 1) ||
+                     st_save(OBJ_PROJECT0 + (slot & 3u), &proj_wire, sizeof proj_wire))) {
         ui_message("SAVE ERROR");
         return 2;
     }
@@ -1199,11 +1241,17 @@ static void project_load(uint32_t slot)
 #if FELUCCA_FLASH
     if (flash_ok && !proj_import(&proj_scratch, &proj_slot[slot & 3u], sizeof(project_store_t))) proj_fetch(slot);
 #endif
-    if (!proj_import(&proj_scratch, &proj_slot[slot & 3u], sizeof(project_store_t))) { ui_message("EMPTY SLOT"); return; }
+    if (!proj_import(&proj_scratch, &proj_slot[slot & 3u], sizeof(project_store_t))) { asl_midi_tracks_clear(); ui_message("EMPTY SLOT"); return; }
     proj_bound(&proj_scratch);                          /* a retained RAM slot of an older format: as from flash */
     if (!project_restore_runtime(&proj_scratch)) {
         proj_cur = (uint8_t)(slot & 3u);
         pat_from_set((slot & 3u) + 1u);
+#if FELUCCA_FLASH
+        if (flash_ok) project_tracks_load(slot & 3u, st_crc32(&proj_slot[slot & 3u], sizeof proj_slot[slot & 3u]));
+        else asl_midi_tracks_clear();
+#else
+        asl_midi_tracks_clear();
+#endif
     }
 }
 
@@ -1441,9 +1489,21 @@ static void autosave_poll(void)
         return;
     as.last = fm1_ms;
     as.wrote = 1;
-    project_capture(&proj_scratch);
-    proj_wire_gen++;
-    as.err = !proj_pack(&proj_wire, &proj_scratch) || st_save(OBJ_AUTOSAVE, &proj_wire, sizeof proj_wire) != 0;
+    {
+        int old_n = st_load(OBJ_AUTOSAVE, &proj_wire, sizeof proj_wire);
+        uint32_t old_crc = old_n == (int)sizeof proj_wire ? st_crc32(&proj_wire, sizeof proj_wire) : 0u;
+        int old_valid = old_n == (int)sizeof proj_wire;
+        uint32_t side_n, new_crc;
+        project_capture(&proj_scratch);
+        proj_wire_gen++;
+        if (!proj_pack(&proj_wire, &proj_scratch)) as.err = 1;
+        else {
+            new_crc = st_crc32(&proj_wire, sizeof proj_wire);
+            side_n = asl_midi_tracks_pack(asl_track_wire, sizeof asl_track_wire);
+            as.err = !side_n || st_save_project_tracks(4u, asl_track_wire, side_n, new_crc, old_crc, old_valid) != 0 ||
+                     st_save(OBJ_AUTOSAVE, &proj_wire, sizeof proj_wire) != 0;
+        }
+    }
     if (!as.err) {
         as.saved = sig;
         as.writes++;
@@ -1465,6 +1525,7 @@ static int autosave_boot(int allowed)
         if (n > 0 && proj_import(&proj_scratch, &proj_wire, n)) {
             proj_bound(&proj_scratch);
             if (!project_restore_runtime(&proj_scratch)) {
+                project_tracks_load(4u, st_crc32(&proj_wire, sizeof proj_wire));
                 ui_message("RESTORED");
                 rc = 1;
             }
