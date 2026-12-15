@@ -951,6 +951,8 @@ static uint8_t asl_midi_note_count[ASL_NTRACK];
 static uint8_t asl_midi_edit_active;
 static uint8_t asl_midi_selected = 4u;
 
+static void asl_midi_track_off(uint32_t id);
+
 void asl_midi_track_channel_delta(int32_t delta)
 {
     asl_logical_track_t *t;
