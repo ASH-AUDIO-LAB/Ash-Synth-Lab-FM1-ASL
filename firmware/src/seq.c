@@ -963,9 +963,7 @@ void asl_midi_track_channel_delta(int32_t delta)
     t = &asl_track_bank.track[asl_midi_selected];
     /* Release on the old channel before changing it, preventing stuck notes. */
     asl_midi_track_off(asl_midi_selected);
-    n = ((int32_t)t->midi_channel + delta) % 16;
-    if (n < 0) n += 16;
-    t->midi_channel = (uint8_t)n;
+    t->midi_channel = (uint8_t)asl_midi_channel_wrap(t->midi_channel, delta);
 }
 
 uint32_t asl_midi_track_length(void)
@@ -1056,7 +1054,13 @@ static void asl_midi_track_step(uint32_t id, uint32_t period)
 {
     asl_logical_track_t *t = &asl_track_bank.track[id];
     const step_t *s;
-    uint32_t idx = t->step_index, j, ch = t->midi_channel & 15u, vel;
+    uint32_t idx = t->step_index, j, ch, vel;
+    /* OFF suppresses output; OMNI has no transmit meaning, so use MIDI channel 1. */
+    if (t->midi_channel == 17u) {
+        asl_midi_track_off(id);
+        return;
+    }
+    ch = t->midi_channel == 16u ? 0u : (uint32_t)(t->midi_channel & 15u);
     uint32_t len = t->length ? t->length : NSTEP;
     uint32_t wraps;
     if (len > NSTEP) len = NSTEP;
