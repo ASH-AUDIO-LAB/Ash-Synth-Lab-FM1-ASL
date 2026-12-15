@@ -155,6 +155,19 @@ static inline uint16_t asl_tracks_clock_tick(asl_logical_track_bank_t *bank)
     return due;
 }
 
+/* Same paired-step swing law as the resident sequencer: even steps lengthen,
+ * odd steps shorten, preserving the pair's total duration. */
+static inline uint32_t asl_track_swing_step_len(uint32_t base, uint32_t index,
+                                                int32_t track_swing, int32_t global_swing)
+{
+    int32_t swing = track_swing + global_swing;
+    int32_t offset;
+    if (swing < 0) swing = 0;
+    if (swing > 100) swing = 100;
+    offset = swing * (int32_t)base / 250;
+    return index & 1u ? base - (uint32_t)offset : base + (uint32_t)offset;
+}
+
 /* Match the sequencer's 1:2..4:4 / FILL / !FILL conditions for a logical track. */
 static inline int asl_track_condition_pass(const asl_logical_track_t *track,
                                            const step_t *step, uint8_t fill)
