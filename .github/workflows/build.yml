@@ -61,33 +61,24 @@ jobs:
           chmod +x tools/get_toolchain.sh
           tools/get_toolchain.sh "$HOME/.jieli"
 
-      - name: Get JieLi AC79 SDK files
+      - name: Get pinned JieLi AC79 SDK files (SHA-256 verified mirror)
         shell: bash
         run: |
           set -euo pipefail
-          SDK_DIR="$HOME/fw-AC79_AIoT_SDK"
-          SDK_URL="https://gitee.com/Jieli-Tech/fw-AC79_AIoT_SDK.git"
+          SDK_DIR="$HOME/fw-AC79_AIoT_SDK/cpu/wl82/tools"
           SDK_TAG="AC79NN_SDK_V1.2.1_2023-12-13"
-
-          # Gitee can intermittently stall TLS connections from hosted runners.
-          # Retry the pinned upstream tag; never substitute a different SDK revision.
-          for attempt in 1 2 3 4; do
-            rm -rf "$SDK_DIR"
-            echo "Fetching JieLi SDK tag $SDK_TAG (attempt $attempt/4)"
-            if git -c http.lowSpeedLimit=1000 -c http.lowSpeedTime=90 \
-              clone --depth 1 --branch "$SDK_TAG" "$SDK_URL" "$SDK_DIR"; then
-              break
-            fi
-            if [ "$attempt" -eq 4 ]; then
-              echo "::error::Could not fetch the pinned JieLi SDK tag from Gitee after 4 attempts."
-              exit 1
-            fi
-            sleep "$((attempt * 15))"
-          done
-
-          test -f "$SDK_DIR/cpu/wl82/tools/uboot.boot"
-          test -f "$SDK_DIR/cpu/wl82/tools/cfg_tool.bin"
-          test -f "$SDK_DIR/cpu/wl82/tools/cfg/eq_cfg_hw.bin"
+          mkdir -p "$SDK_DIR/cfg"
+          BASE="https://raw.githubusercontent.com/amitv87/fw-AC79_AIoT_SDK/$SDK_TAG/cpu/wl82/tools"
+          curl --fail --location --retry 4 "$BASE/uboot.boot" -o "$SDK_DIR/uboot.boot"
+          curl --fail --location --retry 4 "$BASE/cfg_tool.bin" -o "$SDK_DIR/cfg_tool.bin"
+          curl --fail --location --retry 4 "$BASE/cfg/eq_cfg_hw.bin" -o "$SDK_DIR/cfg/eq_cfg_hw.bin"
+          cat > "$SDK_DIR/SHA256SUMS" <<'SUMS'
+          4e3b4c220dc96641cb5a723f41e68ce41d5261ae9434bb33fbd7f2c59976ded4  uboot.boot
+          276579954f076886a6a7694f65dc71c034a63a2c204b76749065c0ac7b010d1b  cfg_tool.bin
+          41167491bffed4651750719c973d2758adeb9021a5670d02d6a53c85ed80ea7d  cfg/eq_cfg_hw.bin
+          SUMS
+          (cd "$SDK_DIR" && sha256sum --check SHA256SUMS)
+          echo "Pinned JieLi SDK V1.2.1 tool files verified by SHA-256."
 
       - name: Build installable FM-1 firmware
         env:
