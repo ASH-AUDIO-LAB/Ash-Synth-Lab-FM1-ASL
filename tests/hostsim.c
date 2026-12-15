@@ -857,7 +857,7 @@ static int asl_track_codec_test(void)
     asl_midi_track_mute_toggle();
     if (!asl_midi_track_mute()) return 8;
     asl_midi_track_solo_toggle();
-    if (!asl_midi_track_solo() || asl_audio_track_solo_muted(0u)) return 9;
+    if (!asl_midi_track_solo() || !asl_audio_track_solo_muted(0u) || asl_audio_track_solo_muted(10u)) return 9;
     asl_midi_tracks_clear();
     puts("ASL audio-track editor: eleven native parts, step data, pan, length, swing, mute and solo OK");
     return 0;
