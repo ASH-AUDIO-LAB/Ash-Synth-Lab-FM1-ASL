@@ -775,7 +775,11 @@ static void draw_column(uint32_t c, const char *label, const char *val, const ch
 /* an action's column (act_cols): picked, the OCT+ keycap (accent while it would do something); else "--" */
 static void draw_act_column(uint32_t c, const char *label, uint16_t vc, uint32_t icon)   /* icon: ICON_AUTO = by label */
 {
-    int picked = act_col() == c + 1u;
+    int picked;
+    /* GR_EVENTS uses action-column sentinel 5 for its row action; it has no fifth card. */
+    if (c >= 4u)
+        return;
+    picked = act_col() == c + 1u;
     draw_column(c, label, picked ? "[OCT+]" : "--", "", picked ? (act_ready() ? T_ACCENT : T_DIM) : vc, -1, icon);
 }
 
