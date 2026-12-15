@@ -13,6 +13,13 @@ int main(void)
     uint32_t i;
     asl_tracks_init(&bank);
     if (!asl_tracks_valid(&bank) || bank.count != 11u) return 1;
+    /* MIDI output channel selector covers 1..16, OMNI and OFF without overflow. */
+    if (asl_midi_channel_wrap(0u, -1) != 17u ||
+        asl_midi_channel_wrap(17u, 1) != 0u ||
+        asl_midi_channel_wrap(15u, 1) != 16u ||
+        asl_midi_channel_wrap(16u, 1) != 17u ||
+        asl_midi_channel_wrap(0u, 36) != 0u ||
+        asl_midi_channel_wrap(17u, -36) != 17u) return 31;
     /* MIDI selector wraps across tracks 5..11 for single and burst encoder deltas. */
     if (asl_midi_track_wrap(4u, 0) != 4u ||
         asl_midi_track_wrap(4u, -1) != 10u ||
