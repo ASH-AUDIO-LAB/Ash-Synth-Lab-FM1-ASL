@@ -72,7 +72,7 @@ static uint32_t old_pack(uint8_t *b, const project_t *q, uint32_t magic, uint32_
     if (magic != OLD_FUN7) {
         if (pos > name - NTRK_LEGACY * FM6_PACKED)
             return 0;
-        memcpy(b + name - NTRK * FM6_PACKED, q->fm6, NTRK_LEGACY * FM6_PACKED);
+        memcpy(b + name - NTRK_LEGACY * FM6_PACKED, q->fm6, NTRK_LEGACY * FM6_PACKED);
     } else if (pos > name) {
         return 0;
     }
