@@ -27,6 +27,7 @@ static union {
 } eng_mem_pool __attribute__((section(".pool")));
 static uint16_t eng_mem_offset[NPART], eng_mem_size[NPART];
 static uint8_t eng_mem_owner[NPART];
+static volatile uint8_t eng_mem_fail[NPART]; /* main-loop notice: a requested engine could not fit */
 #define ENG_MEM(p) ((void *)(eng_mem_pool.b + eng_mem_offset[p]))
 #define ENG_MEM_FITS(name, size) _Static_assert((size) <= ENG_MEM_PART, name " state over ENG_MEM_PART")
 
@@ -578,6 +579,7 @@ static void eng_mem_claim(track_t *t)
     e = eng_idx(t->engine);
     n = ENGINES[e]->mem;
     if (eng_mem_owner[p] == e + 1u && eng_mem_size[p] >= n) {
+        eng_mem_fail[p] = 0u;
         return;
     }
     /* The old engine has completed its fade before this call; its state can be
@@ -590,7 +592,9 @@ static void eng_mem_claim(track_t *t)
     off = eng_mem_find(n, p);
     if (off == UINT32_MAX) {
         /* Do not let an engine dereference unallocated state. Fall back to the
-         * memory-free ANALOG engine rather than corrupting adjacent pool data. */
+         * memory-free ANALOG engine rather than corrupting adjacent pool data;
+         * the UI reports the rejected engine instead of silently hiding it. */
+        eng_mem_fail[p] = 1u;
         t->engine = 0u;
         t->eng_req = 0u;
         return;
@@ -598,6 +602,7 @@ static void eng_mem_claim(track_t *t)
     eng_mem_offset[p] = (uint16_t)off;
     eng_mem_size[p] = (uint16_t)n;
     eng_mem_owner[p] = (uint8_t)(e + 1u);
+    eng_mem_fail[p] = 0u;
     w = (uint32_t *)ENG_MEM(p);
     for (k = 0; k < (n + 3u) / 4u; ++k)
         w[k] = 0u;
