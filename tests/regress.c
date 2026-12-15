@@ -68,7 +68,7 @@ static int parts_free(void)
 {
     uint32_t p, i;
     for (p = 0; p < NPART; p++)
-        for (i = 0; i < NVOICE; i++)
+        for (i = 0; i < NVOICE_PART; i++)
             if (trk[p].v[i].active)
                 return 0;
     return 1;
@@ -78,7 +78,7 @@ static uint32_t sounding(void)                 /* part voices sounding (not the 
 {
     uint32_t p, i, n = 0;
     for (p = 0; p < NPART; p++)
-        for (i = 0; i < NVOICE; i++)
+        for (i = 0; i < NVOICE_PART; i++)
             n += trk[p].v[i].active && trk[p].v[i].stage != 4u;
     return n;
 }
@@ -459,7 +459,7 @@ static int held_gates(char *who, size_t wn)
             n++;
         }
     for (p = 0; p < NPART; p++)
-        for (i = 0; i < NVOICE; i++)
+        for (i = 0; i < NVOICE_PART; i++)
             if (trk[p].v[i].active && trk[p].v[i].gate) {
                 if (!n)
                     snprintf(who, wn, "part %u voice %u note %u", p + 1u, i, trk[p].v[i].note);
@@ -617,7 +617,7 @@ static int chk_budget(char *msg, uint32_t n)
         }
         blk();
         for (p = 0; p < NPART; p++)
-            for (i = 0; i < NVOICE; i++) {
+            for (i = 0; i < NVOICE_PART; i++) {
                 a += trk[p].v[i].active;
                 va += p == 2u && trk[p].v[i].active;
                 fading += trk[p].v[i].active && trk[p].v[i].stage == 4u;
@@ -658,19 +658,19 @@ static int chk_retrigger_budget(char *msg, uint32_t n)
             trk_note_on(&trk[1], 64u + 3u * i, 100);
         trk_note_on(&trk[2], 74, 100);
         blk();
-        for (i = 0; i < NVOICE; i++)
+        for (i = 0; i < NVOICE_PART; i++)
             if (trk[0].v[i].active && trk[0].v[i].note == 52u)
                 old = &trk[0].v[i];
         trk_note_off(&trk[0], 52);
         trk_note_on(&trk[3], 79, 100);
-        bad += !old || old->stage != 4u || voices_busy() != NVOICE;
+        bad += !old || old->stage != 4u || voices_busy() != NVOICE_PART;
         /* Same pitch, then a new pitch with all four local VOICE slots still active. */
         trk_note_on(&trk[0], round ? 57u : 52u, 100);
         i = voices_busy();
         worst = i > worst ? i : worst;
-        bad += i != NVOICE;
+        bad += i != NVOICE_PART;
         blk();
-        bad += voices_busy() != NVOICE || !trk[2].v[0].gate || !trk[3].v[0].gate;
+        bad += voices_busy() != NVOICE_PART || !trk[2].v[0].gate || !trk[3].v[0].gate;
         for (p = 0; p < NPART; p++)
             trk_all_off(&trk[p]);
         for (i = 0; i < 4u * FS / CTL && !parts_free(); i++)
@@ -696,7 +696,7 @@ static int chk_cap_mode_budget(char *msg, uint32_t n)
             trk[p].p[P_AMODE] = 0;
             trk[p].p[P_SUS] = 127;
         }
-        for (i = 0; i < NVOICE; i++)
+        for (i = 0; i < NVOICE_PART; i++)
             trk_note_on(&trk[0], 48u + i * 2u, 100);
         trk[0].p[P_VOICE] = MODE[round];
         if (round == 2u) {
@@ -718,7 +718,7 @@ static int chk_cap_mode_budget(char *msg, uint32_t n)
         worst = i > worst ? i : worst;
         bad += i > NVOICE_BUDGET || !trk[0].v[0].gate;
         blk();
-        bad += voices_busy() > NVOICE_BUDGET_BUDGET || !trk[0].v[0].gate;
+        bad += voices_busy() > NVOICE_BUDGET || !trk[0].v[0].gate;
         for (p = 1; p < NPART; p++)
             bad += !trk[p].v[0].gate;
         for (p = 0; p < NPART; p++)
@@ -749,15 +749,15 @@ static int chk_mode_budget(char *msg, uint32_t n)
             if (initial)
                 trk_note_on(&trk[0], 48, 100);
             else
-                for (i = 0; i < NVOICE; i++) trk_note_on(&trk[0], 48u + 2u * i, 100);
-            bad += voices_busy() != NVOICE;
+                for (i = 0; i < NVOICE_PART; i++) trk_note_on(&trk[0], 48u + 2u * i, 100);
+            bad += voices_busy() != NVOICE_PART;
             trk[0].p[P_VOICE] = (int16_t)mode;
             for (p = 1; p < NPART; p++) {
                 trk_note_on(&trk[p], 72u + p, 100);
-                bad += voices_busy() > NVOICE || !trk[0].v[0].gate || !trk[p].v[0].gate;
+                bad += voices_busy() > NVOICE_BUDGET || !trk[0].v[0].gate || !trk[p].v[0].gate;
             }
             blk();
-            bad += voices_busy() > NVOICE;
+            bad += voices_busy() > NVOICE_BUDGET;
             for (p = 0; p < NPART; p++) trk_all_off(&trk[p]);
         }
     snprintf(msg, n, "POLY / UNISON chord -> MONO / LEGATO / UNISON: extra voices reclaimed, lead protected, budget %u", NVOICE_BUDGET);
@@ -781,7 +781,7 @@ static void mode_release_reset(uint32_t engine, uint32_t mode)
 static uint32_t mode_release_gates(void)
 {
     uint32_t i, n = 0;
-    for (i = 0; i < NVOICE; i++) n += trk[0].v[i].gate != 0;
+    for (i = 0; i < NVOICE_PART; i++) n += trk[0].v[i].gate != 0;
     return n;
 }
 
@@ -800,7 +800,7 @@ static int chk_mode_release(char *msg, uint32_t n)
                     trk[0].p[P_VOICE] = (int16_t)to;
                     trk_note_off(&trk[0], order ? 60u : 64u);
                     trk_note_off(&trk[0], order ? 64u : 60u);
-                    bad += mode_release_gates() != 0 || trk[0].nmono != 0 || voices_busy() > NVOICE;
+                    bad += mode_release_gates() != 0 || trk[0].nmono != 0 || voices_busy() > NVOICE_BUDGET;
                     for (i = 0; i < FS / CTL && !parts_free(); i++) blk();
                     bad += !parts_free();
                     cases++;
@@ -819,7 +819,7 @@ static int chk_mode_release(char *msg, uint32_t n)
         cases++;
         for (priority = 0; priority < 3u; priority++) {
             uint32_t lead = priority == 1u ? 72u : 80u, other = priority == 1u ? 80u : 72u;
-            uint32_t want = mode == V_UNISON ? NVOICE : 1u;
+            uint32_t want = mode == V_UNISON ? NVOICE_PART : 1u;
             mode_release_reset(0, V_POLY);
             trk_note_on(&trk[0], 48, 100);
             trk_note_on(&trk[0], 64, 100);
@@ -835,7 +835,7 @@ static int chk_mode_release(char *msg, uint32_t n)
             trk_note_off(&trk[0], lead);
             bad += mode_release_gates() != want || trk[0].v[0].note != 76u || trk[0].mono_note != 76u;
             trk_note_off(&trk[0], 76);
-            bad += mode_release_gates() != 0 || trk[0].nmono != 0 || voices_busy() > NVOICE;
+            bad += mode_release_gates() != 0 || trk[0].nmono != 0 || voices_busy() > NVOICE_BUDGET;
             cases++;
         }
     }
@@ -988,7 +988,7 @@ static int chk_voice_cap(char *msg, uint32_t n)
         for (k = 0; k < FS / 2u / CTL; k++) {
             uint32_t a = 0;
             blk();
-            for (i = 0; i < NVOICE; i++)
+            for (i = 0; i < NVOICE_PART; i++)
                 a += t->v[i].active;
             most[mode] = a > most[mode] ? a : most[mode];
         }
