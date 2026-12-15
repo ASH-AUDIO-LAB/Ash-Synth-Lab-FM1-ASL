@@ -94,7 +94,7 @@
  *
  * Built on the Mac too (tests/project_test.c, -DPROJ_HOST): the part above the #ifndef
  * PROJ_HOST needs core.h, params.c (TP) and engines.c. */
-#define PROJ_EXT_CAP 7680u
+#define PROJ_EXT_CAP 7424u
 #define PROJ_MAGIC 0x46554E42u                 /* "FUNB" (FUN11): Filter Delay has its own project schema */
 #define PROJ_MAGIC_V10 0x46554E41u              /* "FUNA": FUN10, before Filter Delay reused the two legacy drum globals */
 #define PROJ_MAGIC_V9 0x46554E39u              /* "FUN9": FUN8, 64 bytes longer (the DRUM lane levels, 99 parameters) */
