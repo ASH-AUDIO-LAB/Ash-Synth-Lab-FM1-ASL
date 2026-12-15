@@ -4,13 +4,13 @@
  * Runs in the audio ISR.
  *
  * Each synth part has NVOICE_PART slots (so MONO / LEGATO / UNISON keep using
- * v[0..]), but only NVOICE of all the parts' voices sound at once: a part that starts
- * a voice while the budget is full takes one from any part (voice_victim): the oldest
- * released voice, else the oldest extra UNISON voice, else the oldest held voice of a
- * POLY part that is not its lowest note. A voice taken from another part fades out
- * over one block (stage 4: the envelope goes to 0, the block's amplitude ramp
- * declicks it); one of the part's own is restarted in place, as before. Extra UNISON
- * voices only start when there is room. */
+ * v[0..]), but only NVOICE of all the parts' voices sound at once. At the limit a
+ * part takes a victim from any part: the oldest released voice, else an extra UNISON
+ * voice, else a held non-bass POLY voice. With eleven tracks, if those are exhausted,
+ * it takes the newest protected bass / held mono voice, preserving older bass lines
+ * where possible. A voice taken from another part fades out over one block (stage 4:
+ * the envelope goes to 0, the block's amplitude ramp declicks it); one of the part's
+ * own is restarted in place, as before. Extra UNISON voices only start when there is room. */
 static uint32_t vage;                                   /* voice ages: one clock for every part */
 static int32_t lfo_wave(track_t *t, uint32_t ph)
 {
@@ -196,8 +196,7 @@ static int voice_room(track_t *t, int soft)
         return 1;
     k = voice_victim(t, soft, &vp);
     if (k == NVOICE)
-        return !soft;                                   /* hard: over the budget (cannot happen: each of the
-                                                         * hard fallback selects a held voice only if all softer victims are exhausted) */
+        return !soft;                                   /* hard: the last-resort fallback should find a held voice */
     voice_kill(&vp->v[k]);
     return 1;
 }
