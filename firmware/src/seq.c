@@ -946,8 +946,13 @@ static uint8_t asl_track_edit_active;
 static uint8_t asl_track_selected;
 static uint16_t asl_audio_solo_mask;
 
-void asl_midi_track_channel_delta(int32_t delta) { (void)delta; }
-uint32_t asl_midi_track_channel(void) { return 0u; }
+void asl_midi_track_channel_delta(int32_t delta)
+{
+    track_t *t = &trk[asl_track_selected];
+    int32_t v = t->p[P_PAN] + delta;
+    t->p[P_PAN] = (int16_t)(v < -64 ? -64 : v > 63 ? 63 : v);
+}
+uint32_t asl_midi_track_channel(void) { return (uint32_t)(trk[asl_track_selected].p[P_PAN] + 64); }
 
 uint32_t asl_midi_track_length(void)
 {
