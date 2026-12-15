@@ -14,6 +14,15 @@
 #define ASL_TRACK_WIRE_SIZE 3256u       /* 7 tracks x 64 packed 7-byte steps + metadata/header */
 #define ASL_TRACK_WIRE_CAP  3584u       /* leaves XDATA sector bytes 0xF00..0xFFF erased */
 
+/* Cycle MIDI output channels 1..16, OMNI and OFF (stored as 0..17).
+ * OMNI is accepted as a stored mode; transmit maps it to channel 1. */
+static inline uint32_t asl_midi_channel_wrap(uint32_t current, int32_t delta)
+{
+    int32_t index = (int32_t)(current <= 17u ? current : 0u);
+    index = (index + delta % 18 + 18) % 18;
+    return (uint32_t)index;
+}
+
 /* Wrap the seven externally sequenced tracks (logical IDs 4..10) without
  * depending on encoder delta size. A zero delta deliberately keeps selection. */
 static inline uint32_t asl_midi_track_wrap(uint32_t current, int32_t delta)
