@@ -1099,13 +1099,19 @@ static void asl_midi_track_step(uint32_t id, uint32_t period)
 static void asl_midi_tracks_tick(uint32_t n)
 {
     uint32_t i;
+    uint16_t solo_mask;
     if (!asl_tracks_valid(&asl_track_bank)) asl_tracks_init(&asl_track_bank);
+    solo_mask = asl_tracks_solo_mask(&asl_track_bank);
     for (i = 4u; i < ASL_NTRACK; ++i) {
         asl_logical_track_t *t = &asl_track_bank.track[i];
         uint32_t period, div, len, guard = 0u;
         if (asl_midi_note_count[i]) {
             if (asl_midi_off[i] <= n) asl_midi_track_off(i);
             else asl_midi_off[i] -= n;
+        }
+        if (solo_mask && !(solo_mask & (uint16_t)(1u << i))) {
+            asl_midi_track_off(i);
+            continue;
         }
         if (!song.playing || !(t->flags & ASL_TRACK_ENABLED)) continue;
         len = t->length ? t->length : NSTEP;
