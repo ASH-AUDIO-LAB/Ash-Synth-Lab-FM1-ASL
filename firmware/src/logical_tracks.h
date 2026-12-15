@@ -139,12 +139,12 @@ static inline int asl_track_event_valid(const asl_logical_track_bank_t *bank, ui
 
 /* Return the active solo mask. A zero mask means no solo is engaged.
  * The scheduler computes this once per tick, keeping per-track checks cheap. */
-static inline uint16_t asl_tracks_solo_mask(const asl_logical_track_bank_t *bank)
+static inline uint16_t asl_midi_tracks_solo_mask(const asl_logical_track_bank_t *bank)
 {
     uint16_t mask = 0u;
     uint32_t i;
     if (!asl_tracks_valid(bank)) return 0u;
-    for (i = 0; i < ASL_NTRACK; ++i)
+    for (i = 4u; i < ASL_NTRACK; ++i)
         if ((bank->track[i].flags & (ASL_TRACK_ENABLED | ASL_TRACK_SOLO)) ==
             (ASL_TRACK_ENABLED | ASL_TRACK_SOLO))
             mask |= (uint16_t)(1u << i);
