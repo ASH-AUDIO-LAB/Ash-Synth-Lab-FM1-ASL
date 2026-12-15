@@ -950,6 +950,31 @@ static uint8_t asl_midi_note_count[ASL_NTRACK];
 static uint8_t asl_midi_edit_active;
 static uint8_t asl_midi_selected = 4u;
 
+void asl_midi_track_channel_delta(int32_t delta)
+{
+    asl_logical_track_t *t;
+    int32_t n;
+    if (!asl_tracks_valid(&asl_track_bank)) asl_tracks_init(&asl_track_bank);
+    t = &asl_track_bank.track[asl_midi_selected];
+    n = ((int32_t)t->midi_channel + delta) % 16;
+    if (n < 0) n += 16;
+    t->midi_channel = (uint8_t)n;
+}
+
+void asl_midi_track_length_delta(int32_t delta)
+{
+    static const uint8_t lengths[4] = {16u, 32u, 48u, 64u};
+    asl_logical_track_t *t;
+    uint32_t i;
+    if (!asl_tracks_valid(&asl_track_bank)) asl_tracks_init(&asl_track_bank);
+    t = &asl_track_bank.track[asl_midi_selected];
+    for (i = 0; i < 4u && lengths[i] != t->length; ++i) { }
+    if (i == 4u) i = 3u;
+    i = (uint32_t)((int32_t)i + (delta > 0 ? 1 : -1) + 4) % 4u;
+    t->length = lengths[i];
+    if (t->step_index >= t->length) t->step_index = 0u;
+}
+
 void asl_midi_track_select_delta(int32_t delta)
 {
     int32_t n = (int32_t)asl_midi_selected + delta;

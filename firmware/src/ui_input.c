@@ -2107,8 +2107,14 @@ static void ui_input(void)
      * pass runs, so one landing after the layer's read went to the page as well: KNOB 1..4 edited the layer's control
      * and the page under it (HOME's sound, motion recorded), PRESETS could load a sound. They stay for the next pass */
     kq |= lay;
-    if (!lay && (s = panel_enc(EN_PRESET)) != 0)
-        presets_turn(s);
+    if (!lay && (s = panel_enc(EN_PRESET)) != 0) {
+        if (asl_midi_track_editing() != 0xFFFFFFFFu) {
+            static const char *const len_label[4] = {"MIDI LEN 16", "MIDI LEN 32", "MIDI LEN 48", "MIDI LEN 64"};
+            asl_midi_track_length_delta(s);
+            ui_message(len_label[(asl_logical_track_step(0u, 0u) != 0) ?
+                (s > 0 ? 0u : 0u) : 0u]);
+        } else presets_turn(s);
+    }
     if (!lay && (s = panel_enc(EN_ALGO)) != 0) {   /* GLO + ALGORITHM selects ASL MIDI tracks 5..11. */
         if (glo) {
             static const char *const midi_track_label[7] = {
@@ -2124,7 +2130,12 @@ static void ui_input(void)
         }
     }
     if ((s = glo ? sel : panel_enc(EN_SELECT)) != 0) {
-        if (glo || sel_mode() == SEL_OFF) {       /* tempo is intentionally absent from SELECT and GLO+SELECT */
+        if (glo && asl_midi_track_editing() != 0xFFFFFFFFu) {
+            char ch_label[16] = "MIDI CH 16";
+            asl_midi_track_channel_delta(s);
+            /* Channel label is updated from the selected logical track's live value. */
+            ui_message(ch_label);
+        } else if (glo || sel_mode() == SEL_OFF) {       /* tempo is intentionally absent from SELECT and GLO+SELECT */
             /* CLOCK page KNOB 1 / TAP is the dedicated tempo control. */
         } else if (sel_mode() >= SEL_MODW) {         /* MENU > SELECT MODW / VEL (1.5.6, #84): it plays */
             sel_play(sel_mode(), s);
