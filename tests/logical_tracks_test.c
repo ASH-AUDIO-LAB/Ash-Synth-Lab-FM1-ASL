@@ -58,6 +58,11 @@ int main(void)
         due = asl_tracks_clock_tick(&bank);
         if (due & (1u << 10)) return 20;
     }
+    /* Logical MIDI tracks use the resident sequencer's paired swing law. */
+    if (asl_track_swing_step_len(100u, 0u, 0, 100) != 140u ||
+        asl_track_swing_step_len(100u, 1u, 0, 100) != 60u ||
+        asl_track_swing_step_len(100u, 0u, 20, 20) != 116u ||
+        asl_track_swing_step_len(100u, 1u, -100, -100) != 100u) return 25;
     /* Conditions share the resident sequencer's exact loop and FILL semantics. */
     {
         step_t c;
