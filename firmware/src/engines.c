@@ -570,6 +570,17 @@ static uint32_t eng_mem_find(uint32_t need, uint32_t skip)
     }
     return UINT32_MAX;
 }
+/* A track on a memory-free engine no longer uses its cached old state. Under
+ * pressure those idle blocks may be reclaimed; switching back will reinitialise it. */
+static void eng_mem_reclaim_idle(uint32_t skip)
+{
+    uint32_t i;
+    for (i = 0; i < NPART; ++i)
+        if (i != skip && eng_mem_size[i] && ENGINES[eng_idx(trk[i].engine)]->mem == 0u) {
+            eng_mem_size[i] = 0u;
+            eng_mem_owner[i] = 0u;
+        }
+}
 static void eng_mem_claim(track_t *t)
 {
     uint32_t p = (uint32_t)(t - trk), e, n, off, k;
@@ -590,6 +601,10 @@ static void eng_mem_claim(track_t *t)
         return;
     }
     off = eng_mem_find(n, p);
+    if (off == UINT32_MAX) {
+        eng_mem_reclaim_idle(p);                 /* evict cached state from parts now on memory-free engines */
+        off = eng_mem_find(n, p);
+    }
     if (off == UINT32_MAX) {
         /* Do not let an engine dereference unallocated state. Fall back to the
          * memory-free ANALOG engine rather than corrupting adjacent pool data;
