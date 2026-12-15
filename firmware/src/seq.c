@@ -1087,6 +1087,7 @@ static void asl_midi_tracks_tick(uint32_t n)
         div = t->division ? t->division : 1u;
         if (div > 16u) div = 16u;
         period = div_samples(2) * div;
+        period = asl_track_swing_step_len(period, t->step_index, t->swing, song.g[G_SWING]);
         if (!period) continue;
         asl_midi_phase[i] += n;
         while (asl_midi_phase[i] >= period && guard++ < 4u) {
