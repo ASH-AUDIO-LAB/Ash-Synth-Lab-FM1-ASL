@@ -1152,22 +1152,31 @@ static void c1_parts(uint32_t arg)                      /* arg: the parts (bit k
 #define C1_HAND 40u
 static uint32_t mix_split(void)
 {
-    uint32_t m, i, best = 0, all = 0, lo;
-    for (i = 0; i < NPART; i++)
-        all += part_cost[i];
-    lo = all;
-    for (m = 1; m < (1u << NPART) - 1u; m++) {
-        uint32_t a = 0, w;
-        for (i = 0; i < NPART; i++)
-            if (m >> i & 1u)
-                a += part_cost[i];
-        w = (a > all - a ? a : all - a) + C1_HAND;
-        if (w < lo) {
-            lo = w;
-            best = m;
+    uint8_t order[NPART];
+    uint32_t i, j, all = 0, a = 0, b = 0, mask = 0;
+    /* Greedy longest-processing-time split. The former exhaustive search was
+     * exponential in NPART and became unsuitable for the eleven-track target. */
+    for (i = 0; i < NPART; ++i) {
+        uint16_t cost = part_cost[i];
+        all += cost;
+        j = i;
+        while (j && part_cost[order[j - 1u]] < cost) {
+            order[j] = order[j - 1u];
+            --j;
+        }
+        order[j] = (uint8_t)i;
+    }
+    for (i = 0; i < NPART; ++i) {
+        uint32_t p = order[i];
+        if (a <= b) {
+            a += part_cost[p];
+            mask |= 1u << p;
+        } else {
+            b += part_cost[p];
         }
     }
-    return best;
+    return (mask && mask != ((1u << NPART) - 1u) &&
+            (a > b ? a : b) + C1_HAND < all) ? mask : 0u;
 }
 #endif
 
