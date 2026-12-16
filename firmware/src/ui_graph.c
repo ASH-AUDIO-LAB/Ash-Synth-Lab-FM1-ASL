@@ -1806,7 +1806,7 @@ static void draw_tracks(void)
     }
 }
 /* HOME > TRACKS: a scroll window of the eleven audio tracks in the panel, centred on the selected track where
- * possible (28 px, 2 apart; four rows in the standard panel, two in LARGE), in place of the scope; the cards above stay
+ * possible (28 px, 2 apart; as many rows as the current panel height permits), in place of the scope; the cards above stay
  * HOME's four (the selected track's). A row:
  * the track's cushion at the left; on its first line the engine's icon and the sound's name (MENU > LARGE: the name in M,
  * no icon), a MUTE badge at its right when muted; under it the 16 steps of the page of the track's pattern that plays
@@ -1928,7 +1928,7 @@ static void home_track_row(uint32_t c, uint32_t row)
 static void draw_home_tracks(void)
 {
     static uint8_t last_start = 0xFFu;
-    uint32_t c, row, visible = ((uint32_t)cv_h + 2u) / TR_PITCH;
+    uint32_t c, row, visible = ((uint32_t)graph_h() + 2u) / TR_PITCH;
     uint32_t start;
     if (!visible) visible = 1u;
     if (visible > NTRK) visible = NTRK;

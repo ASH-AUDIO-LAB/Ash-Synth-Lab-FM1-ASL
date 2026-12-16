@@ -9689,11 +9689,16 @@ static int test_fm6_ops(void)
  * still edit the selected track, ALGORITHM moves the selection, HOME's tap still goes HOME > MIXER > CLOCK > HOME;
  * MENU > LARGE: the cards as on a list page, the rows in the panel */
 static uint16_t tr_px(int32_t x, int32_t y) { return swap16(host_screen[(uint32_t)y * 240u + (uint32_t)x]); }
-static int32_t tr_y(uint32_t c)
+static uint32_t tr_visible(void)
 {
-    uint32_t visible = ((uint32_t)cv_h + 2u) / TR_PITCH, start;
+    uint32_t visible = ((uint32_t)graph_h() + 2u) / TR_PITCH;
     if (!visible) visible = 1u;
     if (visible > NTRK) visible = NTRK;
+    return visible;
+}
+static int32_t tr_y(uint32_t c)
+{
+    uint32_t visible = tr_visible(), start;
     start = song.sel > visible / 2u ? song.sel - visible / 2u : 0u;
     if (start + visible > NTRK) start = NTRK - visible;
     return Y_GRAPH + (int32_t)(c - start) * TR_PITCH;
@@ -10014,7 +10019,7 @@ static int test_home_tracks(void)
 
     /* The HOME window must follow the selected track all the way to T11 and back. */
     song.sel = NTRK - 1u; ui.force = 1; frame();
-    ok = tr_y(NTRK - 1u) == Y_GRAPH + 3 * TR_PITCH &&
+    ok = tr_y(NTRK - 1u) == Y_GRAPH + (int32_t)(tr_visible() - 1u) * TR_PITCH &&
          tr_px(3 + 22, tr_y(NTRK - 1u) + 1) == T_THEME;
     song.sel = 0u; ui.force = 1; frame();
     ok &= tr_y(0u) == Y_GRAPH && tr_px(3 + 22, tr_y(0u) + 1) == T_THEME;
@@ -10022,8 +10027,8 @@ static int test_home_tracks(void)
 
     ui_prefs |= PREF_LARGE;                             /* MENU > LARGE: the cards as on a list page, the rows */
     ui.force = 1; frame();
-    ok = large_kind() == LK_LABEL && card_h() == CARD_H && graph_y() == Y_GRAPH && tr_px(3 + 22, tr_y(3) + 1) == T_THEME &&
-         tr_px(tr_x(4), tr_y(3) + TR_SB - 2) == T_INK;
+    ok = large_kind() == LK_LABEL && card_h() == CARD_H && graph_y() == Y_GRAPH && tr_px(3 + 22, tr_y(0) + 1) == T_THEME &&
+         tr_px(tr_x(4), tr_y(0) + TR_SB - 2) == T_INK;
     ui_home_view = HV_SCOPE; ui.force = 1; frame();
     ok &= large_kind() == LK_TALL;
     ui_prefs = 0;
