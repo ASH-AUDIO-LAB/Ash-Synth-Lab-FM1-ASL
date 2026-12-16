@@ -1210,7 +1210,8 @@ int main(int argc, char **argv)
 
     /* 4: the voice checks */
     k0 = nj;
-    add(J_CHECK, "tracks: all eleven audio tracks sound together")->check = chk_eleven_tracks;\n    add(J_CHECK, "voices: budget of 11 across 11 audio parts")->check = chk_budget;
+    add(J_CHECK, "tracks: all eleven audio tracks sound together")->check = chk_eleven_tracks;
+    add(J_CHECK, "voices: budget of 11 across 11 audio parts")->check = chk_budget;
     add(J_CHECK, "voices: reuse before the stolen tail fades")->check = chk_retrigger_budget;
     add(J_CHECK, "voices: budget after a live mode change")->check = chk_mode_budget;
     add(J_CHECK, "voices: budget after voice mode changes")->check = chk_cap_mode_budget;
