@@ -1700,7 +1700,8 @@ static void ui_notices(void)
         uint32_t h = midi_hint;
         midi_hint = 0;
         if (!ui.msg_t && (h != midi_last || fm1_ms - midi_t > 4000u)) {
-            char b[4] = {'T', (char)('0' + h), 0, 0};
+            char b[6] = {'T', 0, 0, 0, 0, 0};
+            fmt_int(b + 1, (int32_t)h);
             ui_say("MIDI IN -> ", b);
             midi_last = h;
             midi_t = fm1_ms;

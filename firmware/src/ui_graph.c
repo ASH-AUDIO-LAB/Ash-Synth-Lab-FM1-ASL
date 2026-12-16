@@ -1590,10 +1590,13 @@ static void graph_slots(void)
 #define KB_X 4                                       /* LEVEL knob: box 4..37 x 37..70, centre (21, 54) */
 #define KB_Y 37
 #define KS_Y 86                                      /* PAN / REV knobs: boxes 86..105, centres x 15 and 42 */
+#define MIX_VISIBLE 4u
 static struct {
     uint32_t col[NTRK];
     uint8_t meter[NTRK];
 } ts;
+static uint8_t mix_start;
+static uint8_t mix_row_track[MIX_VISIBLE] = {0xFFu, 0xFFu, 0xFFu, 0xFFu};
 
 static int32_t meter_px(int32_t a)                   /* |sample| (Q15) -> px: 60 dB over the slot */
 {
@@ -1666,7 +1669,7 @@ static void trk_short_name(uint32_t c, char *b)      /* the track's sound, b hol
  * the output meter under it (MID); a muted track DIM */
 #define TSS_GY 40                                    /* the LEVEL gauge, 3 px */
 #define TSS_MY 48                                    /* the meter, 3 px */
-static void track_strip(uint32_t c, uint32_t sel, uint32_t st, uint32_t mute, uint32_t arm, uint32_t hot, uint32_t lvl,
+static void track_strip(uint32_t c, uint32_t row, uint32_t sel, uint32_t st, uint32_t mute, uint32_t arm, uint32_t hot, uint32_t lvl,
                         const char *b, uint32_t lit)
 {
     int32_t gw = CARD_W - 10, m = ts.meter[c] * gw / (TS_MH - 2), fx = (int32_t)lvl * gw / 127;
@@ -1693,95 +1696,113 @@ static void track_strip(uint32_t c, uint32_t sel, uint32_t st, uint32_t mute, ui
     cv_rrect(5, TSS_MY, gw, 3, 1, T_RAISE, T_SURF);
     if (m)
         cv_rrect(5, TSS_MY, m < 3 ? 3 : m, 3, 1, T_MID, T_RAISE);
-    cv_blit((uint32_t)CARD_X(c), LG_Y_GRAPH);
+    cv_blit((uint32_t)CARD_X(row), LG_Y_GRAPH);
 }
 static void draw_tracks(void)
 {
-    uint32_t c, sk = strip_kind() == SK_TRK;
-    if (ui.force) {                                  /* the BG beside the columns only, they cover the rest (#181: */
-        draw_gaps(graph_y(), graph_h());             /* the whole panel cleared first flashed on every sound load and
-                                                      * track change); LINE: divided as the cards above */
+    uint32_t row, c, start, selected = song.sel < NTRK ? song.sel : 0u;
+    uint32_t sk = strip_kind() == SK_TRK;
+    /* The panel has four physical columns. Scroll the eleven audio tracks through
+     * them, keeping the selected track in the window and its identity/cache logical. */
+    start = selected > 1u ? selected - 1u : 0u;
+    if (start + MIX_VISIBLE > NTRK)
+        start = NTRK - MIX_VISIBLE;
+    mix_start = (uint8_t)start;
+    if (ui.force) {                                  /* clear the panel only on a forced redraw */
+        draw_gaps(graph_y(), graph_h());
         for (c = 0; c < NTRK; c++)
             ts.meter[c] = 0;
+        for (row = 0; row < MIX_VISIBLE; row++)
+            mix_row_track[row] = 0xFFu;
     }
-    for (c = 0; c < NTRK; c++) {
-        track_t *t = &trk[c];
-        uint32_t sel = c == song.sel, lvl = trk_level(c), mute = t->p[P_MUTE] != 0, lit = (uint32_t)midi_lit(c);
-        uint32_t arm = (song.rec >> c) & 1u, st = arm ? (song.playing ? 1u : 2u) : mute ? 3u : 0u, sig;
-        uint32_t hot = sel && ui.hot_t ? ui.hot_col + 1u : 0u;   /* the knob just turned (hot_col + 1): 1 LEVEL, 2 PAN,
-                                                                * 3 REV, 4 MUTE (its badge) */
-        int32_t pk = t->peak, m, pan = clamp(t->p[P_PAN], -64, 63), rv = clamp(t->p[P_REV], 0, 127);
-        uint16_t vc = mute ? T_DIM : T_THEME, tc = asl_track_color_theme(c);
-        char b[16];
-        t->peak = 0;
-        trk_short_name(c, b);
-        m = mute ? 0 : meter_px(pk);
-        if (m < ts.meter[c] - 1)
-            m = ts.meter[c] - 1;                     /* falls ~2 dB a frame */
-        ts.meter[c] = (uint8_t)(m < 0 ? 0 : m);
-        sig = str_hash(1u + sel + st * 2u + (mute && arm) * 16u + hot * 32u, b) + lvl * 7919u +
-              ts.meter[c] * 131u + (uint32_t)(pan + 128) * 104729u + (uint32_t)rv * 1299709u + mute * 3u + sk * 0x9E37u +
-              lit * 15485863u;                         /* (1.5.5: MIDI IN lights the cushion) */
-        if (!ui.force && sig == ts.col[c])
-            continue;
-        ts.col[c] = sig;
-        if (sk) {
-            track_strip(c, sel, st, mute, arm, hot, lvl, b, lit);
-            continue;
-        }
-        cv_begin(CARD_W, H_GRAPH, T_BG);
-        cv_rrect(0, 0, CARD_W, H_GRAPH, 5, T_SURF, T_BG);
-        cv_rect(1, 6, 3, H_GRAPH - 12, tc); /* track identity */
-        cv_icon_on(4, 5, 16, trk_icon(c, sel), lit ? (sel ? T_TEXT : tc) : sel ? T_ACCENT : tc, T_SURF);
-        if (st)
-            GFX_HOOK_ALIGN(0, 5, 0, 21, AL_V, "mixer badge on the cushion's line");
-        if (st == 1u || st == 2u)                    /* REC (recording) / ARM (armed, stopped) */
-            cv_keycap(53 - kc_w(st == 1u ? KC_REC : KC_ARM), 6, st == 1u ? KC_REC : KC_ARM, st == 1u ? T_REC : T_ACCENT,
-                      T_INK, T_SURF);
-        else if (st)                                 /* muted (K4 just turned: lit) */
-            cv_keycap(53 - kc_w(KC_MUTE), 6, KC_MUTE, hot == 4u ? T_ACCENT : T_KEY, T_INK, T_SURF);
-        if (mute && arm)                             /* armed and muted: MUTE in place of the name */
-            GFX_HOOK_ALIGN(0, 21 + AF_S_CAP_Y, 0, 21 + AF_S_CAP_Y + AF_S_CAP_H, AL_V,
-                           "mixer MUTE badge on the name's line");
-        if (mute && arm)                             /* (on the name's capitals) */
-            cv_keycap(5, 21 + AF_S_CAP_Y + HALF_UP(AF_S_CAP_H - KC_H), KC_MUTE, hot == 4u ? T_ACCENT : T_KEY, T_INK, T_SURF);
-        else
-            cv_free_text(5, 21, &AF_S, b, mute ? T_DIM : sel ? T_TEXT : tc, T_SURF, CARD_W - 10);
-        {   /* LEVEL: the knob, its dB inside (OFF at 0), and the meter of the output */
-            char v[8];
-            knob(KB_X, KB_Y, KNOB_BIG_R, KNOB_BIG_COV, KNOB_BIG_ANG, (int32_t)lvl, 0, 127, hot == 1u ? T_ACCENT : vc);
-            if (lvl) {
-                int32_t d = LEVEL_DB_X10[lvl];
-                fmt_int(v, (d + (d < 0 ? -5 : 5)) / 10);
-                GFX_HOOK_ALIGN(KB_X, 0, KB_X + 2 * KNOB_BIG_R, 0, AL_H, "mixer level text centred across");
-                cv_text_in(KB_X, KB_Y + KNOB_BIG_R + 5, 2 * KNOB_BIG_R, &AF_S, "dB", T_DIM, T_SURF);
-            } else {
-                str_cpy(v, "OFF", sizeof v);
+    for (row = 0; row < MIX_VISIBLE && start + row < NTRK; row++) {
+        int row_changed;
+        c = start + row;
+        row_changed = mix_row_track[row] != c;
+        mix_row_track[row] = (uint8_t)c;
+        {
+            track_t *t = &trk[c];
+            uint32_t sel = c == song.sel, lvl = trk_level(c), mute = t->p[P_MUTE] != 0, lit = (uint32_t)midi_lit(c);
+            uint32_t arm = (song.rec >> c) & 1u, st = arm ? (song.playing ? 1u : 2u) : mute ? 3u : 0u, sig;
+            uint32_t hot = sel && ui.hot_t ? ui.hot_col + 1u : 0u;
+            int32_t pk = t->peak, m, pan = clamp(t->p[P_PAN], -64, 63), rv = clamp(t->p[P_REV], 0, 127);
+            uint16_t vc = mute ? T_DIM : T_THEME, tc = asl_track_color_theme(c);
+            char b[16];
+            t->peak = 0;
+            trk_short_name(c, b);
+            m = mute ? 0 : meter_px(pk);
+            if (m < ts.meter[c] - 1)
+                m = ts.meter[c] - 1;
+            ts.meter[c] = (uint8_t)(m < 0 ? 0 : m);
+            sig = str_hash(1u + sel + st * 2u + (mute && arm) * 16u + hot * 32u, b) + lvl * 7919u +
+                  ts.meter[c] * 131u + (uint32_t)(pan + 128) * 104729u + (uint32_t)rv * 1299709u + mute * 3u +
+                  sk * 0x9E37u + lit * 15485863u + (uint32_t)tc * 65537u;
+            if (!ui.force && !row_changed && sig == ts.col[c])
+                continue;
+            ts.col[c] = sig;
+            if (sk) {
+                track_strip(c, row, sel, st, mute, arm, hot, lvl, b, lit);
+                continue;
             }
-            GFX_HOOK_ALIGN(KB_X, KB_Y, KB_X + 2 * KNOB_BIG_R, KB_Y + 2 * KNOB_BIG_R, AL_HV, "mixer level value in its knob");
-            cv_text_in(KB_X, KB_Y + CAP_IN(S, 2 * KNOB_BIG_R), 2 * KNOB_BIG_R, &AF_S, v, hot == 1u ? T_ACCENT : lvl ? vc : T_DIM, T_SURF);
-            cv_rrect(45, TS_MY, 4, TS_MH, 2, T_RAISE, T_SURF);
-            if (ts.meter[c])
-                cv_rrect(45, TS_MY + TS_MH - 1 - ts.meter[c], 4, ts.meter[c] + 1, ts.meter[c] >= 4 ? 2 : 0, T_MID, T_RAISE);
+            cv_begin(CARD_W, H_GRAPH, T_BG);
+            cv_rrect(0, 0, CARD_W, H_GRAPH, 5, T_SURF, T_BG);
+            cv_rect(1, 6, 3, H_GRAPH - 12, tc);
+            cv_icon_on(4, 5, 16, trk_icon(c, sel), lit ? (sel ? T_TEXT : tc) : sel ? T_ACCENT : tc, T_SURF);
+            if (st)
+                GFX_HOOK_ALIGN(0, 5, 0, 21, AL_V, "mixer badge on the cushion's line");
+            if (st == 1u || st == 2u)
+                cv_keycap(53 - kc_w(st == 1u ? KC_REC : KC_ARM), 6, st == 1u ? KC_REC : KC_ARM,
+                          st == 1u ? T_REC : T_ACCENT, T_INK, T_SURF);
+            else if (st)
+                cv_keycap(53 - kc_w(KC_MUTE), 6, KC_MUTE, hot == 4u ? T_ACCENT : T_KEY, T_INK, T_SURF);
+            if (mute && arm)
+                GFX_HOOK_ALIGN(0, 21 + AF_S_CAP_Y, 0, 21 + AF_S_CAP_Y + AF_S_CAP_H, AL_V,
+                               "mixer MUTE badge on the name's line");
+            if (mute && arm)
+                cv_keycap(5, 21 + AF_S_CAP_Y + HALF_UP(AF_S_CAP_H - KC_H), KC_MUTE,
+                          hot == 4u ? T_ACCENT : T_KEY, T_INK, T_SURF);
+            else
+                cv_free_text(5, 21, &AF_S, b, mute ? T_DIM : sel ? T_TEXT : tc, T_SURF, CARD_W - 10);
+            {
+                char v[8];
+                knob(KB_X, KB_Y, KNOB_BIG_R, KNOB_BIG_COV, KNOB_BIG_ANG, (int32_t)lvl, 0, 127,
+                     hot == 1u ? T_ACCENT : vc);
+                if (lvl) {
+                    int32_t d = LEVEL_DB_X10[lvl];
+                    fmt_int(v, (d + (d < 0 ? -5 : 5)) / 10);
+                    GFX_HOOK_ALIGN(KB_X, 0, KB_X + 2 * KNOB_BIG_R, 0, AL_H, "mixer level text centred across");
+                    cv_text_in(KB_X, KB_Y + KNOB_BIG_R + 5, 2 * KNOB_BIG_R, &AF_S, "dB", T_DIM, T_SURF);
+                } else {
+                    str_cpy(v, "OFF", sizeof v);
+                }
+                GFX_HOOK_ALIGN(KB_X, KB_Y, KB_X + 2 * KNOB_BIG_R, KB_Y + 2 * KNOB_BIG_R, AL_HV,
+                               "mixer level value in its knob");
+                cv_text_in(KB_X, KB_Y + CAP_IN(S, 2 * KNOB_BIG_R), 2 * KNOB_BIG_R, &AF_S, v,
+                           hot == 1u ? T_ACCENT : lvl ? vc : T_DIM, T_SURF);
+                cv_rrect(45, TS_MY, 4, TS_MH, 2, T_RAISE, T_SURF);
+                if (ts.meter[c])
+                    cv_rrect(45, TS_MY + TS_MH - 1 - ts.meter[c], 4, ts.meter[c] + 1,
+                             ts.meter[c] >= 4 ? 2 : 0, T_MID, T_RAISE);
+            }
+            {
+                char v[8];
+                uint16_t pc = hot == 2u ? T_ACCENT : vc, rc = hot == 3u ? T_ACCENT : vc;
+                GFX_HOOK_ALIGN(15 - KNOB_SMALL_R, 0, 15 + KNOB_SMALL_R, 0, AL_H, "mixer caption over its knob");
+                cv_text_in(15 - KNOB_SMALL_R, 72, 2 * KNOB_SMALL_R, &AF_S, "PAN", T_DIM, T_SURF);
+                GFX_HOOK_ALIGN(42 - KNOB_SMALL_R, 0, 42 + KNOB_SMALL_R, 0, AL_H, "mixer caption over its knob");
+                cv_text_in(42 - KNOB_SMALL_R, 72, 2 * KNOB_SMALL_R, &AF_S, "REV", T_DIM, T_SURF);
+                knob(15 - KNOB_SMALL_R, KS_Y, KNOB_SMALL_R, KNOB_SMALL_COV, KNOB_SMALL_ANG, pan, -64, 63, pc);
+                knob(42 - KNOB_SMALL_R, KS_Y, KNOB_SMALL_R, KNOB_SMALL_COV, KNOB_SMALL_ANG, rv, 0, 127, rc);
+                v[0] = '+';
+                fmt_int(pan > 0 ? v + 1 : v, pan * 100 / (pan > 0 ? 63 : 64));
+                GFX_HOOK_ALIGN(15 - KNOB_SMALL_R, 0, 15 + KNOB_SMALL_R, 0, AL_H, "mixer value under its knob");
+                cv_text_in(15 - KNOB_SMALL_R, KS_Y + 17, 2 * KNOB_SMALL_R, &AF_S, v, pc, T_SURF);
+                fmt_int(v, (rv * 100 + 63) / 127);
+                GFX_HOOK_ALIGN(42 - KNOB_SMALL_R, 0, 42 + KNOB_SMALL_R, 0, AL_H, "mixer value under its knob");
+                cv_text_in(42 - KNOB_SMALL_R, KS_Y + 17, 2 * KNOB_SMALL_R, &AF_S, v, rc, T_SURF);
+            }
+            cv_blit((uint32_t)CARD_X(row), Y_GRAPH);
         }
-        {   /* PAN (from the centre) and the REV send: captions, knobs, values */
-            char v[8];
-            uint16_t pc = hot == 2u ? T_ACCENT : vc, rc = hot == 3u ? T_ACCENT : vc;
-            GFX_HOOK_ALIGN(15 - KNOB_SMALL_R, 0, 15 + KNOB_SMALL_R, 0, AL_H, "mixer caption over its knob");
-            cv_text_in(15 - KNOB_SMALL_R, 72, 2 * KNOB_SMALL_R, &AF_S, "PAN", T_DIM, T_SURF);   /* (by their ink) */
-            GFX_HOOK_ALIGN(42 - KNOB_SMALL_R, 0, 42 + KNOB_SMALL_R, 0, AL_H, "mixer caption over its knob");
-            cv_text_in(42 - KNOB_SMALL_R, 72, 2 * KNOB_SMALL_R, &AF_S, "REV", T_DIM, T_SURF);
-            knob(15 - KNOB_SMALL_R, KS_Y, KNOB_SMALL_R, KNOB_SMALL_COV, KNOB_SMALL_ANG, pan, -64, 63, pc);
-            knob(42 - KNOB_SMALL_R, KS_Y, KNOB_SMALL_R, KNOB_SMALL_COV, KNOB_SMALL_ANG, rv, 0, 127, rc);
-            v[0] = '+';                              /* the cards' numbers, without the % */
-            fmt_int(pan > 0 ? v + 1 : v, pan * 100 / (pan > 0 ? 63 : 64));   /* (+100 at the top: param_format) */
-            GFX_HOOK_ALIGN(15 - KNOB_SMALL_R, 0, 15 + KNOB_SMALL_R, 0, AL_H, "mixer value under its knob");
-            cv_text_in(15 - KNOB_SMALL_R, KS_Y + 17, 2 * KNOB_SMALL_R, &AF_S, v, pc, T_SURF);
-            fmt_int(v, (rv * 100 + 63) / 127);
-            GFX_HOOK_ALIGN(42 - KNOB_SMALL_R, 0, 42 + KNOB_SMALL_R, 0, AL_H, "mixer value under its knob");
-            cv_text_in(42 - KNOB_SMALL_R, KS_Y + 17, 2 * KNOB_SMALL_R, &AF_S, v, rc, T_SURF);
-        }
-        cv_blit((uint32_t)CARD_X(c), Y_GRAPH);
     }
 }
 /* HOME > TRACKS: a scroll window of the eleven audio tracks in the panel, centred on the selected track where

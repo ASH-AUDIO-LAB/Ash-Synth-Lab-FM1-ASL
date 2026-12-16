@@ -659,6 +659,7 @@ static void draw_column(uint32_t c, const char *label, const char *val, const ch
     const aafont_t *vf = &AF_M;
     uint32_t n, kn;
     int32_t kid = kc_tag(val, &kn);
+    if (c >= 4u) return;                           /* there are four physical knob cards, never a fifth */
     card_span_t sp = card_span;                         /* (#251: what the knob shows, this card only) */
     card_span.fn = 0;
     fmt_named = 0;                                      /* (params.c: a name, for this card only) */
@@ -1081,8 +1082,7 @@ static void draw_columns(void)
         fmt_int(val, (int32_t)row + 1);
         draw_column(0, "SEC", val, "", VAL(0u), -1, ICON_X_SONG);
         val[0] = 'T';
-        val[1] = (char)('1' + k);
-        val[2] = 0;
+        fmt_int(val + 1, (int32_t)k + 1);
         draw_column(1, "TRACK", val, "", VAL(1u), -1, trk_icon(k, 1));
         sl = used ? chain_config.row[row].slot[k] : CHAIN_SILENT;
         if (used) { val[0] = sl < 4u ? (char)('A' + sl) : '-'; val[1] = 0; }

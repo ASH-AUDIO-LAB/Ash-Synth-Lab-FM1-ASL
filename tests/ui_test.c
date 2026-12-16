@@ -1138,6 +1138,13 @@ static int test_tracks(void)
     bad += check("MIXER KNOB 4 left: MUTE OFF", trk[0].p[P_MUTE] == 0);
     turn(EN_ALGO, 1);
     bad += check("ALGORITHM selects the track", song.sel == 1);
+    song.sel = NTRK - 1u; ui.force = 1; frame();
+    {
+        int ok = mix_start == NTRK - MIX_VISIBLE;
+        song.sel = 0u; ui.force = 1; frame();
+        ok &= mix_start == 0u;
+        bad += check("ASH 11-track MIXER scrolls four visible columns to T11 and back to T1", ok);
+    }
     return bad;
 }
 
