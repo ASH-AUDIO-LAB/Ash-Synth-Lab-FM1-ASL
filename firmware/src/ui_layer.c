@@ -991,7 +991,7 @@ static void ltrack(uint32_t t, int32_t y, uint32_t mode)
     uint16_t ink = mode == 1u ? T_BG : mode == 2u ? T_INK : T_THEME;
     fmt_int(n + 1, (int32_t)t + 1);
     cv_rrect(x, y, 20, 22, 3, fill, T_SURF);
-    cv_rect(x + 2, y + 2, 16, 2, 1, mode == 1u ? T_TEXT : mode == 2u ? T_MID : T_RAISE);
+    cv_rect(x + 2, y + 2, 16, 2, mode == 1u ? T_TEXT : mode == 2u ? T_MID : T_RAISE);
     cv_text_in(x + 1, y + 7, 18, &AF_S, n, ink, fill);
 }
 
