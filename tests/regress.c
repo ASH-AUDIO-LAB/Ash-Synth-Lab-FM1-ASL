@@ -648,42 +648,55 @@ static int chk_retrigger_budget(char *msg, uint32_t n)
         host_tracks_init();
         for (p = 0; p < NPART; p++) {
             memset(trk[p].v, 0, sizeof trk[p].v);
-            host_preset(&trk[p], p == 0 && round ? 5u : 0u, 0);
-            trk[p].p[P_VOICE] = p >= 2u ? V_MONO : V_POLY;
+            host_preset(&trk[p], p == 0u && round ? 5u : 0u, 0);
+            trk[p].p[P_VOICE] = (p == 0u || p == 1u || p == 6u) ? V_POLY : V_MONO;
             trk[p].p[P_AMODE] = 0;
             trk[p].p[P_SUS] = 127;
         }
         for (i = 0; i < NELEM(NOTES); i++)
             trk_note_on(&trk[0], NOTES[i], 100);
-        for (i = 0; i < 3u; i++)
+        for (i = 0; i < 2u; i++)
             trk_note_on(&trk[1], 64u + 3u * i, 100);
         trk_note_on(&trk[2], 74, 100);
+        trk_note_on(&trk[3], 79, 100);
+        trk_note_on(&trk[4], 82, 100);
+        trk_note_on(&trk[5], 86, 100);
+        trk_note_on(&trk[6], 89, 100);                 /* exactly eleven held voices */
         blk();
         for (i = 0; i < NVOICE_PART; i++)
             if (trk[0].v[i].active && trk[0].v[i].note == 52u)
                 old = &trk[0].v[i];
         trk_note_off(&trk[0], 52);
-        trk_note_on(&trk[3], 79, 100);
-        bad += !old || old->stage != 4u || voices_busy() != NVOICE_PART;
-        /* Same pitch, then a new pitch with all four local VOICE slots still active. */
+        trk_note_on(&trk[6], 96, 100);                 /* released T1 voice must be taken first */
+        bad += !old || old->stage != 4u || voices_busy() != NVOICE_BUDGET;
+        bad += !trk[2].v[0].gate || !trk[3].v[0].gate || !trk[4].v[0].gate || !trk[5].v[0].gate;
+        /* Same-note retrigger, then a new pitch with all four local slots occupied. */
         trk_note_on(&trk[0], round ? 57u : 52u, 100);
         i = voices_busy();
         worst = i > worst ? i : worst;
-        bad += i != NVOICE_PART;
+        bad += i != NVOICE_BUDGET;
+        if (!round)
+            bad += !old || old->stage == 4u || !old->gate;
+        else {
+            int found = 0;
+            for (p = 0; p < NVOICE_PART; p++)
+                found |= trk[0].v[p].active && trk[0].v[p].gate && trk[0].v[p].note == 57u;
+            bad += !found;
+        }
         blk();
-        bad += voices_busy() != NVOICE_PART || !trk[2].v[0].gate || !trk[3].v[0].gate;
+        bad += voices_busy() > NVOICE_BUDGET || !trk[2].v[0].gate || !trk[3].v[0].gate;
         for (p = 0; p < NPART; p++)
             trk_all_off(&trk[p]);
         for (i = 0; i < 4u * FS / CTL && !parts_free(); i++)
             blk();
         bad += !parts_free();
     }
-    snprintf(msg, n, "same-note retrigger and full local-cap replacement before the fade: at most %u voices, "
-             "both MONO parts kept, all released", worst);
+    snprintf(msg, n, "11-voice budget: released voice is stolen first; same-note retrigger and local replacement, MONO parts kept; peak %u",
+             worst);
     return !bad;
 }
 
-/* Voices held before a mode change must remain reclaimable except for the lead. */
+/* Voices left above a new mode's cap are reclaimed before protected notes on other parts. */
 static int chk_cap_mode_budget(char *msg, uint32_t n)
 {
     static const uint8_t MODE[3] = {V_MONO, V_LEGATO, V_UNISON};
@@ -714,13 +727,14 @@ static int chk_cap_mode_budget(char *msg, uint32_t n)
             bad += i > NVOICE_BUDGET || !trk[0].v[0].gate || trk[0].v[0].note != 48u;
         }
         trk[1].p[P_VOICE] = V_POLY;
-        trk_note_on(&trk[1], 84, 100);
+        trk_note_on(&trk[1], 84, 100);                  /* the newest protected mono part yields */
         i = voices_busy();
         worst = i > worst ? i : worst;
-        bad += i > NVOICE_BUDGET || !trk[0].v[0].gate;
+        bad += i != NVOICE_BUDGET || !trk[0].v[0].gate || !trk[1].v[0].gate;
+        bad += trk[NPART - 1u].v[0].stage != 4u;
         blk();
         bad += voices_busy() > NVOICE_BUDGET || !trk[0].v[0].gate;
-        for (p = 1; p < NPART; p++)
+        for (p = 1; p < NPART - 1u; p++)
             bad += !trk[p].v[0].gate;
         for (p = 0; p < NPART; p++)
             trk_all_off(&trk[p]);
@@ -728,7 +742,7 @@ static int chk_cap_mode_budget(char *msg, uint32_t n)
             blk();
         bad += !parts_free();
     }
-    snprintf(msg, n, "POLY -> MONO / LEGATO and lower UNISON cap: at most %u voices, lead protected, all released",
+    snprintf(msg, n, "POLY -> MONO / LEGATO and lower UNISON cap: at most %u voices, lead protected; newest held part yields",
              worst);
     return !bad;
 }
@@ -893,24 +907,26 @@ static int chk_sample_end(char *msg, uint32_t n)
  * within 1.5 x the largest one in the 0.25 s before it (a hard cut is several times larger) */
 static int chk_steal_fade(char *msg, uint32_t n)
 {
-    static const uint8_t N1[7] = {48, 52, 55, 59, 62, 65, 69};
     const uint32_t frames = 4u * FS;
     int32_t *L = calloc(frames + CTL, sizeof *L);
     uint32_t f, i, p, k, ev[8], nev = 0, bad = 0;
     double worst = 0;
     int32_t wat = 0, wcalm = 0;
     host_tracks_init();
-    for (p = 0; p < NPART; p++)
+    for (p = 0; p < NPART; p++) {
         xfade_sine(&trk[p]);
+        trk[p].p[P_VOICE] = p < 4u ? V_POLY : V_MONO;
+        trk[p].p[P_SUS] = 127;
+    }
     for (f = 0; f < frames; f += CTL) {
         uint32_t ms = f * 1000u / FS, k0 = voice_kills;
-        if (f == 0)
-            for (i = 0; i < 7u; i++)
-                trk_note_on(&trk[0], N1[i], 90);
-        if (f == at(0.5))
-            trk_note_on(&trk[1], 74, 90);
-        if (ms >= 1000u && f % (FS / 2u) < CTL && ms < 3500u)
-            trk_note_on(&trk[ms / 500u % 2u ? 1u : 2u], 76u + ms / 250u, 90);
+        if (f == 0u)
+            for (p = 0; p < NPART; p++)
+                trk_note_on(&trk[p], 36u + p, 90);      /* eleven simultaneous audio parts */
+        if (ms >= 500u && ms < 2500u && f % (FS / 2u) < CTL) {
+            uint32_t target = ms / 500u - 1u;           /* four POLY parts take a voice in turn */
+            trk_note_on(&trk[target], 80u + target + ms / 250u, 90);
+        }
         blk();
         if (voice_kills != k0 && nev < 8u)
             ev[nev++] = f;
@@ -931,13 +947,11 @@ static int chk_steal_fade(char *msg, uint32_t n)
         bad += a * 2 > calm * 3;
     }
     free(L);
-    snprintf(msg, n, "%u takes; largest sample step at a take %d vs %d before it (%.2f x, limit 1.50 x)", nev, wat,
-             wcalm, worst);
+    snprintf(msg, n, "%u cross-track takes; largest sample step at a take %d vs %d before it (%.2f x, limit 1.50 x)",
+             nev, wat, wcalm, worst);
     return nev >= 4u && !bad;
 }
 
-/* MONO / LEGATO / UNISON keep their note: part 1 holds note 40 in mode m while parts 2..11 (POLY)
- * flood the shared budget with new notes for 2 s; part 1's voice 0 must sound note 40, gate on, every block. */
 static int chk_keep(char *msg, uint32_t n, uint32_t mode)
 {
     static const char *const MN[4] = {"POLY", "MONO", "LEGATO", "UNISON"};

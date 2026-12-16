@@ -9,7 +9,7 @@
  *              back; kept with the settings (fx_keys) when the layer closes
  *   GLO  SET   black keys MUTE and white keys SOLO all eleven tracks (the overlay is a 4 x 3 track grid), C4 UNMUTE ALL,
  *              D4 MIDI LEARN on / off (1.5, midi_learn.c), E4 FILL while held (1.5.5, #209), F4 TAP tempo;
- *              KNOB 1..4 LEVEL of the selected track;
+ *              KNOB 1..4 LEVEL of the selected track; all eleven tracks are shown in compact horizontal strips;
  *              GLO + PLAY: from the top without stopping
  *   SCL  SET   any key: its note name is ROOT; KNOB 1..4 ROOT SCL CHRD VOIC (LY_SCL: the SCL page's first two,
  *              the CHORD page's two; QNT TRN stay on SCL); the LEDs show the root lit and the scale's notes breathing
@@ -983,7 +983,17 @@ static void lcell(int32_t x, int32_t y, int32_t h, const char *note, uint32_t ic
             cv_rect(x + LC_W - 7 + j, y + 2 + j, 4 - j, 1, ink);
     }
 }
-static void bnote(char *n, uint32_t t) { n[0] = 'T'; fmt_int(n + 1, (int32_t)t + 1); }
+static void ltrack(uint32_t t, int32_t y, uint32_t mode)
+{
+    char n[5] = {'T', 0, 0, 0, 0};
+    int32_t x = 3 + 21 * (int32_t)t;
+    uint16_t fill = mode == 1u ? T_ACCENT : mode == 2u ? T_KEY : T_RAISE;
+    uint16_t ink = mode == 1u ? T_BG : mode == 2u ? T_INK : T_THEME;
+    fmt_int(n + 1, (int32_t)t + 1);
+    cv_rrect(x, y, 20, 22, 3, fill, T_SURF);
+    cv_rect(x + 2, y + 2, 16, 2, 1, mode == 1u ? T_TEXT : mode == 2u ? T_MID : T_RAISE);
+    cv_text_in(x + 1, y + 7, 18, &AF_S, n, ink, fill);
+}
 
 static void layer_fx(void)
 {
@@ -998,34 +1008,25 @@ static void layer_fx(void)
         lcell(LC_X(p % 4u), 4 + (LF_H + 4) * (int32_t)(p / 4u), LF_H, n, 0, 0,
               e < PF_NFX ? PF_CELL[e] : "", st | (p & 1u ? LS_ALT : 0u), 0);
     }
-    for (e = 0; e < NTRK; e++) {                        /* all eleven track mutes: four columns, three rows */
-        bnote(n, e);
-        lcell(LC_X(e % 4u), LM_Y + 26 * (int32_t)(e / 4u), LM_H, n, ICON_MUTE, trk_icon(e, 0), 0,
-              (held >> (PF_M1 + e)) & 1u ? LS_MUTE : LS_OFF, 0);
-    }
+    for (e = 0; e < NTRK; e++)                         /* eleven compact mute cells fit below the effect grid */
+        ltrack(e, LM_Y, (held >> (PF_M1 + e)) & 1u ? 2u : 0u);
 }
 static void layer_glo(void)
 {
     uint32_t e;
     char n[5] = {0, 0, 0, 0, 0};
-    for (e = 0; e < NTRK; e++) {                        /* all eleven tracks: SOLO while held */
-        bnote(n, e);
-        lcell(LC_X(e % 4u), 4 + 26 * (int32_t)(e / 4u), LM_H, n, trk_icon(e, 0), 0, "SOLO",
-              (perf_solo >> e) & 1u ? LS_HELD : LS_OFF, 1);
-    }
+    for (e = 0; e < NTRK; e++)                         /* eleven SOLO cells: one compact row */
+        ltrack(e, 4, (perf_solo >> e) & 1u ? 1u : 0u);
     n[0] = 'C'; n[1] = 0;
-    lcell(LC_X(0), 82, 30, n, ICON_MUTE, 0, "ALL", LS_OFF, 0);
+    lcell(LC_X(0), 32, 30, n, ICON_MUTE, 0, "ALL", LS_OFF, 0);
     n[0] = 'D'; n[1] = 0;
-    lcell(LC_X(1), 82, 30, n, ICON_MIDI, 0, "LEARN", ui.ml.on ? LS_SEL : LS_OFF, 0);
+    lcell(LC_X(1), 32, 30, n, ICON_MIDI, 0, "LEARN", ui.ml.on ? LS_SEL : LS_OFF, 0);
     n[0] = 'E'; n[1] = 0;
-    lcell(LC_X(2), 82, 30, n, ICON_STEPS, 0, "FILL", seq_fill ? LS_HELD : LS_OFF, 1);
+    lcell(LC_X(2), 32, 30, n, ICON_STEPS, 0, "FILL", seq_fill ? LS_HELD : LS_OFF, 1);
     n[0] = 'F'; n[1] = 0;
-    lcell(LC_X(3), 82, 30, n, ICON_TEMPO, 0, "TAP", song.g[G_CLOCK] ? LS_DIM : LS_OFF, 0);
-    for (e = 0; e < NTRK; e++) {                        /* all eleven black-key MUTE latches */
-        bnote(n, e);
-        lcell(LC_X(e % 4u), 116 + 26 * (int32_t)(e / 4u), LM_H, n, ICON_MUTE, trk_icon(e, 0), 0,
-              trk[e].p[P_MUTE] ? LS_MUTE : LS_OFF, 0);
-    }
+    lcell(LC_X(3), 32, 30, n, ICON_TEMPO, 0, "TAP", song.g[G_CLOCK] ? LS_DIM : LS_OFF, 0);
+    for (e = 0; e < NTRK; e++)                         /* eleven MUTE latches: one compact row */
+        ltrack(e, 66, trk[e].p[P_MUTE] ? 2u : 0u);
 }
 static void layer_scl(void)                             /* KNOB 2's scales, 4 x 4, the one now selected */
 {
