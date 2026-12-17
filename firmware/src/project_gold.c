@@ -54,6 +54,46 @@ int proj_gold_from_runtime(proj_gold_project_t *dst, const project_t *src);
 _Static_assert(sizeof(proj_gold_chain_t) == PROJ_GOLD_CHAIN_BYTES, "FUNB chain record");
 _Static_assert(PROJ_GOLD_MAX_SIZE <= ST_PROJECT_PAYLOAD_MAX, "FUNB fits expanded A/B flash storage");
 
+/* FUNB and the runtime project have the same payload fields, except that
+ * project_t adds magic/size before them and a checksum after them. Reuse one
+ * aligned work area: no second full-project RAM allocation is needed. */
+_Static_assert(__builtin_offsetof(project_t, g) == 8u, "runtime project header prefix");
+_Static_assert(__builtin_offsetof(project_t, t) == __builtin_offsetof(proj_gold_project_t, t) + 8u,
+               "FUNB/runtime track layout");
+_Static_assert(__builtin_offsetof(project_t, chain) == __builtin_offsetof(proj_gold_project_t, chain) + 8u,
+               "FUNB/runtime chain layout");
+_Static_assert(__builtin_offsetof(project_t, motion) == __builtin_offsetof(proj_gold_project_t, motion) + 8u,
+               "FUNB/runtime motion layout");
+_Static_assert(sizeof(project_t) == sizeof(proj_gold_project_t) + 12u,
+               "FUNB/runtime scratch overlay size");
+static union {
+    project_t runtime;
+    proj_gold_project_t gold;
+} proj_work __attribute__((section(".pool")));
+static project_t *proj_scratch_ptr(void) { return &proj_work.runtime; }
+
+static int proj_gold_import_runtime(project_t *dst, const uint8_t *b, uint32_t len)
+{
+#if NTRK == PROJ_GOLD_MAX_TRACKS
+    if (!proj_gold_unpack(&proj_work.gold, b, len)) return 0;
+    return proj_gold_to_runtime(dst, &proj_work.gold);
+#else
+    (void)dst; (void)b; (void)len;
+    return 0;
+#endif
+}
+
+static int proj_gold_export_runtime(uint8_t *b, const project_t *src)
+{
+#if NTRK == PROJ_GOLD_MAX_TRACKS
+    if (!proj_gold_from_runtime(&proj_work.gold, src)) return 0;
+    return proj_gold_pack((proj_gold_store_t *)b, &proj_work.gold);
+#else
+    (void)b; (void)src;
+    return 0;
+#endif
+}
+
 static int proj_gold_chain_valid(const proj_gold_chain_t *c)
 {
     uint32_t i, k;
