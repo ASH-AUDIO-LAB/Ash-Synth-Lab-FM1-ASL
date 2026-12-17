@@ -420,6 +420,7 @@ static int proj_from_v4(project_t *q, const project_v4_t *v4, int n)
     q->phys = v4->phys;
     for (i = 0; i < PROJ_LEGACY_TRACKS; i++)
         proj_trk_from(&q->t[i], v4->t[i].p, PROJ_NP_V4, v4->t[i].engine, v4->t[i].preset, v4->t[i].step);
+    proj_tracks_init_extra(q, PROJ_LEGACY_TRACKS);
     q->sum = proj_sum(q);
     proj_drums_to_part(q);
     return 1;
@@ -441,6 +442,7 @@ static int proj_from_v3(project_t *q, const project_v3_t *v3, int n)
     q->parts = v3->parts;
     for (i = 0; i < PROJ_LEGACY_TRACKS; i++)
         proj_trk_from(&q->t[i], v3->t[i].p, PROJ_NP_V3, v3->t[i].engine, v3->t[i].preset, v3->t[i].step);
+    proj_tracks_init_extra(q, PROJ_LEGACY_TRACKS);
     q->sum = proj_sum(q);
     proj_drums_to_part(q);                     /* (a format 3 of firmware before 1.0: parts 0) */
     return 1;
@@ -460,6 +462,7 @@ static int proj_from_v2(project_t *q, const project_v2_t *v2, int n)
     q->sel = v2->sel;
     for (i = 0; i < PROJ_LEGACY_TRACKS; i++)
         proj_trk_from_v2(&q->t[i], &v2->t[i]);
+    proj_tracks_init_extra(q, PROJ_LEGACY_TRACKS);
     proj_drums_to_part(q);                     /* (format 2 had the drum track: parts 0) */
     return 1;
 }
@@ -562,7 +565,7 @@ static int proj_import_old(project_t *q, const void *b, int n)
             memcpy(q->g, v->g, sizeof q->g);
             proj_rtype_room(q->g);
             q->sel = v->sel; q->parts = v->parts; q->phys = v->phys;
-            for (i = 0; i < NTRK; i++) {
+            for (i = 0; i < PROJ_LEGACY_TRACKS; i++) {
                 int16_t def[P_COUNT];
                 if (v->t[i].engine >= NENGINES) return 0;
                 for (k = 0; k < P_COUNT; k++) def[k] = param_desc_of(v->t[i].engine, k)->def;
@@ -573,6 +576,7 @@ static int proj_import_old(project_t *q, const void *b, int n)
                     q->t[i].step[k].flags &= 3u;       /* (x1: no RATCH then) */
                 }
             }
+            proj_tracks_init_extra(q, PROJ_LEGACY_TRACKS);
             if (bytes == sizeof *v6) q->chain = c6; else chain_defaults(&q->chain);
             q->sum = proj_sum(q); proj_drums_to_part(q); proj_phys(q);
             return 1;
