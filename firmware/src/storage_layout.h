@@ -13,7 +13,7 @@
 #define ST_PROJECT_EXT_BASE 0xE8000u
 #define ST_PROJECT_EXT_SECTORS 4u
 #define ST_PROJECT_PAYLOAD_MAX (ST_PAYLOAD_MAX + 2u * ST_SECTOR)
-#define ST_BUFFER_MAX 256u
+#define ST_BUFFER_MAX ST_PROJECT_PAYLOAD_MAX
 
 _Static_assert(ST_PROJECT_EXT_BASE + 4u * ST_PROJECT_EXT_SECTORS * ST_SECTOR == 0xF8000u,
                "expanded project storage stays below the reserved settings area");
