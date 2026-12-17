@@ -130,6 +130,12 @@ static const preset_t ASH_ANALOG_PRESETS[] = {
     {"SHAMAN PAD", {2, 20, 64, 0, 55, 24, 0, 48}, {70, 90, 105, 85}, 15, 0, FX(0, 58, 26, 70), PAT(5)},
     {"GRIT SUB", {6, 5, 90, 0, 45, 85, 55, 48}, {0, 42, 28, 20}, 52, 1, FX(30, 0, 18, 8), PAT(2)},
     {"GLASS PLK", {3, 10, 48, 0, 80, 20, 8, 64}, {0, 80, 0, 45}, 0, 0, FX(0, 22, 38, 28), PAT(3)},
+    /* Original ASH Gold artist-reference patches: broad sonic directions, not copied presets. */
+    {"ASH RW DEEP", {3, 2, 8, 0, 34, 24, 8, 42}, {0, 44, 18, 12}, 18, 1, FX(4, 0, 12, 8), PAT(2)},
+    {"ASH CHLAR GRV", {0, 3, 24, 0, 48, 76, 28, 58}, {0, 50, 12, 18}, 42, 1, FX(18, 0, 20, 8), PAT(4)},
+    {"ASH SETAOC TXT", {5, 18, 72, 12, 42, 38, 36, 64}, {6, 48, 22, 30}, 28, 1, FX(12, 18, 30, 18), PAT(6)},
+    {"ASH YANA PERC", {4, 8, 56, 22, 58, 52, 18, 72}, {2, 54, 28, 34}, 36, 1, FX(8, 10, 28, 16), PAT(7)},
+    {"ASH F666 RAW", {6, 24, 92, 0, 38, 92, 64, 54}, {0, 36, 12, 18}, 60, 1, FX(34, 0, 16, 6), PAT(1)},
 };
 
 /* Same ANALOG synthesis engine and controls, with the combined Felucca + ASH preset list. */
