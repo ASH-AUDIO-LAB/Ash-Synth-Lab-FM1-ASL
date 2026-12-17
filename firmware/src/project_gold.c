@@ -134,7 +134,7 @@ static int proj_gold_midi_read(proj_gold_project_t *q, const uint8_t *b)
     return 1;
 }
 
-static int proj_gold_pack(proj_gold_store_t *out, const proj_gold_project_t *q)
+int proj_gold_pack(proj_gold_store_t *out, const proj_gold_project_t *q)
 {
     uint8_t *b = out->raw;
     uint32_t pos = 68u, t, i, j, sum;
@@ -204,7 +204,7 @@ static int proj_gold_pack(proj_gold_store_t *out, const proj_gold_project_t *q)
     return 1;
 }
 
-static int proj_gold_unpack(proj_gold_project_t *q, const uint8_t *b, uint32_t len)
+int proj_gold_unpack(proj_gold_project_t *q, const uint8_t *b, uint32_t len)
 {
     uint32_t pos = 68u, t, i, j, magic, size, sum;
     if (len != PROJ_GOLD_MAX_SIZE) return 0;
