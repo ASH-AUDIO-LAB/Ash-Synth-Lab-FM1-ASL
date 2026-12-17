@@ -211,8 +211,10 @@ static void perf_start(void) { pf.ph = 0; pf.sync = 1; }      /* seq_start: a 1/
 static void perf_drop_slicer(void)
 {
     uint32_t k;
-    for (k = 0; k < NTRK; k++)
+    for (k = 0; k < NTRK; k++) {
         sl[k].rec = sl[k].loop = sl[k].rec_on = 0;
+        sl_buf_release(k);                 /* borrowed loop overwrites the shared recording memory */
+    }
 }
 
 /* the buffer effect to play: the last pressed of those running */
