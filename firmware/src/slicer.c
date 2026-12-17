@@ -19,6 +19,7 @@
  * step_samples); sample exact. With the SLICER OFF and no ramp left, the signal is not touched. */
 #define SL_NPAT 16
 #define SL_LEN 4096u                    /* recording, 22.05 kHz samples a track: 186 ms, 8 KB */
+#define SL_SLOTS 2u                     /* two independent STUT buffers; also a contiguous 186 ms perform loop */
 #define SL_RAMP_LOG2 7
 #define SL_RAMP (1 << SL_RAMP_LOG2)     /* 128 samples, 2.9 ms */
 #define SL_SLOPE (32768 / SL_RAMP)
@@ -45,7 +46,9 @@ static const uint16_t SL_PAT[SL_NPAT] = {
 };
 static const uint8_t SL_DEN[6] = {2, 4, 8, 3, 6, 12};   /* P_SLRATE (N_SLDIV): a step = 1 / DEN beats */
 
-static int16_t sl_buf[NTRK][SL_LEN] __attribute__((section(".pool")));
+static int16_t sl_buf[SL_SLOTS][SL_LEN] __attribute__((section(".pool")));
+static int16_t *sl_track_buf[NTRK];
+static uint8_t sl_buf_owner[SL_SLOTS];
 typedef struct {
     uint32_t pos, len;           /* samples into the step, its length */
     uint32_t base;               /* the step without swing */
@@ -57,9 +60,36 @@ typedef struct {
     uint8_t idx;                 /* step 0..15 */
     uint8_t bit;                 /* this step's pattern bit (latched at its start) */
     uint8_t rec_on;              /* recording this step */
+    uint8_t no_buf;              /* STUT requested but both shared record slots are occupied */
 } sl_t;
 static sl_t sl[NTRK];
 static uint8_t sl_lent;          /* perform.c has borrowed sl_buf: STUT plays live, records nothing */
+
+static int sl_buf_claim(uint32_t k)
+{
+    uint32_t i;
+    if (k >= NTRK || sl_lent) return 0;
+    if (sl_track_buf[k]) return 1;
+    for (i = 0; i < SL_SLOTS; i++)
+        if (!sl_buf_owner[i]) {
+            sl_buf_owner[i] = (uint8_t)(k + 1u);
+            sl_track_buf[k] = sl_buf[i];
+            return 1;
+        }
+    return 0;
+}
+static void sl_buf_release(uint32_t k)
+{
+    uint32_t i;
+    if (k >= NTRK || !sl_track_buf[k]) return;
+    for (i = 0; i < SL_SLOTS; i++)
+        if (sl_track_buf[k] == sl_buf[i]) {
+            sl_buf_owner[i] = 0;
+            break;
+        }
+    sl_track_buf[k] = 0;
+}
+
 
 static void slicer_start(void)   /* seq_start: the next block starts step 0 of every track */
 {
@@ -75,7 +105,7 @@ static uint32_t sl_pattern(const track_t *t) { return SL_PAT[(uint32_t)(t->p[P_S
 /* the step clock enters the next step */
 static void sl_enter(const track_t *t, sl_t *s)
 {
-    uint32_t mode = (uint32_t)t->p[P_SLCR];
+    uint32_t mode = (t->p[P_SLCR] == SL_STUT && s->no_buf) ? SL_GATE : (uint32_t)t->p[P_SLCR];
     s->idx = (uint8_t)((s->idx + 1u) & 15u);
     s->base = (uint32_t)FS * 60u / (uint32_t)song.g[G_BPM] / SL_DEN[(uint32_t)t->p[P_SLRATE] % 6u];
     s->len = swing_step_len(t, s->base, s->idx);   /* core.h, as seq.c step_samples */
@@ -103,7 +133,7 @@ static void sl_enter(const track_t *t, sl_t *s)
 static inline __attribute__((always_inline)) void sl_seg(const track_t *t, sl_t *s, int16_t *buf, int32_t *b,
                                                           int32_t *sd, uint32_t m)
 {
-    uint32_t mode = (uint32_t)t->p[P_SLCR], j, nbit = (sl_pattern(t) >> ((s->idx + 1u) & 15u)) & 1u;
+    uint32_t mode = (t->p[P_SLCR] == SL_STUT && s->no_buf) ? SL_GATE : (uint32_t)t->p[P_SLCR], j, nbit = (sl_pattern(t) >> ((s->idx + 1u) & 15u)) & 1u;
     int32_t depth = t->p[P_SLDEPTH] * 258;          /* Q15, 0..32766 */
     int32_t tc = mode == SL_GATE && !s->bit ? depth : 0;           /* gate closure of this step */
     int32_t tn = mode == SL_GATE && !nbit ? depth : 0;             /* .. of the next one */
@@ -160,7 +190,10 @@ static void slicer_track(const track_t *t, int32_t *b, uint32_t n)
 {
     uint32_t k = (uint32_t)(t - trk), i = 0;
     sl_t *s = &sl[k];
-    int act = b && (t->p[P_SLCR] != SL_OFF || s->gc || s->w);
+    int act;
+    if (t->p[P_SLCR] == SL_STUT) s->no_buf = (uint8_t)!sl_buf_claim(k);
+    else s->no_buf = 0;
+    act = b && (t->p[P_SLCR] != SL_OFF || s->gc || s->w);
     while (i < n) {
         uint32_t m;
         if (s->pos >= s->len)
@@ -169,10 +202,11 @@ static void slicer_track(const track_t *t, int32_t *b, uint32_t n)
         if (m > n - i)
             m = n - i;
         if (act)
-            sl_seg(t, s, sl_buf[k], b + i, 0, m);
+            sl_seg(t, s, sl_track_buf[k], b + i, 0, m);
         s->pos += m;
         i += m;
     }
+    if (t->p[P_SLCR] != SL_STUT && !s->w && !s->loop) sl_buf_release(k);
 }
 
 /* slicer_track with SPREAD's side signal sd (fx.c mix_spread; b != 0) */
@@ -180,7 +214,10 @@ static __attribute__((noinline)) void slicer_track_sd(const track_t *t, int32_t 
 {
     uint32_t k = (uint32_t)(t - trk), i = 0;
     sl_t *s = &sl[k];
-    int act = t->p[P_SLCR] != SL_OFF || s->gc || s->w;
+    int act;
+    if (t->p[P_SLCR] == SL_STUT) s->no_buf = (uint8_t)!sl_buf_claim(k);
+    else s->no_buf = 0;
+    act = t->p[P_SLCR] != SL_OFF || s->gc || s->w;
     while (i < n) {
         uint32_t m;
         if (s->pos >= s->len)
@@ -189,10 +226,11 @@ static __attribute__((noinline)) void slicer_track_sd(const track_t *t, int32_t 
         if (m > n - i)
             m = n - i;
         if (act)
-            sl_seg(t, s, sl_buf[k], b + i, sd + i, m);
+            sl_seg(t, s, sl_track_buf[k], b + i, sd + i, m);
         s->pos += m;
         i += m;
     }
+    if (t->p[P_SLCR] != SL_STUT && !s->w && !s->loop) sl_buf_release(k);
 }
 
 /* a silent part must still be rendered: a repeat is playing or fading (fx.c mix_part) */
