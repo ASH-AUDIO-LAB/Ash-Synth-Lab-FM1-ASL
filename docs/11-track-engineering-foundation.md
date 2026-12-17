@@ -32,6 +32,22 @@ The existing eight-voice shared budget is a separate constraint. Eleven independ
 
 The current host baseline records `cpu/mix/3parts_full_drums = 1574` instructions per sample in its host measurement, while `tests/target_budget.txt` records a target loop-cost budget for the audio interrupt. Neither file measures an eleven-track worst case. The four-part baseline cannot be extrapolated linearly: idle-track overhead, engine-specific DSP, inserts, modulation, reverbs and voice stealing interact.
 
+## Work committed on the Gold branch
+
+The branch now contains these preparatory code changes (runtime track count remains four):
+
+- Voice busy/victim scans, per-track MIDI arp clocks, arp stop handling and MIDI input routing use the runtime track dimension (`NTRK`).
+- Engine state pools and CPU2 render-state copies are sized by `NTRK`, rather than the old fixed part macro.
+- FUN1..FUN10 track arrays, FM6 patch offsets, MIDI metadata and the FUN10 chain record have explicit frozen four-track layouts. Old projects initialise any additional runtime tracks with safe defaults; the FUN10 writer refuses a non-four-track runtime instead of silently truncating data.
+- Project storage can now carry a payload up to 12,032 bytes in a power-safe three-sector A/B copy. The extra sectors are allocated per project slot at 0xE8000..0xF7FFF; 0xF8000..0xFBFFF remains reserved. Legacy project writes still erase/write only their original first sector.
+- A compile-time size assertion checks that the proposed eleven-track Gold project schema fits that expanded payload. A host regression for extended readback and torn-write recovery has been added, but has not yet been executed.
+
+## Resource implications
+
+The engine memory pool is currently 13,344 bytes per track (ADPCM build). Eleven tracks would reserve 146,784 bytes for this pool alone, versus 53,376 bytes at four tracks: an increase of 93,408 bytes before `track_t`, voice slots, project caches, audio buffers and stack. This is now an explicit RAM-budget gate, not something to ignore when changing `NTRK`.
+
+The storage extension gives the future project format enough flash payload capacity, but it does not yet provide the new FUNB serializer, expanded project cache, or full save/load integration. The current firmware still runs four tracks.
+
 ## Required implementation sequence
 
 1. **Track-count dependency inventory:** find every `NPART`, `NTRK`, literal 4, four-channel MIDI block, fixed four-track loop, UI track selector and serialized four-record assumption. Classify each as audio, UI, MIDI, storage, editor or test.
