@@ -149,6 +149,7 @@ static int st_payload_crc(uint32_t obj, uint32_t copy, uint32_t len, uint32_t *c
             n = ST_SECTOR - ext % ST_SECTOR;
             if (n > sizeof page_buf) n = sizeof page_buf;
         }
+        if (n > len - off) n = len - off;
         if (st_read(base, page_buf, n)) return -1;
         c = st_crc32_add(c, page_buf, n);
         off += n;
