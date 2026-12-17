@@ -105,6 +105,14 @@
 #define PROJ_MAGIC_V2 0x46554E32u              /* "FUN2": four tracks, PROJ_NP_V2 parameters; read only */
 #define PROJ_MAGIC_V1 0x46554E31u              /* "FUN1": one instrument; loads into track 1 */
 #define PROJ_LEGACY_TRACKS 4u              /* FUN1..FUN10 track count is frozen; never bind old schemas to NTRK */
+#define PROJ_GOLD_MAX_TRACKS 11u
+#define PROJ_GOLD_MIDI_BYTES ((PROJ_GOLD_MAX_TRACKS * 5u + 1u + 7u) / 8u)
+#define PROJ_GOLD_CHAIN_BYTES (4u + CHAIN_ROWS * (PROJ_GOLD_MAX_TRACKS + 1u))
+#define PROJ_GOLD_MAX_SIZE (68u + PROJ_GOLD_MAX_TRACKS * (P_COUNT + 2u + NSTEP * 9u) + \
+                            PROJ_GOLD_CHAIN_BYTES + sizeof(motion_store_t) + PROJ_GOLD_MIDI_BYTES + \
+                            PROJ_GOLD_MAX_TRACKS * FM6_PACKED + PROJ_NAME_LEN + 4u)
+_Static_assert(PROJ_GOLD_MAX_SIZE <= ST_PROJECT_PAYLOAD_MAX,
+               "eleven-track Gold project must fit the three-sector A/B storage payload");
 #define PROJ_NP_V2 53u                         /* P_COUNT of formats 1 and 2 (P_E0 was 45) */
 #define PROJ_NG_V2 27u                         /* G_COUNT of formats 1 and 2 */
 #define PROJ_NP_V3 57u                         /* P_COUNT of format 3 (P_E0 was 49) */
