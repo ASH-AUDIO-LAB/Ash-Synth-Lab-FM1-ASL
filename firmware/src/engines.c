@@ -13,17 +13,67 @@
  * Sized by the largest, ADPCM when it is built (else PHYS, 3 x SYMP's slot); an engine that needs more than ENG_MEM_PART grows it for
  * every track (x NTRK of the pool). Zero-initialised pool section: main.c fm1_cstart clears it. */
 #if FELUCCA_ADPCM
-#define ENG_MEM_PART 13344u    /* ADPCM: its 192 ms echo line, 8 voices and the DSP (13288 B; the host's pointers 13320) */
+#define ENG_MEM_PART 13344u    /* ADPCM: its 192 ms echo line, 8 voices and the DSP (13288 B; host pointers 13320) */
 #else
 #define ENG_MEM_PART 12888u
 #endif
-static union {
-    uint64_t align;
-    uint8_t b[ENG_MEM_PART];
-} eng_mem[NTRK] __attribute__((section(".pool")));
-static uint8_t eng_mem_owner[NTRK];       /* engine index + 1 whose state is in the region, 0 = none (zeros) */
-#define ENG_MEM(p) ((void *)eng_mem[p].b)  /* part p's region (p < NTRK) */
 #define ENG_MEM_FITS(name, size) _Static_assert((size) <= ENG_MEM_PART, name " state over ENG_MEM_PART")
+#if NTRK > NPART
+/* Eleven tracks do not each reserve the largest possible engine state. Three large slots cover
+ * PHYS / GRAIN / optional ADPCM; compact slots cover DRUM, FM6 and SLICE. A track owns one block
+ * for its current engine. If no suitable block is free, the engine change is refused at block
+ * boundary and the track keeps its previous engine. */
+#define ENG_MEM_SMALL 3072u
+#define ENG_MEM_BIG_N 3u
+#define ENG_MEM_SMALL_N (NTRK - ENG_MEM_BIG_N)
+#define ENG_MEM_NONE 0u
+static union { uint64_t align; uint8_t b[ENG_MEM_PART]; } eng_mem_big[ENG_MEM_BIG_N] __attribute__((section(".pool")));
+static union { uint64_t align; uint8_t b[ENG_MEM_SMALL]; } eng_mem_small[ENG_MEM_SMALL_N] __attribute__((section(".pool")));
+static void *eng_mem_ptr[NTRK];
+static uint8_t eng_mem_block[NTRK], eng_mem_owner[NTRK];
+static uint8_t eng_mem_big_used[ENG_MEM_BIG_N], eng_mem_small_used[ENG_MEM_SMALL_N];
+#define ENG_MEM(p) (eng_mem_ptr[p])
+#define ENG_MEM_SMALL_FITS(name, size) _Static_assert((size) <= ENG_MEM_SMALL, name " state over compact engine slot")
+static uint32_t eng_mem_block_size(uint32_t b)
+{
+    return b && b <= ENG_MEM_BIG_N ? ENG_MEM_PART : b > ENG_MEM_BIG_N ? ENG_MEM_SMALL : 0u;
+}
+static void eng_mem_release(uint32_t p)
+{
+    uint32_t b = eng_mem_block[p];
+    if (b && b <= ENG_MEM_BIG_N) eng_mem_big_used[b - 1u] = 0;
+    else if (b > ENG_MEM_BIG_N) eng_mem_small_used[b - ENG_MEM_BIG_N - 1u] = 0;
+    eng_mem_block[p] = 0; eng_mem_ptr[p] = 0; eng_mem_owner[p] = 0;
+}
+static uint32_t eng_mem_find(uint32_t n)
+{
+    uint32_t i;
+    if (n <= ENG_MEM_SMALL)
+        for (i = 0; i < ENG_MEM_SMALL_N; i++)
+            if (!eng_mem_small_used[i]) return ENG_MEM_BIG_N + i + 1u;
+    for (i = 0; i < ENG_MEM_BIG_N; i++)
+        if (!eng_mem_big_used[i]) return i + 1u;
+    return ENG_MEM_NONE;
+}
+static void eng_mem_assign(uint32_t p, uint32_t b)
+{
+    eng_mem_block[p] = (uint8_t)b;
+    if (b <= ENG_MEM_BIG_N) {
+        eng_mem_big_used[b - 1u] = 1;
+        eng_mem_ptr[p] = eng_mem_big[b - 1u].b;
+    } else {
+        eng_mem_small_used[b - ENG_MEM_BIG_N - 1u] = 1;
+        eng_mem_ptr[p] = eng_mem_small[b - ENG_MEM_BIG_N - 1u].b;
+    }
+}
+#else
+/* Four-track stable build: preserve its original fixed per-track state layout. */
+static union { uint64_t align; uint8_t b[ENG_MEM_PART]; } eng_mem[NTRK] __attribute__((section(".pool")));
+static uint8_t eng_mem_owner[NTRK];
+#define ENG_MEM(p) ((void *)eng_mem[p].b)
+#define ENG_MEM_SMALL ENG_MEM_PART
+#define ENG_MEM_SMALL_FITS(name, size) _Static_assert((size) <= ENG_MEM_PART, name " state over ENG_MEM_PART")
+#endif
 
 #include "../engines/src/eng_analog.c"   /* Felucca-Engines (MIT): ANALOG LOFI TRIO WHEEL NOISE */
 #include "../engines/src/eng_phase.c"   /* Felucca-Engines (MIT): PHASE */
@@ -224,20 +274,50 @@ static inline uint32_t eng_idx(uint32_t e) { return e < NENGINES ? e : 0u; }
 /* part t's engine memory goes to its engine (t->engine; voice.c engine_block, once a block: on a switch, after
  * the old engine's fade, before any note on the new one): zeroed (its engine_t.mem bytes) when another
  * engine's state is in it. An engine without memory leaves it as it is: a switch back finds its state. */
-static void eng_mem_claim(const track_t *t)
+static int eng_mem_claim(const track_t *t)
 {
     uint32_t p = (uint32_t)(t - trk), e, k, n;
     uint32_t *w;
-    if (p >= NTRK)
-        return;
+    if (p >= NTRK) return 0;
     e = eng_idx(t->engine);
     n = ENGINES[e]->mem;
-    if (!n || eng_mem_owner[p] == e + 1u)
-        return;
+#if NTRK > NPART
+    {
+        uint32_t cur = eng_mem_block[p], b = ENG_MEM_NONE;
+        if (!n) { eng_mem_release(p); return 1; }
+        if (n > ENG_MEM_PART) return 0;
+        if (cur && eng_mem_owner[p] == e + 1u) return 1;
+        if (cur && eng_mem_block_size(cur) >= n) {
+            /* Reuse a fitting block; a big block may shrink to a free compact one. */
+            if (n <= ENG_MEM_SMALL && cur <= ENG_MEM_BIG_N) {
+                uint32_t i;
+                for (i = 0; i < ENG_MEM_SMALL_N; i++)
+                    if (!eng_mem_small_used[i]) { b = ENG_MEM_BIG_N + i + 1u; break; }
+            }
+            if (!b) {
+                w = (uint32_t *)ENG_MEM(p);
+                for (k = 0; k < (n + 3u) / 4u; k++) w[k] = 0;
+                eng_mem_owner[p] = (uint8_t)(e + 1u);
+                return 1;
+            }
+        } else {
+            b = eng_mem_find(n);
+            if (!b) return 0;
+        }
+        eng_mem_release(p);
+        eng_mem_assign(p, b);
+        w = (uint32_t *)ENG_MEM(p);
+        for (k = 0; k < (n + 3u) / 4u; k++) w[k] = 0;
+        eng_mem_owner[p] = (uint8_t)(e + 1u);
+        return 1;
+    }
+#else
+    if (!n || eng_mem_owner[p] == e + 1u) return 1;
     w = (uint32_t *)ENG_MEM(p);
-    for (k = 0; k < (n + 3u) / 4u; k++)
-        w[k] = 0;
+    for (k = 0; k < (n + 3u) / 4u; k++) w[k] = 0;
     eng_mem_owner[p] = (uint8_t)(e + 1u);
+    return 1;
+#endif
 }
 
 /* the sample source a track's sound plays that has no data (SAMPLE's SET, GRAIN's SRC, SLICE's SRC: an empty or
