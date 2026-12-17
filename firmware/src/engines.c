@@ -7,7 +7,7 @@
 /* Engine state is shared by the engine that currently owns a track. The four-track stable build keeps
  * the original fixed regions. ASL Gold uses three large blocks and eight compact blocks, assigned on
  * engine changes; this keeps 11 tracks without reserving the largest engine state eleven times.
- * State is zeroed on a new owner. WHEEL's wheels and GRAIN's random numbers remain outside. */ */
+ * State is zeroed on a new owner. WHEEL's wheels and GRAIN's random numbers remain outside. */
 #if FELUCCA_ADPCM
 #define ENG_MEM_PART 13344u    /* ADPCM: its 192 ms echo line, 8 voices and the DSP (13288 B; host pointers 13320) */
 #else
