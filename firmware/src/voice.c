@@ -515,8 +515,19 @@ static void engine_block(track_t *t)
             v->stage = 0;
             v->env = v->env_out = 0;
         }
-        t->engine = eng_idx(t->eng_req);
-        eng_mem_claim(t);                               /* its state region, before the waiting notes */
+        {
+            uint32_t old_engine = t->engine;
+            t->engine = eng_idx(t->eng_req);
+            if (!eng_mem_claim(t)) {                    /* no compact/big state block: refuse this engine change */
+                t->engine = old_engine;
+                t->eng_req = (uint8_t)old_engine;
+                t->xf_on = 0;
+                t->nmono = 0;
+                t->mono_note = 0;
+                t->xp_n = 0;
+                return;
+            }
+        }
         t->xf_on = 0;
         t->nmono = 0;
         t->mono_note = 0;
@@ -527,7 +538,11 @@ static void engine_block(track_t *t)
                 trk_note_on(t, t->xp_note[i], t->xp_vel[i]);
         }
     }
-    eng_mem_claim(t);                                   /* (an engine set directly: power-on, a test) */
+    if (!eng_mem_claim(t)) {                            /* a direct engine set without room: safe ANALOG fallback */
+        t->engine = 0;
+        t->eng_req = 0;
+        (void)eng_mem_claim(t);
+    }
     if (t->engine != ENGI_FM6)                          /* the audio-owned effective patch expires outside FM6 */
         fm6_eff_drop(t);
     for (i = 0; i < 8u; i++)                            /* the engine's own values, for a later fade */
