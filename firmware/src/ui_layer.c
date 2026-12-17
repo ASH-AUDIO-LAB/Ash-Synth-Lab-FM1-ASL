@@ -1154,8 +1154,8 @@ static void layer_rec(void)
         if (r == 0u) {                                   /* "T2 SEQUENCE" / "T2 EMPTY" (a song playing: why not) */
             int32_t w = 234 - vx;
             b[0] = 'T';
-            b[1] = (char)('1' + song.sel);
-            str_cpy(b + 2, rec_clearable() ? " SEQUENCE" : " EMPTY", sizeof b - 2);
+            fmt_int(b + 1, (int32_t)song.sel + 1);
+            str_cpy(b + str_len(b), rec_clearable() ? " SEQUENCE" : " EMPTY", sizeof b - str_len(b));
             if (chain_busy())
                 str_cpy(b, "STOP TO EDIT", sizeof b);
             fill = lc_box(vx, y, w, LR_H, lc_fill(dim ? LS_DIM : LS_OFF, &ink));
