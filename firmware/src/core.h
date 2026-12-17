@@ -1,16 +1,20 @@
 /* SPDX-License-Identifier: GPL-3.0-only
  * Copyright (C) 2026 Leo Kuroshita (@kurogedelic), Hügelton Instruments */
 /* FELUCCA core types: tracks, voices, engines, parameters.
- * Four tracks, each a synth part: its own engine, preset, parameters, voices and 64-step
- * pattern. The parts share one budget of NVOICE sounding voices (voice.c). Drums are the DRUM
- * engine (General MIDI map) on any part; the SAMPLE engine's PERC set is retired (drum_from_perc).
+ * Runtime track count is FELUCCA_TRACKS (four in the stable build, eleven in ASL Gold); each track
+ * owns an engine, preset, parameters and 64-step pattern. All tracks share one NVOICE sounding-voice budget.
+ * Drums are the DRUM engine (General MIDI map) on any track; the SAMPLE engine's PERC set is retired.
  * Sections: sizes, parameters, voices and engines, tracks and the song, system. */
 #include <stdint.h>
 
 /* ------------------------------------------------------------ sizes --- */
 #define NVOICE 8                 /* voices per part, and the budget shared by all parts */
-#define NPART 4                  /* synth parts: tracks 1..4 */
-#define NTRK NPART               /* tracks (the formats and the protocol count these): every track is a part */
+#define NPART 4                  /* legacy four-part formats and power-on sound defaults */
+#ifndef FELUCCA_TRACKS
+#define FELUCCA_TRACKS NPART     /* stable default; ASL Gold target can select 11 after resource gates */
+#endif
+#define NTRK FELUCCA_TRACKS      /* runtime audio tracks */
+_Static_assert(NTRK >= NPART && NTRK <= 11, "runtime tracks must be 4..11");
 #define NSTEP 64
 #define HALF_FRAMES 128          /* I2S half buffer: 2.9 ms at 44.1 kHz (a key waits 0..1 half, then plays 1 half later) */
 #ifndef FELUCCA_SLICE
@@ -24,7 +28,7 @@
 #define FELUCCA_CPU2 1           /* the second core (src/felucca.c): 1 = built in, MENU > 2ND CORE ON lets it render
                                   * some parts; 0 = none of it */
 #endif
-#define C1_NP (FELUCCA_CPU2 ? NTRK : 1)   /* the copies of the state a part's render writes that parts shared before the
+#define C1_NP (FELUCCA_CPU2 ? NTRK : 1)   /* the copies of the state a track's render writes that tracks shared before the
                                             * second core (mod.c, voice.c SPREAD, eng_formant.c): one each with two cores,
                                             * one for all with one, as up to 1.6 */
 #define C1_PI(t) ((uint32_t)((t) - trk) % C1_NP)   /* a part's copy */
