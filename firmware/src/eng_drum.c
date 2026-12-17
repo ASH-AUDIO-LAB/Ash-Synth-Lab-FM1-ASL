@@ -323,6 +323,13 @@ static const preset_t DRUM_PRESETS[] = {
     {"DEEP KIT", {DK_DEEP, 64, 64, 64, 64, 100, 0, 0}, {0, 100, 127, 100}, 0, 0, FX(0, 0, 0, 28), PAT(12)},
     {"TIGHT KIT", {DK_TIGHT, 64, 64, 56, 64, 100, 0, 16}, {0, 100, 127, 100}, 0, 0, FX(0, 0, 0, 8), PAT(12)},
     {"PERC KIT", {DK_PERC, 64, 64, 64, 64, 100, 0, 0}, {0, 100, 127, 100}, 0, 0, FX(0, 0, 0, 24), PAT(12)},
+    /* ASH original 808/909-inspired performance presets. These use the existing
+     * modeled voices (no copied or sampled Roland ROM); KIT 80 supplies the deep
+     * sine kick and classic metal hats, while KIT 55 supplies the brighter cluster. */
+    {"ASH 808", {DK_80, 58, 60, 82, 54, 112, 0, 12}, {0, 100, 127, 100}, 0, 0, FX(0, 0, 0, 18), PAT(12)},
+    {"ASH 808 SUB", {DK_80, 48, 48, 110, 42, 120, 0, 8}, {0, 100, 127, 100}, 0, 0, FX(0, 0, 0, 12), PAT(12)},
+    {"ASH 909", {DK_55, 70, 88, 62, 92, 116, 0, 28}, {0, 100, 127, 100}, 0, 0, FX(0, 0, 0, 22), PAT(12)},
+    {"ASH 909 HARD", {DK_55, 76, 104, 48, 118, 127, 0, 44}, {0, 100, 127, 100}, 0, 0, FX(0, 0, 0, 30), PAT(12)},
 };
 
 static const engine_t ENG_DRUM = {
