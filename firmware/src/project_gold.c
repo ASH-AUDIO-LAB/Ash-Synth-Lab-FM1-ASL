@@ -151,13 +151,13 @@ static int proj_gold_pack(proj_gold_store_t *out, const proj_gold_project_t *q)
     if (q->sel >= PROJ_GOLD_MAX_TRACKS || q->parts != PROJ_GOLD_MAX_TRACKS ||
         q->phys > PROJ_PHYS || !proj_gold_chain_valid(&q->chain) ||
         !proj_gold_motion_valid(&q->motion) || P_COUNT > 127u) return 0;
+    for (i = 0; i < PROJ_GOLD_MAX_TRACKS; i++) if (q->mch[i] >= MCH_N) return 0;
     memset(out, 0, sizeof *out);
     memcpy(b, &magic, 4); memcpy(b + 4, &size, 4);
     memcpy(b + 8, q->g, sizeof q->g);
     b[62] = q->sel; b[63] = q->parts; b[64] = q->phys; b[66] = P_COUNT; b[67] = 1u;
     for (t = 0; t < PROJ_GOLD_MAX_TRACKS; t++) {
         if (q->t[t].engine >= NENGINES) return 0;
-        for (i = 0; i < PROJ_GOLD_MAX_TRACKS; i++) if (q->mch[i] >= MCH_N) return 0;
         for (i = 0; i < P_COUNT; i++) {
             int32_t p = q->t[t].p[i];
             if (p < -64 || p > 127) return 0;
