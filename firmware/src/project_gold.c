@@ -25,6 +25,7 @@ typedef struct {
     uint16_t on; /* bit per track, 0..10 */
     proj_gold_motion_event_t event[MOTION_MAX];
 } proj_gold_motion_t;
+_Static_assert(sizeof(proj_gold_motion_event_t) == 4u && sizeof(proj_gold_motion_t) == PROJ_GOLD_MOTION_BYTES, "FUNB motion model");
 typedef struct {
     uint8_t slot[PROJ_GOLD_MAX_TRACKS];
     uint8_t repeat;
@@ -78,7 +79,7 @@ static int proj_gold_motion_valid(const proj_gold_motion_t *m)
         if (e->place >= PROJ_GOLD_MAX_TRACKS * NSTEP ||
             !motion_param(MOTION_ID(e)) || e->value < -64 || e->value > 127) return 0;
         for (j = 0; j < i; j++)
-            if (m->event[j].place == e->place && MOTION_ID((const motion_event_t *)&m->event[j]) == MOTION_ID((const motion_event_t *)e))
+            if (m->event[j].place == e->place && (m->event[j].param & 0x7Fu) == (e->param & 0x7Fu))
                 return 0;
     }
     return 1;
@@ -156,6 +157,7 @@ static int proj_gold_pack(proj_gold_store_t *out, const proj_gold_project_t *q)
     b[62] = q->sel; b[63] = q->parts; b[64] = q->phys; b[66] = P_COUNT; b[67] = 1u;
     for (t = 0; t < PROJ_GOLD_MAX_TRACKS; t++) {
         if (q->t[t].engine >= NENGINES) return 0;
+        for (i = 0; i < PROJ_GOLD_MAX_TRACKS; i++) if (q->mch[i] >= MCH_N) return 0;
         for (i = 0; i < P_COUNT; i++) {
             int32_t p = q->t[t].p[i];
             if (p < -64 || p > 127) return 0;
@@ -170,7 +172,7 @@ static int proj_gold_pack(proj_gold_store_t *out, const proj_gold_project_t *q)
                 (s->flags & ~(3u | SF_RATCH | SF_NUDGE)) ||
                 s->probability >= COND_FIRST + NCOND || (s->acc & ~s->hit)) return 0;
             for (j = 0; j < 4u; j++)
-                b[pos++] = (uint8_t)((s->note[j] & 127u) | ((nd >> j & 1u) << 7));
+                b[pos++] = (uint8_t)((s->note[j] > 127u ? 127u : s->note[j]) | ((nd >> j & 1u) << 7));
             b[pos++] = (uint8_t)(s->n | s->time << 3 | (s->flags & 3u) << 5);
             b[pos++] = (uint8_t)((s->vel & 127u) | (rat & 1u) << 7);
             b[pos++] = s->hit;
@@ -269,6 +271,7 @@ static int proj_gold_unpack(proj_gold_project_t *q, const uint8_t *b, uint32_t l
     for (i = 0; i < PROJ_NAME_LEN; i++) {
         uint8_t ch = b[pos + i];
         if (ch && (ch < 32u || ch > 126u)) return 0;
+        if (!ch) for (j = i + 1u; j < PROJ_NAME_LEN; j++) if (b[pos + j]) return 0;
         q->name[i] = (char)ch;
     }
     return 1;
