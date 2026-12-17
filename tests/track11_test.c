@@ -41,31 +41,32 @@ int main(void)
 
     set_engine(0, ENGI_PHYS);
     set_engine(1, ENGI_GRAIN);
+    if (!eng_mem_claim(&trk[0]) || !eng_mem_claim(&trk[1]))
+        return fail("first two large engine blocks were not allocated");
     set_engine(2, ENGI_PHYS);
-    if (!eng_mem_claim(&trk[0]) || !eng_mem_claim(&trk[1]) || !eng_mem_claim(&trk[2]))
-        return fail("first three large engine blocks were not allocated");
-    set_engine(3, ENGI_PHYS);
-    if (eng_mem_claim(&trk[3])) return fail("fourth large engine unexpectedly overcommitted the pool");
+    if (eng_mem_claim(&trk[2])) return fail("third large engine unexpectedly overcommitted the pool");
 
     /* Moving one large track to a compact engine frees its big block for track four. */
     set_engine(0, ENGI_DRUM);
     if (!eng_mem_claim(&trk[0])) return fail("large-to-compact shrink failed");
-    if (!eng_mem_claim(&trk[3])) return fail("freed large block was not reusable");
+    if (!eng_mem_claim(&trk[2])) return fail("freed large block was not reusable");
 
     for (i = 0; i < 7u; i++) {
-        set_engine(i + 4u, compact[i]);
-        if (!eng_mem_claim(&trk[i + 4u])) return fail("compact engine slot allocation failed");
+        set_engine(i + 3u, compact[i]);
+        if (!eng_mem_claim(&trk[i + 3u])) return fail("compact engine slot allocation failed");
     }
+    set_engine(10u, ENGI_DRUM);
+    if (!eng_mem_claim(&trk[10])) return fail("ninth compact engine slot allocation failed");
     if (!unique_blocks()) return fail("engine tracks overlap or have undersized state blocks");
 
     set_engine(0, 0u); /* ANALOG: no private state; release its compact block. */
     if (!eng_mem_claim(&trk[0])) return fail("zero-state engine did not release its block");
-    set_engine(4, ENGI_PHYS);
-    if (eng_mem_claim(&trk[4])) return fail("large engine allocated without a free large block");
+    set_engine(3, ENGI_PHYS);
+    if (eng_mem_claim(&trk[3])) return fail("large engine allocated without a free large block");
 
     set_engine(1, ENGI_DRUM);
     if (!eng_mem_claim(&trk[1])) return fail("second large-to-compact shrink failed");
-    if (!eng_mem_claim(&trk[4])) return fail("second freed large block was not reusable");
+    if (!eng_mem_claim(&trk[3])) return fail("second freed large block was not reusable");
     if (!unique_blocks()) return fail("reallocated state blocks overlap");
 
     {
@@ -94,6 +95,6 @@ int main(void)
             memcmp(wa.raw, wb.raw, PROJ_GOLD_MAX_SIZE))
             return fail("FUNB model/runtime bridge lost track 11, step 64 or automation");
     }
-    puts("PASS: 11 tracks, 3 large + 8 compact engine blocks, refusal and reuse");
+    puts("PASS: 11 tracks, 2 large + 9 compact engine blocks, refusal and reuse");
     return 0;
 }
