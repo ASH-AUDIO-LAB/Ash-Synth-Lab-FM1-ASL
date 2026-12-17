@@ -226,6 +226,7 @@ run "ASH SYNTH LAB: eleven independent logical 64-step tracks (no audio-slot all
 
 run "ASH preset-bank curation: counts, unique engine vectors, ADSR, FX and phrase metadata" python3 tests/ash_sound_audit.py
 run "ASH heavy-engine architecture: GRAIN decode ceilings, PHYS state/models, FM6 voice lifetime" python3 tests/engine_arch_audit.py
+run "UI track labels: preserve T10/T11 as two-digit numbers" python3 tests/ui_track_label_audit.py
 run "package flash boundaries (synthetic SDK)" python3 tests/fm1pkg_test.py
 run "package flash boundaries (Python -O, synthetic SDK)" python3 -O tests/fm1pkg_test.py
 
