@@ -22,6 +22,7 @@
 #undef main
 #define PROJ_HOST 1                             /* (trk_def_engine: engines.c, through hostsim.c) */
 #include "../firmware/src/project.c"
+#include "../firmware/src/project_gold.c"
 #include "old_pack.h"                         /* (FUN9 / FUN8 / FUN7 as firmware before 1.2 wrote them) */
 
 static int check(const char *what, int ok)
