@@ -77,11 +77,18 @@ static uint32_t st_sector(uint32_t obj, uint32_t copy)  /* flash offset of copy 
 static uint8_t st_buf[ST_BUFFER_MAX] __attribute__((aligned(4), section(".pool")));   /* (main loop only) */
 
 static int st_project(uint32_t obj) { return obj >= OBJ_PROJECT0 && obj < OBJ_UPRESET0; }
-static uint32_t st_capacity(uint32_t obj) { return st_project(obj) ? ST_PROJECT_PAYLOAD_MAX : ST_PAYLOAD_MAX; }
+#define ST_AUTOSAVE_EXT_BASE 0xF8000u
+static int st_extended(uint32_t obj) { return st_project(obj) || obj == OBJ_AUTOSAVE; }
+static uint32_t st_capacity(uint32_t obj) { return st_extended(obj) ? ST_PROJECT_PAYLOAD_MAX : ST_PAYLOAD_MAX; }
 static uint32_t st_project_ext_sector(uint32_t obj, uint32_t copy, uint32_t part)
 {
     return ST_PROJECT_EXT_BASE + (obj - OBJ_PROJECT0) * ST_PROJECT_EXT_SECTORS * ST_SECTOR +
            copy * 2u * ST_SECTOR + (part - 1u) * ST_SECTOR;
+}
+static uint32_t st_ext_sector(uint32_t obj, uint32_t copy, uint32_t part)
+{
+    return st_project(obj) ? st_project_ext_sector(obj, copy, part) :
+           ST_AUTOSAVE_EXT_BASE + copy * 2u * ST_SECTOR + (part - 1u) * ST_SECTOR;
 }
 static int st_payload_read(uint32_t obj, uint32_t copy, void *dst, uint32_t len)
 {
@@ -94,7 +101,7 @@ static int st_payload_read(uint32_t obj, uint32_t copy, void *dst, uint32_t len)
     off += n;
     for (part = 1; off < len && part <= 2u; part++) {
         n = len - off > ST_SECTOR ? ST_SECTOR : len - off;
-        if (!st_project(obj) || st_read(st_project_ext_sector(obj, copy, part), (uint8_t *)dst + off, n))
+        if (!st_extended(obj) || st_read(st_ext_sector(obj, copy, part), (uint8_t *)dst + off, n))
             return -1;
         off += n;
     }
@@ -114,7 +121,7 @@ static int st_payload_write(uint32_t obj, uint32_t copy, const void *src, uint32
     off += n;
     for (part = 1; off < len && part <= 2u; part++) {
         n = len - off > ST_SECTOR ? ST_SECTOR : len - off;
-        base = st_project_ext_sector(obj, copy, part);
+        base = st_ext_sector(obj, copy, part);
         for (page = 0; page < n; page += 256u) {
             uint32_t count = n - page > 256u ? 256u : n - page;
             if ((rc = st_prog(base + page, (const uint8_t *)src + off + page, count)) != 0)
@@ -195,9 +202,9 @@ static int st_save_to(uint32_t obj, const void *src, uint32_t len, int to)
     base = st_sector(obj, (uint32_t)to);
     if ((rc = st_erase(base)) != 0)
         return rc;
-    if (st_project(obj) && len > ST_PAYLOAD_MAX) {
-        if ((rc = st_erase(st_project_ext_sector(obj, (uint32_t)to, 1u))) != 0 ||
-            (rc = st_erase(st_project_ext_sector(obj, (uint32_t)to, 2u))) != 0)
+    if (st_extended(obj) && len > ST_PAYLOAD_MAX) {
+        if ((rc = st_erase(st_ext_sector(obj, (uint32_t)to, 1u))) != 0 ||
+            (rc = st_erase(st_ext_sector(obj, (uint32_t)to, 2u))) != 0)
             return rc;
     }
     if ((rc = st_payload_write(obj, (uint32_t)to, src, len)) != 0)
