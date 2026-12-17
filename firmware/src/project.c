@@ -1582,7 +1582,12 @@ static void autosave_poll(void)
     as.wrote = 1;
     project_capture(&proj_scratch);
     proj_wire_gen++;
+#if NTRK == 11
+    as.err = !proj_gold_export_runtime(st_buf, &proj_scratch) ||
+             st_save(OBJ_AUTOSAVE, st_buf, PROJ_GOLD_MAX_SIZE) != 0;
+#else
     as.err = !proj_pack(&proj_wire, &proj_scratch) || st_save(OBJ_AUTOSAVE, &proj_wire, sizeof proj_wire) != 0;
+#endif
     if (!as.err) {
         as.saved = sig;
         as.writes++;
@@ -1598,10 +1603,19 @@ static int autosave_boot(int allowed)
     int rc = 0;
 #if FELUCCA_FLASH
     if (flash_ok && allowed && !(ui_prefs & PREF_RESTORE_OFF)) {
-        int n;
+        int n, valid = 0;
         proj_wire_gen++;
+#if NTRK == 11
+        n = st_load(OBJ_AUTOSAVE, st_buf, ST_PROJECT_PAYLOAD_MAX);
+        if (n >= 4 && *(const uint32_t *)st_buf == PROJ_GOLD_TAG)
+            valid = proj_gold_import_runtime(&proj_scratch, st_buf, (uint32_t)n);
+        else if (n > 0)
+            valid = proj_import(&proj_scratch, st_buf, n);
+#else
         n = st_load(OBJ_AUTOSAVE, &proj_wire, sizeof proj_wire);
-        if (n > 0 && proj_import(&proj_scratch, &proj_wire, n)) {
+        if (n > 0) valid = proj_import(&proj_scratch, &proj_wire, n);
+#endif
+        if (valid) {
             proj_bound(&proj_scratch);
             if (!project_restore_runtime(&proj_scratch)) {
                 ui_message("RESTORED");
