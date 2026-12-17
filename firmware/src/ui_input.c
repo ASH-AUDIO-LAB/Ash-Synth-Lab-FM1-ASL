@@ -220,7 +220,7 @@ static uint32_t grid_glow(void)
 static uint32_t arp_led(void)
 {
     uint32_t k, on = 0, b = beat_samples();
-    for (k = 0; k < NPART; k++)
+    for (k = 0; k < NTRK; k++)
         on |= trk[k].p[P_AMODE] && trk[k].nheld;
     return !on ? 2u : beat_pos < (beat_n ? b / 6u : b / 2u);
 }
