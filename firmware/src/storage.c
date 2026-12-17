@@ -109,12 +109,13 @@ static int st_payload_read(uint32_t obj, uint32_t copy, void *dst, uint32_t len)
 static int st_payload_write(uint32_t obj, uint32_t copy, const void *src, uint32_t len)
 {
     uint32_t off = 0, n, part, base, page;
+    int rc;
     n = len > ST_PAYLOAD_MAX ? ST_PAYLOAD_MAX : len;
     base = st_sector(obj, copy) + ST_PAYLOAD_OFF;
     for (page = 0; page < n; page += 256u) {
         uint32_t count = n - page > 256u ? 256u : n - page;
-        if (st_prog(base + page, (const uint8_t *)src + page, count))
-            return -1;
+        if ((rc = st_prog(base + page, (const uint8_t *)src + page, count)) != 0)
+            return rc;
     }
     off += n;
     for (part = 1; off < len && part <= 2u; part++) {
@@ -122,8 +123,8 @@ static int st_payload_write(uint32_t obj, uint32_t copy, const void *src, uint32
         base = st_project_ext_sector(obj, copy, part);
         for (page = 0; page < n; page += 256u) {
             uint32_t count = n - page > 256u ? 256u : n - page;
-            if (st_prog(base + page, (const uint8_t *)src + off + page, count))
-                return -1;
+            if ((rc = st_prog(base + page, (const uint8_t *)src + off + page, count)) != 0)
+                return rc;
         }
         off += n;
     }
