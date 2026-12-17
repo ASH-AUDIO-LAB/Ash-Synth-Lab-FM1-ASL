@@ -130,7 +130,16 @@ static void pack_fun7_89(project_store_t *out, const project_t *q, const proj_mo
             b[pos++] = s->vel; b[pos++] = s->hit; b[pos++] = s->acc; b[pos++] = s->probability;
         }
     }
-    memcpy(b + pos, &q->chain, sizeof q->chain); pos += sizeof q->chain;
+    {
+        chain_v9_t c9;
+        memset(&c9, 0, sizeof c9);
+        c9.count = q->chain.count;
+        for (i = 0; i < CHAIN_ROWS; i++) {
+            c9.row[i].slot = q->chain.row[i].slot[0];
+            c9.row[i].repeat = q->chain.row[i].repeat;
+        }
+        memcpy(b + pos, &c9, sizeof c9); pos += sizeof c9;
+    }
     memcpy(b + pos, m, sizeof *m);
     sum = proj_hash(b, PROJ_STORE_V9 - 4u); memcpy(b + PROJ_STORE_V9 - 4u, &sum, 4);
 }
