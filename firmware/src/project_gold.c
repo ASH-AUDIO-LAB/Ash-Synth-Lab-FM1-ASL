@@ -86,8 +86,12 @@ static int proj_gold_import_runtime(project_t *dst, const uint8_t *b, uint32_t l
 static int proj_gold_export_runtime(uint8_t *b, const project_t *src)
 {
 #if NTRK == PROJ_GOLD_MAX_TRACKS
+    int ok;
     if (!proj_gold_from_runtime(&proj_work.gold, src)) return 0;
-    return proj_gold_pack((proj_gold_store_t *)b, &proj_work.gold);
+    ok = proj_gold_pack((proj_gold_store_t *)b, &proj_work.gold);
+    if (src == &proj_work.runtime)
+        (void)proj_gold_to_runtime(&proj_work.runtime, &proj_work.gold);
+    return ok;
 #else
     (void)b; (void)src;
     return 0;
@@ -322,6 +326,12 @@ int proj_gold_to_runtime(project_t *dst, const proj_gold_project_t *src)
     uint32_t i;
     if (src->sel >= NTRK || src->parts != NTRK || src->phys > PROJ_PHYS ||
         !proj_gold_chain_valid(&src->chain) || !proj_gold_motion_valid(&src->motion)) return 0;
+    if ((const void *)dst == (const void *)src) {
+        memmove((uint8_t *)dst + 8u, src, sizeof *src);
+        dst->magic = PROJ_MAGIC; dst->size = sizeof *dst;
+        dst->sum = proj_sum(dst);
+        return proj_engines_ok(dst);
+    }
     memset(dst, 0, sizeof *dst);
     dst->magic = PROJ_MAGIC; dst->size = sizeof *dst;
     memcpy(dst->g, src->g, sizeof dst->g);
@@ -356,6 +366,10 @@ int proj_gold_from_runtime(proj_gold_project_t *dst, const project_t *src)
     uint32_t i;
     if (src->sel >= NTRK || src->parts != NTRK ||
         !chain_valid(&src->chain) || !motion_valid(&src->motion) || !proj_engines_ok(src)) return 0;
+    if ((const void *)dst == (const void *)src) {
+        memmove(dst, (const uint8_t *)src + 8u, sizeof *dst);
+        return 1;
+    }
     memset(dst, 0, sizeof *dst);
     memcpy(dst->g, src->g, sizeof dst->g);
     dst->sel = src->sel; dst->parts = src->parts; dst->phys = src->phys;
