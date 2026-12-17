@@ -443,7 +443,16 @@ static int extended_project_storage_test(void)
     ok &= st_load(OBJ_PROJECT0 + 2u, dst, sizeof dst) == (int)sizeof dst;
     for (i = 0; i < sizeof dst; i++)
         if (dst[i] != (uint8_t)(i * 37u + (i >> 5))) { ok = 0; break; }
-    return check("expanded project payload spans three sectors and keeps the previous copy after a torn write", ok);
+    reset();
+    for (i = 0; i < sizeof src; i++)
+        src[i] = (uint8_t)(i * 19u + (i >> 3));
+    ok &= st_save(OBJ_AUTOSAVE, src, sizeof src) == 0;
+    ok &= st_load(OBJ_AUTOSAVE, dst, sizeof dst) == (int)sizeof src && !memcmp(src, dst, sizeof src);
+    ok &= st_ext_sector(OBJ_AUTOSAVE, 0u, 1u) == 0xF8000u &&
+          st_ext_sector(OBJ_AUTOSAVE, 0u, 2u) == 0xF9000u &&
+          st_ext_sector(OBJ_AUTOSAVE, 1u, 1u) == 0xFA000u &&
+          st_ext_sector(OBJ_AUTOSAVE, 1u, 2u) == 0xFB000u;
+    return check("expanded project and autosave payloads use separate three-sector A/B copies", ok);
 }
 
 int main(void)
