@@ -293,7 +293,7 @@ static void eleven_track_audio(void)
         audio_block(out, 64);
         energy = block_rms(out, 64);
         if (energy < 1.0) ok = 0;
-        printf("audio11: track %2u -> master RMS %.1f %s\\n", k + 1u, energy, energy >= 1.0 ? "ok" : "FAIL");
+        printf("audio11: track %2u -> master RMS %.1f %s\n", k + 1u, energy, energy >= 1.0 ? "ok" : "FAIL");
     }
     check("all eleven independent track outputs reach the master bus", ok);
 }
