@@ -106,7 +106,9 @@
 #define PROJ_MAGIC_V3 0x46554E33u              /* "FUN3": four tracks, PROJ_NP_V3 parameters; read only */
 #define PROJ_MAGIC_V2 0x46554E32u              /* "FUN2": four tracks, PROJ_NP_V2 parameters; read only */
 #define PROJ_MAGIC_V1 0x46554E31u              /* "FUN1": one instrument; loads into track 1 */
-#define PROJ_LEGACY_TRACKS 4u              /* FUN1..FUN10 track count is frozen; never bind old schemas to NTRK */
+#define PROJ_LEGACY_TRACKS 4u
+#define PROJ_GOLD_TAG 0x46554E42u
+#define PROJ_LEGACY_FLASH_TAG 0x4C464C47u              /* FUN1..FUN10 track count is frozen; never bind old schemas to NTRK */
 #define PROJ_GOLD_MAX_TRACKS 11u
 #define PROJ_GOLD_MIDI_BYTES ((PROJ_GOLD_MAX_TRACKS * 5u + 1u + 7u) / 8u)
 #define PROJ_GOLD_CHAIN_BYTES (4u + CHAIN_ROWS * (PROJ_GOLD_MAX_TRACKS + 1u))
@@ -945,6 +947,18 @@ static void proj_fetch(uint32_t slot)
     project_store_t *q = &proj_slot[slot & 3u];
     int n;
     proj_wire_gen++;
+#if NTRK == 11
+    n = st_load(OBJ_PROJECT0 + (slot & 3u), st_buf, ST_PROJECT_PAYLOAD_MAX);
+    if (n >= 4 && *(const uint32_t *)st_buf == PROJ_GOLD_TAG) {
+        if (proj_gold_import_runtime(&proj_scratch, st_buf, (uint32_t)n)) {
+            proj_bound(&proj_scratch);
+            memcpy(q->raw, &((uint32_t){PROJ_GOLD_TAG}), 4u);
+        } else memset(q->raw, 0, 4u);
+    } else if (n > 0 && proj_import(&proj_scratch, st_buf, n)) {
+        proj_bound(&proj_scratch);
+        memcpy(q->raw, &((uint32_t){PROJ_LEGACY_FLASH_TAG}), 4u);
+    } else memset(q->raw, 0, 4u);
+#else
     n = st_load(OBJ_PROJECT0 + (slot & 3u), &proj_wire, sizeof proj_wire);
     if (!proj_import(&proj_scratch, &proj_wire, n))
         memset(q->raw, 0, 4);
@@ -953,8 +967,28 @@ static void proj_fetch(uint32_t slot)
         if (!proj_pack(q, &proj_scratch))
             memset(q->raw, 0, 4);
     }
+#endif
 }
 #endif
+
+static int proj_slot_load_runtime(project_t *dst, uint32_t slot)
+{
+#if NTRK == 11 && FELUCCA_FLASH
+    uint32_t tag;
+    int n;
+    memcpy(&tag, proj_slot[slot & 3u].raw, sizeof tag);
+    if (tag == PROJ_GOLD_TAG || tag == PROJ_LEGACY_FLASH_TAG) {
+        n = st_load(OBJ_PROJECT0 + (slot & 3u), st_buf, ST_PROJECT_PAYLOAD_MAX);
+        if (n <= 0) return 0;
+        if (tag == PROJ_GOLD_TAG) {
+            if (!proj_gold_import_runtime(dst, st_buf, (uint32_t)n)) return 0;
+        } else if (!proj_import(dst, st_buf, n)) return 0;
+        proj_bound(dst);
+        return 1;
+    }
+#endif
+    return proj_import(dst, &proj_slot[slot & 3u], sizeof(project_store_t));
+}
 
 static void project_capture(project_t *p)
 {
@@ -999,8 +1033,27 @@ static int project_save_as(uint32_t slot, const char *name)
         memcpy(p->name, name, str_len(name) < PROJ_NAME_LEN ? str_len(name) : PROJ_NAME_LEN);
     }
     proj_wire_gen++;
+#if NTRK == 11
+#if FELUCCA_FLASH
+    if (!flash_ok) { ui_message("FLASH REQUIRED"); return 2; }
+    if (!proj_gold_export_runtime(st_buf, p) ||
+        st_save(OBJ_PROJECT0 + (slot & 3u), st_buf, PROJ_GOLD_MAX_SIZE)) {
+        ui_message("SAVE ERROR");
+        return 2;
+    }
+    memcpy(proj_slot[slot & 3u].raw, &((uint32_t){PROJ_GOLD_TAG}), 4u);
+    proj_name_get(proj_name, (const uint8_t *)p->name);
+    proj_cur = (uint8_t)(slot & 3u);
+    pat_from_set((slot & 3u) + 1u);
+    proj_kept_now();
+    ui_message("SAVED");
+    return 0;
+#else
+    ui_message("FLASH REQUIRED");
+    return 2;
+#endif
+#else
     if (!proj_pack(&proj_wire, p)) { ui_message("SAVE FORMAT ERROR"); return 2; }
-
 #if FELUCCA_FLASH
     if (flash_ok) {
         if (st_save(OBJ_PROJECT0 + (slot & 3u), &proj_wire, sizeof proj_wire)) {
@@ -1023,6 +1076,7 @@ static int project_save_as(uint32_t slot, const char *name)
     proj_kept_now();
     ui_message("SAVED (RAM)");
     return 0;
+#endif
 }
 static int project_save(uint32_t slot) { return project_save_as(slot, 0); }
 static void project_cur_name(char *b) { str_cpy(b, proj_name, PROJ_NAME_LEN + 1u); }   /* b: 13 bytes */
