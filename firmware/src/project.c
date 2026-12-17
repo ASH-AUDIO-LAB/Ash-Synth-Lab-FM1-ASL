@@ -265,6 +265,23 @@ static void proj_trk_from(proj_trk_t *d, const int16_t *p, uint32_t np, uint8_t 
     }
 }
 
+/* Tracks added after the frozen FUN1..FUN10 schema start empty, with the current power-on engine defaults. */
+static void proj_tracks_init_extra(project_t *q, uint32_t first)
+{
+    uint32_t t, k;
+    for (t = first; t < NTRK; t++) {
+        uint8_t engine = (uint8_t)trk_def_engine(t);
+        q->t[t].engine = engine;
+        q->t[t].preset = PROJ_DEF_SOUND;
+        for (k = 0; k < P_COUNT; k++)
+            q->t[t].p[k] = param_desc_of(engine, k)->def;
+        for (k = 0; k < NSTEP; k++)
+            q->t[t].step[k].time = ST_REST;
+        memcpy(q->fm6[t], FM6_INIT, FM6_PACKED);
+        q->mch[t] = 0;
+    }
+}
+
 /* the DRUM tracks of a project of before the grid: their lanes' notes as hits (see the top) */
 static void proj_grid(project_t *q)
 {
@@ -738,6 +755,7 @@ static int proj_unpack(project_t *q, const uint8_t *b, uint32_t st)
             step_set_nudge(s, (int32_t)(nd ^ 8u) - 8);
         }
     }
+    proj_tracks_init_extra(q, PROJ_LEGACY_TRACKS);
     if (v10)                                            /* (FUN10: sections, a slot per track; before: rows) */
         memcpy(&q->chain, b + pos, sizeof q->chain);
     else {
