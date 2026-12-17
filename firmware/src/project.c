@@ -535,7 +535,10 @@ static int proj_import_any(project_t *q, const void *b, int n);
  * is not one (it never was: no engine number past the last was ever stored) */
 static int proj_engines_ok(const project_t *q)
 {
-    uint32_t t, big = 0;
+    uint32_t t;
+#if NTRK > NPART
+    uint32_t big = 0;
+#endif
     for (t = 0; t < NTRK; t++) {
         uint32_t e = q->t[t].engine;
         if (e >= NENGINES) return 0;
