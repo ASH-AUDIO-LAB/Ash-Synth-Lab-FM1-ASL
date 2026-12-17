@@ -303,7 +303,7 @@ int proj_gold_to_runtime(project_t *dst, const proj_gold_project_t *src)
     dst->motion = src->motion;
     memcpy(dst->name, src->name, sizeof dst->name);
     dst->sum = proj_sum(dst);
-    return 1;
+    return proj_engines_ok(dst);
 #else
     (void)dst; (void)src;
     return 0;
@@ -315,7 +315,7 @@ int proj_gold_from_runtime(proj_gold_project_t *dst, const project_t *src)
 #if NTRK == PROJ_GOLD_MAX_TRACKS
     uint32_t i;
     if (src->sel >= NTRK || src->parts != NTRK ||
-        !chain_valid(&src->chain) || !motion_valid(&src->motion)) return 0;
+        !chain_valid(&src->chain) || !motion_valid(&src->motion) || !proj_engines_ok(src)) return 0;
     memset(dst, 0, sizeof *dst);
     memcpy(dst->g, src->g, sizeof dst->g);
     dst->sel = src->sel; dst->parts = src->parts; dst->phys = src->phys;
