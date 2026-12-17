@@ -222,3 +222,38 @@ Validated commit: `dc9d624ff3258cf387d5e2a08af7c228f3d3a129` on `ash-synth-lab/b
 - No physical FM-1 was flashed. PHYS/DRUM audio bundles still require listening review.
 
 **Scope remains explicit:** this successful artifact is the existing four-rendered-part baseline. It does not implement eight or eleven independent musical tracks. Do not install or label it as BETA GOLD. The 8-track minimum / 11-track target, versioned storage migration, UI/MIDI expansion, scenes/morph, hardware resource measurements and physical FM-1 validation remain open.
+
+
+## 8. Source-level verification update — 17 Dec 2026
+
+This addendum supersedes the older four-part/eight-voice baseline statements above where they conflict with the current source on `ash-synth-lab/beta-gold-integrated`. It records source facts, not a release certification.
+
+### Eleven resident audio parts — implemented in source; fresh regression pending
+
+- `firmware/src/core.h` defines `NPART=11`, `NTRK=NPART`, and `NVOICE_BUDGET=11`. Each `trk[0..10]` is a resident audio part; this is not an eleven-lane MIDI-only claim.
+- `seq.c:seq_start()` initializes all eleven resident tracks together. Each track owns its own `step[64]`, sequencer cursor, selected engine, parameters, level, pan, mute and runtime state. Project save/load iterates all eleven tracks.
+- The mixer and track EQ index the same eleven resident parts. The four-band per-track EQ array is `ash_eq_track[NPART][4]`; master EQ is a separate `ash_eq_master[4]`.
+- The global sounding-voice budget is eleven, not eleven voices per track. Each track has four local voice slots, while the allocator arbitrates the eleven global sounding voices across tracks. This distinction must remain explicit in UI and documentation.
+- Track selection is available through the TRACKS editor's KNOB 1 and the existing MIDI-follow path. Selecting a track changes the sound, pages and pattern being edited; the other resident tracks continue to own their own state.
+
+### Engine-memory limit — bounded and enforced, not unlimited
+
+- `engines.c` defines one shared engine-state pool of 13,344 bytes for all eleven parts. It is not 13,344 bytes per track.
+- Engine state is allocated per track from that pool. If a requested engine cannot fit, the allocator marks the track's failure flag and falls back safely to ANALOG rather than allowing an out-of-bounds engine-memory access. Idle memory-free-engine regions may be reclaimed.
+- Therefore eleven audio parts and eleven simultaneous voices are supported by the resident track/voice architecture, but every arbitrary combination of eleven memory-heavy engine instances is not yet certified. The release gate must test the actual supported engine combinations and confirm that allocation failures are surfaced clearly to the player. Do not silently advertise eleven simultaneous ADPCM/PHYS/GRAIN-heavy instances without a measured proof.
+
+### New regression work in progress
+
+- The host suite now includes an explicit test that initializes eleven ANALOG tracks with separate 64-step patterns, starts transport once, mixes blocks and checks that all eleven tracks advance and retain a sounding voice concurrently.
+- The ADPCM and DRUM host tests were updated to reset and inspect the shared engine-memory pool rather than the removed legacy allocator.
+- A full CI run for the exact current integration commit is required to validate these changes. The first run after the new eleven-track test was cancelled while commits were still being pushed; the replacement run is pending/in progress as this addendum is written.
+- The source build and recovery-package integrity checks succeeded in the preceding workflow, but this does not substitute for the complete regression, target memory/CPU report, installer validation or physical FM-1 testing.
+
+### Still not certified
+
+- Physical FM-1 operation with eleven independently sequenced parts and eleven concurrent sounding voices.
+- Worst-case combinations of engine-memory users, sample/ADPCM memory, CPU and effects.
+- All eleven track identities/colours and every control path in a full device workflow.
+- Final BETA GOLD installer and recovery test on the physical unit.
+
+No physical FM-1 was flashed during this work. Keep PR #24 draft and do not publish an installer until the release gates above pass.
