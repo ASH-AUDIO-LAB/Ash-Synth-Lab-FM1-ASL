@@ -15,16 +15,8 @@
 #define PROJ_GOLD_SUM_OFF (PROJ_GOLD_NAME_OFF + PROJ_NAME_LEN)
 _Static_assert(PROJ_GOLD_SUM_OFF + 4u == PROJ_GOLD_MAX_SIZE, "FUNB offsets and size");
 
-typedef struct {
-    uint16_t place; /* track * 64 + step; 0..703 */
-    uint8_t param;
-    int8_t value;
-} proj_gold_motion_event_t;
-typedef struct {
-    uint8_t count;
-    uint16_t on; /* bit per track, 0..10 */
-    proj_gold_motion_event_t event[MOTION_MAX];
-} proj_gold_motion_t;
+typedef motion_event_t proj_gold_motion_event_t;
+typedef motion_store_t proj_gold_motion_t; /* widened runtime motion model: 16-bit place and 11-bit on mask */
 _Static_assert(sizeof(proj_gold_motion_event_t) == 4u && sizeof(proj_gold_motion_t) == PROJ_GOLD_MOTION_BYTES, "FUNB motion model");
 typedef struct {
     uint8_t slot[PROJ_GOLD_MAX_TRACKS];
@@ -55,7 +47,6 @@ typedef union {
 } proj_gold_store_t;
 
 _Static_assert(sizeof(proj_gold_chain_t) == PROJ_GOLD_CHAIN_BYTES, "FUNB chain record");
-_Static_assert(sizeof(proj_gold_motion_event_t) == 4u, "FUNB motion event");
 _Static_assert(PROJ_GOLD_MAX_SIZE <= ST_PROJECT_PAYLOAD_MAX, "FUNB fits expanded A/B flash storage");
 
 static int proj_gold_chain_valid(const proj_gold_chain_t *c)
