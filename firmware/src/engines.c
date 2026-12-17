@@ -4,14 +4,10 @@
  * factory patterns (SAVE > PHRASES) and the parts' sounds at power-on. */
 #include "../engines/src/dsp.c"   /* Felucca-Engines (MIT): the shared DSP blocks */
 
-/* The parts' engine memory (1.5): a part plays one engine at a time, so the engines with large per-part state
- * (engine_t.mem: PHYS's slots, GRAIN's grains and index, DRUM's lanes, FM6's notes, SLICE's reverse windows)
- * keep it in one region per part instead of an array each. The region holds the state of the engine that
- * last claimed it (eng_mem_owner); a switch to another such engine zeroes its engine_t.mem bytes, which is
- * the state each had at power-on, so a switch sounds as it did with the arrays (tests/union_test.c). State
- * that runs on across notes and switches stays outside (WHEEL's wheels, GRAIN's random numbers).
- * Sized by the largest, ADPCM when it is built (else PHYS, 3 x SYMP's slot); an engine that needs more than ENG_MEM_PART grows it for
- * every track (x NTRK of the pool). Zero-initialised pool section: main.c fm1_cstart clears it. */
+/* Engine state is shared by the engine that currently owns a track. The four-track stable build keeps
+ * the original fixed regions. ASL Gold uses three large blocks and eight compact blocks, assigned on
+ * engine changes; this keeps 11 tracks without reserving the largest engine state eleven times.
+ * State is zeroed on a new owner. WHEEL's wheels and GRAIN's random numbers remain outside. */ */
 #if FELUCCA_ADPCM
 #define ENG_MEM_PART 13344u    /* ADPCM: its 192 ms echo line, 8 voices and the DSP (13288 B; host pointers 13320) */
 #else
@@ -34,6 +30,15 @@ static uint8_t eng_mem_block[NTRK], eng_mem_owner[NTRK];
 static uint8_t eng_mem_big_used[ENG_MEM_BIG_N], eng_mem_small_used[ENG_MEM_SMALL_N];
 #define ENG_MEM(p) (eng_mem_ptr[p])
 #define ENG_MEM_SMALL_FITS(name, size) _Static_assert((size) <= ENG_MEM_SMALL, name " state over compact engine slot")
+static void eng_mem_reset(void)
+{
+    uint32_t i;
+    for (i = 0; i < NTRK; i++) {
+        eng_mem_ptr[i] = 0; eng_mem_block[i] = 0; eng_mem_owner[i] = 0;
+    }
+    for (i = 0; i < ENG_MEM_BIG_N; i++) eng_mem_big_used[i] = 0;
+    for (i = 0; i < ENG_MEM_SMALL_N; i++) eng_mem_small_used[i] = 0;
+}
 static uint32_t eng_mem_block_size(uint32_t b)
 {
     return b && b <= ENG_MEM_BIG_N ? ENG_MEM_PART : b > ENG_MEM_BIG_N ? ENG_MEM_SMALL : 0u;
