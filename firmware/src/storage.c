@@ -137,16 +137,16 @@ static int st_head(uint32_t obj, uint32_t copy, st_hdr_t *h)   /* commit record 
     return 0;
 }
 
-static int st_body(uint32_t obj, uint32_t copy, const st_hdr_t *h)   /* payload -> st_buf, CRC ok: 0 */
+static int st_body(uint32_t obj, uint32_t copy, const st_hdr_t *h)   /* streaming payload CRC ok: 0 */
 {
-    if (st_payload_read(obj, copy, st_buf, h->len) || st_crc32(st_buf, h->len) != h->crc)
-        return -1;
+    uint32_t crc;
+    if (st_payload_crc(obj, copy, h->len, &crc) || crc != h->crc) return -1;
     return 0;
 }
 
 /* the current copy: the newest valid sequence (A on a tie), -1 when
- * neither is valid. Headers first; only the winner's payload is read (it
- * is left in st_buf). */
+ * neither is valid. Headers first; the winner's payload is CRC-checked in
+ * 256-byte pages without disturbing the staging buffer. */
 static int st_current(uint32_t obj, st_hdr_t *h)
 {
     st_hdr_t a, b;
@@ -172,12 +172,11 @@ static int st_current(uint32_t obj, st_hdr_t *h)
 /* load the whole object into dst; returns its length, or -1 if it does not fit */
 static int st_load(uint32_t obj, void *dst, uint32_t max)
 {
-    uint32_t i;
     st_hdr_t h;
-    if (obj >= OBJ_COUNT || st_current(obj, &h) < 0 || h.len > max)
+    int cur;
+    if (obj >= OBJ_COUNT || (cur = st_current(obj, &h)) < 0 || h.len > max ||
+        st_payload_read(obj, (uint32_t)cur, dst, h.len))
         return -1;
-    for (i = 0; i < h.len; i++)
-        ((uint8_t *)dst)[i] = st_buf[i];
     return (int)h.len;
 }
 
