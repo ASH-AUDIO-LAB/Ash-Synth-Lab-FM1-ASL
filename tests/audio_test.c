@@ -50,7 +50,7 @@ static void fresh(void)
     memset(&song, 0, sizeof song);
     memset(&chain, 0, sizeof chain);
     host_tracks_init();
-    for (p = 0; p < NPART; p++) host_preset(&trk[p], 0, 0);
+    for (p = 0; p < NTRK; p++) host_preset(&trk[p], 0, 0);
     memset(&felucca_dbg, 0, sizeof felucca_dbg);
     audio_cpu_rem = audio_halves = audio_max_us = 0;
     shed_req = 0; shed_count = 0; shed_over = 0;
@@ -275,9 +275,36 @@ static void boot_keys(void)
           ref > 100.0 && fabs(quiet - ref) < 1e-9 && silent == 0.0);
 }
 
+#if NTRK == 11
+static void eleven_track_audio(void)
+{
+    uint32_t k, i;
+    int32_t out[2 * 64];
+    int ok = 1;
+    for (k = 0; k < NTRK; k++) {
+        double energy;
+        fresh();
+        for (i = 0; i < NTRK; i++) {
+            host_preset(&trk[i], 0, 0);
+            trk[i].p[P_LEVEL] = 127;
+            trk[i].p[P_PAN] = 64;
+        }
+        trk_note_on(&trk[k], 60u + (k % 12u), 110);
+        audio_block(out, 64);
+        energy = block_rms(out, 64);
+        if (energy < 1.0) ok = 0;
+        printf("audio11: track %2u -> master RMS %.1f %s\\n", k + 1u, energy, energy >= 1.0 ? "ok" : "FAIL");
+    }
+    check("all eleven independent track outputs reach the master bus", ok);
+}
+#endif
+
 int main(void)
 {
     setvbuf(stdout, NULL, _IONBF, 0);
+#if NTRK == 11
+    eleven_track_audio();
+#endif
     usb_level();
     boot_keys();
     overload(); dma();
