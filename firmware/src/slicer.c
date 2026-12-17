@@ -216,7 +216,8 @@ static __attribute__((noinline)) void slicer_track_sd(const track_t *t, int32_t 
     uint32_t k = (uint32_t)(t - trk), i = 0;
     sl_t *s = &sl[k];
     int act;
-    if (t->p[P_SLCR] == SL_STUT) s->no_buf = (uint8_t)!sl_buf_claim(k);
+    if (sl_lent) { s->no_buf = 1; s->loop = 0; s->rec_on = 0; s->rec = 0; s->w = 0; }
+    else if (t->p[P_SLCR] == SL_STUT) s->no_buf = (uint8_t)!sl_buf_claim(k);
     else s->no_buf = 0;
     act = t->p[P_SLCR] != SL_OFF || s->gc || s->w;
     while (i < n) {
