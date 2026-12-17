@@ -284,6 +284,7 @@ static void eleven_track_audio(void)
     for (k = 0; k < NTRK; k++) {
         double energy;
         fresh();
+        song.master_q12 = 2048;             /* mix_block applies the master gain */
         for (i = 0; i < NTRK; i++) {
             host_preset(&trk[i], 0, 0);
             trk[i].p[P_LEVEL] = 127;
