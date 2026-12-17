@@ -891,8 +891,10 @@ static void proj_legacy_drums(track_t *t)
         t->p[P_DIST + i] = (int16_t)(pr->fx[i] ? pr->fx[i] - 1 : FX_DEF[i]);
 }
 
-static project_t proj_scratch               /* decoded main-loop work, never audio ISR */
-    __attribute__((section(".pool")));
+static project_t *proj_scratch_ptr(void);
+#define proj_scratch (*proj_scratch_ptr())
+static int proj_gold_import_runtime(project_t *dst, const uint8_t *b, uint32_t len);
+static int proj_gold_export_runtime(uint8_t *b, const project_t *src);
 static char proj_name[PROJ_NAME_LEN + 1u]    /* the name of the music as it is now (loaded, saved, the editor's */
     __attribute__((section(".pool")));       /* runtime restore); "" = none. A save takes it unless one is given */
 #define PROJ_NO_SLOT 0xFFu
