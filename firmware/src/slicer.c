@@ -19,7 +19,7 @@
  * step_samples); sample exact. With the SLICER OFF and no ramp left, the signal is not touched. */
 #define SL_NPAT 16
 #define SL_LEN 4096u                    /* recording, 22.05 kHz samples a track: 186 ms, 8 KB */
-#define SL_SLOTS 2u                     /* two independent STUT buffers; also a contiguous 186 ms perform loop */
+#define SL_SLOTS (NTRK > 4 ? 2u : NTRK)                     /* two independent STUT buffers; also a contiguous 186 ms perform loop */
 #define SL_RAMP_LOG2 7
 #define SL_RAMP (1 << SL_RAMP_LOG2)     /* 128 samples, 2.9 ms */
 #define SL_SLOPE (32768 / SL_RAMP)
