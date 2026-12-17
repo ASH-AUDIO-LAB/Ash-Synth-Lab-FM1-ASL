@@ -189,10 +189,10 @@ static int st_save_to(uint32_t obj, const void *src, uint32_t len, int to)
     st_hdr_t h;
     if (obj >= OBJ_COUNT || len > st_capacity(obj) || to > 1)
         return -1;
-    for (off = 0; off < len; off++)
-        st_buf[off] = ((const uint8_t *)src)[off];    /* the driver wants RAM sources */
     cur = st_current(obj, &h);
     seq = cur < 0 ? 0u : h.seq;
+    for (off = 0; off < len; off++)
+        st_buf[off] = ((const uint8_t *)src)[off];    /* stage after current-copy validation */
     if (to < 0)
         to = cur == 0 ? 1 : 0;                        /* write the other copy */
     base = st_sector(obj, (uint32_t)to);
