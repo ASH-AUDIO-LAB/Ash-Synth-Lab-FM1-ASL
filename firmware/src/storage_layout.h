@@ -20,6 +20,8 @@
 #endif
 
 _Static_assert(ST_PROJECT_EXT_BASE + 4u * ST_PROJECT_EXT_SECTORS * ST_SECTOR == 0xF8000u,
-               "expanded project storage stays below the reserved settings area");
+               "expanded project storage ends before autosave extension");
+_Static_assert(0xF8000u + 4u * ST_SECTOR == 0xFC000u,
+               "expanded autosave storage ends before settings sector A");
 
 #endif
