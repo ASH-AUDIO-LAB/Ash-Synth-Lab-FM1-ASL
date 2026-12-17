@@ -16,6 +16,12 @@
 #define ST_SECTOR 4096u
 #define ST_PAYLOAD_OFF 256u
 #define ST_PAYLOAD_MAX (ST_SECTOR - ST_PAYLOAD_OFF)
+#define ST_PROJECT_EXT_BASE 0xE8000u
+#define ST_PROJECT_EXT_SECTORS 4u             /* two extra sectors per A/B copy, per project slot */
+#define ST_PROJECT_PAYLOAD_MAX (ST_PAYLOAD_MAX + 2u * ST_SECTOR)
+#define ST_BUFFER_MAX ST_PROJECT_PAYLOAD_MAX
+_Static_assert(ST_PROJECT_EXT_BASE + 4u * ST_PROJECT_EXT_SECTORS * ST_SECTOR == 0xF8000u,
+               "expanded project storage stays below the reserved settings area");
 
 /* flash map (FL_DATA 0x97000..0xDFFFF, FL_GLOB 0xFC000.., FL_AUTO 0xE5000..0xE6FFF, FL_VBANK 0xE7000): settings 0xFC000, projects
  * 0x97000..0x9EFFF, user sample slots 0xA0000..0xDBFFF (eng_sample.c), user preset banks 0xDC000..0xDFFFF (upreset.c),
@@ -74,15 +80,62 @@ static uint32_t st_sector(uint32_t obj, uint32_t copy)  /* flash offset of copy 
     return 0x97000u + (obj - OBJ_PROJECT0) * 2u * ST_SECTOR + copy * ST_SECTOR;
 }
 
-static uint8_t st_buf[ST_PAYLOAD_MAX] __attribute__((aligned(4), section(".pool")));   /* (main loop only) */
+static uint8_t st_buf[ST_BUFFER_MAX] __attribute__((aligned(4), section(".pool")));   /* (main loop only) */
 
+static int st_project(uint32_t obj) { return obj >= OBJ_PROJECT0 && obj < OBJ_UPRESET0; }
+static uint32_t st_capacity(uint32_t obj) { return st_project(obj) ? ST_PROJECT_PAYLOAD_MAX : ST_PAYLOAD_MAX; }
+static uint32_t st_project_ext_sector(uint32_t obj, uint32_t copy, uint32_t part)
+{
+    return ST_PROJECT_EXT_BASE + (obj - OBJ_PROJECT0) * ST_PROJECT_EXT_SECTORS * ST_SECTOR +
+           copy * 2u * ST_SECTOR + (part - 1u) * ST_SECTOR;
+}
+static int st_payload_read(uint32_t obj, uint32_t copy, void *dst, uint32_t len)
+{
+    uint32_t off = 0, n, part;
+    if (len > st_capacity(obj))
+        return -1;
+    n = len > ST_PAYLOAD_MAX ? ST_PAYLOAD_MAX : len;
+    if (n && st_read(st_sector(obj, copy) + ST_PAYLOAD_OFF, dst, n))
+        return -1;
+    off += n;
+    for (part = 1; off < len && part <= 2u; part++) {
+        n = len - off > ST_SECTOR ? ST_SECTOR : len - off;
+        if (!st_project(obj) || st_read(st_project_ext_sector(obj, copy, part), (uint8_t *)dst + off, n))
+            return -1;
+        off += n;
+    }
+    return off == len ? 0 : -1;
+}
+static int st_payload_write(uint32_t obj, uint32_t copy, const void *src, uint32_t len)
+{
+    uint32_t off = 0, n, part, base, page;
+    n = len > ST_PAYLOAD_MAX ? ST_PAYLOAD_MAX : len;
+    base = st_sector(obj, copy) + ST_PAYLOAD_OFF;
+    for (page = 0; page < n; page += 256u) {
+        uint32_t count = n - page > 256u ? 256u : n - page;
+        if (st_prog(base + page, (const uint8_t *)src + page, count))
+            return -1;
+    }
+    off += n;
+    for (part = 1; off < len && part <= 2u; part++) {
+        n = len - off > ST_SECTOR ? ST_SECTOR : len - off;
+        base = st_project_ext_sector(obj, copy, part);
+        for (page = 0; page < n; page += 256u) {
+            uint32_t count = n - page > 256u ? 256u : n - page;
+            if (st_prog(base + page, (const uint8_t *)src + off + page, count))
+                return -1;
+        }
+        off += n;
+    }
+    return off == len ? 0 : -1;
+}
 static int st_head(uint32_t obj, uint32_t copy, st_hdr_t *h)   /* commit record valid: 0 */
 {
     if (obj >= OBJ_COUNT || copy > 1u)
         return -1;
     if (st_read(st_sector(obj, copy), h, sizeof *h))
         return -1;
-    if (h->magic != ST_MAGIC || h->type != obj || h->slot != copy || h->len > ST_PAYLOAD_MAX ||
+    if (h->magic != ST_MAGIC || h->type != obj || h->slot != copy || h->len > st_capacity(obj) ||
         h->hcrc != st_crc32(h, sizeof *h - 4u))
         return -1;
     return 0;
@@ -90,7 +143,7 @@ static int st_head(uint32_t obj, uint32_t copy, st_hdr_t *h)   /* commit record 
 
 static int st_body(uint32_t obj, uint32_t copy, const st_hdr_t *h)   /* payload -> st_buf, CRC ok: 0 */
 {
-    if (st_read(st_sector(obj, copy) + ST_PAYLOAD_OFF, st_buf, h->len) || st_crc32(st_buf, h->len) != h->crc)
+    if (st_payload_read(obj, copy, st_buf, h->len) || st_crc32(st_buf, h->len) != h->crc)
         return -1;
     return 0;
 }
@@ -138,7 +191,7 @@ static int st_save_to(uint32_t obj, const void *src, uint32_t len, int to)
     uint32_t seq, base, off;
     int cur, rc;
     st_hdr_t h;
-    if (obj >= OBJ_COUNT || len > ST_PAYLOAD_MAX || to > 1)
+    if (obj >= OBJ_COUNT || len > st_capacity(obj) || to > 1)
         return -1;
     cur = st_current(obj, &h);
     seq = cur < 0 ? 0u : h.seq;
@@ -149,11 +202,13 @@ static int st_save_to(uint32_t obj, const void *src, uint32_t len, int to)
         st_buf[off] = ((const uint8_t *)src)[off];    /* the driver wants RAM sources */
     if ((rc = st_erase(base)) != 0)
         return rc;
-    for (off = 0; off < len; off += 256u) {
-        uint32_t n = len - off > 256u ? 256u : len - off;
-        if ((rc = st_prog(base + ST_PAYLOAD_OFF + off, st_buf + off, n)) != 0)
+    if (st_project(obj)) {
+        if ((rc = st_erase(st_project_ext_sector(obj, (uint32_t)to, 1u))) != 0 ||
+            (rc = st_erase(st_project_ext_sector(obj, (uint32_t)to, 2u))) != 0)
             return rc;
     }
+    if ((rc = st_payload_write(obj, (uint32_t)to, st_buf, len)) != 0)
+        return rc;
     h.magic = ST_MAGIC;
     h.type = (uint16_t)obj;
     h.slot = (uint16_t)to;
