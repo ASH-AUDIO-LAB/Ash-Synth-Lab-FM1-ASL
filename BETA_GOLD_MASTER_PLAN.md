@@ -257,3 +257,10 @@ This addendum supersedes the older four-part/eight-voice baseline statements abo
 - Final BETA GOLD installer and recovery test on the physical unit.
 
 No physical FM-1 was flashed during this work. Keep PR #24 draft and do not publish an installer until the release gates above pass.
+
+
+### Two-digit track identity in the device UI
+
+- Corrected the track number rendering paths used by the main status header, clear/initialize/clean confirmation dialogs, pattern replacement/clear dialogs, automation clear dialog, REC-layer clear action, undo/redo feedback and the post-clear notification.
+- Track indices 10 and 11 now render as T10 and T11 / 10 and 11 instead of punctuation characters produced by adding the index to '1'.
+- This is a source change only until the next complete build, UI rendering checks and on-device interaction test pass.
