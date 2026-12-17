@@ -46,7 +46,7 @@ The branch now contains these preparatory code changes (runtime track count rema
 
 The engine memory pool is currently 13,344 bytes per track (ADPCM build). Eleven tracks would reserve 146,784 bytes for this pool alone, versus 53,376 bytes at four tracks: an increase of 93,408 bytes before `track_t`, voice slots, project caches, audio buffers and stack. This is now an explicit RAM-budget gate, not something to ignore when changing `NTRK`.
 
-The storage extension gives the future project format enough flash payload capacity, but it does not yet provide the new FUNB serializer, expanded project cache, or full save/load integration. The current firmware still runs four tracks.
+The FUNB serializer and motion wire schema now exist, but they are not yet connected to the project save/load UI, retained slot cache or autosave path. The current firmware still runs four tracks; the Gold codec is an isolated, testable schema foundation, not a claim that eleven audio tracks are already playable.
 
 ## Required implementation sequence
 
