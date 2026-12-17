@@ -65,6 +65,32 @@ int main(void)
     if (!eng_mem_claim(&trk[4])) return fail("second freed large block was not reusable");
     if (!unique_blocks()) return fail("reallocated state blocks overlap");
 
+    {
+        static proj_gold_project_t a, b;
+        static proj_gold_store_t wa, wb;
+        static project_t runtime;
+        uint32_t t, k;
+        memset(&a, 0, sizeof a);
+        for (k = 0; k < G_COUNT; k++) a.g[k] = GP[k].def;
+        a.sel = 10u; a.parts = NTRK; a.phys = PROJ_PHYS;
+        a.chain.count = 1u; a.chain.row[0].repeat = 2u;
+        for (t = 0; t < NTRK; t++) {
+            a.chain.row[0].slot[t] = 0u;
+            a.t[t].engine = 0u; a.t[t].preset = (uint8_t)t;
+            for (k = 0; k < P_COUNT; k++) a.t[t].p[k] = param_desc_of(0, k)->def;
+            for (k = 0; k < NSTEP; k++) a.t[t].step[k].time = ST_REST;
+            memcpy(a.fm6[t], FM6_INIT, FM6_PACKED);
+            a.mch[t] = 0u;
+        }
+        a.t[10].step[63] = (step_t){{72, 0, 0, 0}, 1, ST_NOTE, 0, 100, 0, 0};
+        a.motion.count = 1u; a.motion.on = (uint16_t)(1u << 10);
+        a.motion.event[0] = (motion_event_t){703u, P_LEVEL, 88};
+        memcpy(a.name, "ASH GOLD 11", 11u);
+        if (!proj_gold_pack(&wa, &a) || !proj_gold_to_runtime(&runtime, &a) ||
+            !proj_gold_from_runtime(&b, &runtime) || !proj_gold_pack(&wb, &b) ||
+            memcmp(wa.raw, wb.raw, PROJ_GOLD_MAX_SIZE))
+            return fail("FUNB model/runtime bridge lost track 11, step 64 or automation");
+    }
     puts("PASS: 11 tracks, 3 large + 8 compact engine blocks, refusal and reuse");
     return 0;
 }
