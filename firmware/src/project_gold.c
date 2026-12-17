@@ -67,7 +67,7 @@ static int proj_gold_chain_valid(const proj_gold_chain_t *c)
 static int proj_gold_motion_valid(const proj_gold_motion_t *m)
 {
     uint32_t i, j;
-    if (m->count > MOTION_MAX || (m->on & ~((1u << PROJ_GOLD_MAX_TRACKS) - 1u))) return 0;
+    if (m->count > MOTION_MAX || m->rsv || (m->on & ~((1u << PROJ_GOLD_MAX_TRACKS) - 1u))) return 0;
     for (i = 0; i < m->count; i++) {
         const proj_gold_motion_event_t *e = &m->event[i];
         if (e->place >= PROJ_GOLD_MAX_TRACKS * NSTEP ||
@@ -214,7 +214,7 @@ int proj_gold_unpack(proj_gold_project_t *q, const uint8_t *b, uint32_t len)
     memcpy(&magic, b, 4); memcpy(&size, b + 4, 4);
     memcpy(&sum, b + PROJ_GOLD_SUM_OFF, 4);
     if (magic != PROJ_GOLD_MAGIC || size != PROJ_GOLD_MAX_SIZE ||
-        sum != proj_hash(b, PROJ_GOLD_SUM_OFF) || b[66] != P_COUNT || b[67] != 1u ||
+        sum != proj_hash(b, PROJ_GOLD_SUM_OFF) || b[65] || b[66] != P_COUNT || b[67] != 1u ||
         b[62] >= PROJ_GOLD_MAX_TRACKS || b[63] != PROJ_GOLD_MAX_TRACKS || b[64] > PROJ_PHYS)
         return 0;
     memset(q, 0, sizeof *q);
