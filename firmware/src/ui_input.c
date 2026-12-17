@@ -1983,8 +1983,9 @@ static void ui_input(void)
                 t->nheld = 0;                           /* and the latched arp chord */
                 t->arp_phys = 0;
                 if (kind == CF_CLEAR_TRK) {
-                    char b[12] = "1 CLEARED";
-                    b[0] = (char)('1' + ui.confirm_trk);
+                    char b[12];
+                    fmt_int(b, (int32_t)(ui.confirm_trk % NTRK) + 1);
+                    str_cpy(b + str_len(b), " CLEARED", sizeof b - str_len(b));
                     ui_say("TRACK ", b);
                 } else {
                     ui_message("PATTERN CLEARED");
