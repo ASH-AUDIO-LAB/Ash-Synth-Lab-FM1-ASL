@@ -94,6 +94,10 @@ int main(void)
             !proj_gold_from_runtime(&b, &runtime) || !proj_gold_pack(&wb, &b) ||
             memcmp(wa.raw, wb.raw, PROJ_GOLD_MAX_SIZE))
             return fail("FUNB model/runtime bridge lost track 11, step 64 or automation");
+        if (!proj_gold_import_runtime(proj_scratch_ptr(), wa.raw, PROJ_GOLD_MAX_SIZE) ||
+            !proj_gold_export_runtime(wb.raw, proj_scratch_ptr()) ||
+            memcmp(wa.raw, wb.raw, PROJ_GOLD_MAX_SIZE))
+            return fail("in-place FUNB project workspace overlay corrupted the saved project");
     }
     puts("PASS: 11 tracks, 2 large + 9 compact engine blocks, refusal and reuse");
     return 0;
