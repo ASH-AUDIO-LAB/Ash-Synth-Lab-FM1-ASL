@@ -236,9 +236,9 @@ static void step_set_nudge(step_t *s, int32_t v)
  * value holds until another one changes it. One record per (track, step, id), of either kind */
 #define MOTION_LOCK 0x80u
 #define MOTION_ID(e) ((uint32_t)(e)->param & 0x7Fu)
-typedef struct { uint8_t place, param; int8_t value; } motion_event_t;
-typedef struct { uint8_t count, on, rsv[2]; motion_event_t event[MOTION_MAX]; } motion_store_t;
-_Static_assert(sizeof(motion_store_t) == 388u, "motion disk layout (FUN10)");
+typedef struct { uint16_t place; uint8_t param; int8_t value; } motion_event_t; /* 11 tracks x 64 steps */
+typedef struct { uint8_t count, rsv; uint16_t on; motion_event_t event[MOTION_MAX]; } motion_store_t;
+_Static_assert(sizeof(motion_event_t) == 4u && sizeof(motion_store_t) == 516u, "runtime motion layout (FUNB)");
 #define CHAIN_ROWS 16u
 /* A song section (1.2, FUN10): the PROJECT slot each track plays (0..3, A..D; CHAIN_SILENT "-": that track plays
  * nothing there) and its repeats (1..16). Up to 1.1 a row was {slot, repeat}, all four tracks on that slot
