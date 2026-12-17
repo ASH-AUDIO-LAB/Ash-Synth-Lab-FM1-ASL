@@ -300,6 +300,8 @@ run "update loader: other app -> this build" "$OUT/ldr_test" "$OUT/old.fwsc" bui
 
 if [ -f build/gen/felucca_tables.h ]; then
     $CC -O2 -w -Ibuild/gen -Ifirmware/src -o "$OUT/hostsim" tests/hostsim.c -lm
+    $CC -DFELUCCA_TRACKS=11 -O2 -w -Ibuild/gen -Ifirmware/src -o "$OUT/track11_test" tests/track11_test.c -lm
+    run "ASL Gold: 11-track runtime, compact engine memory pool and FUNB bridge" "$OUT/track11_test"
     $CC -O2 -w -Ibuild/gen -Ifirmware/src -o "$OUT/scale_test" tests/scale_test.c -lm
     run "scales: white-key mapping and note lifecycle" "$OUT/scale_test"
     $CC -w -Ibuild/gen -Ifirmware/src -o "$OUT/chord_test" tests/chord_test.c -lm
