@@ -760,7 +760,7 @@ static int tracks_eleven_test(void)
         failed += !trk[p].v[0].active;
     }
     printf("tracks: eleven independent audio patterns advancing together; active tracks %u/%u, "
-           "simultaneous voices %u/%u: %s\\n",
+           "simultaneous voices %u/%u: %s\n",
            NPART - failed / 2u, NPART, peak, NVOICE_BUDGET,
            NPART == 11u && peak == 11u && !failed ? "ok" : "FAIL");
     return NPART != 11u || peak != 11u || failed != 0u;
@@ -772,7 +772,13 @@ static int tracks_test(const char *dir)
     uint32_t e, pi, s, worst_e = 0, worst_p = 0, heavy[NENGINES] = {0}, bm = 0;
     double worst = 0, best_e[NENGINES] = {0}, four, four_full;
     int fail = 0;
-    {\n        pid_t pid; int st = 0;\n        fflush(stdout); pid = fork();\n        if (!pid) { int rc = tracks_eleven_test(); fflush(stdout); _exit(rc); }\n        waitpid(pid, &st, 0);\n        if (!WIFEXITED(st) || WEXITSTATUS(st)) fail++;\n    }\n    for (s = 0; s < 5u; s++) {
+    {
+        pid_t pid; int st = 0;
+        fflush(stdout); pid = fork();
+        if (!pid) { int rc = tracks_eleven_test(); fflush(stdout); _exit(rc); }
+        waitpid(pid, &st, 0);
+        if (!WIFEXITED(st) || WEXITSTATUS(st)) fail++;
+    }\n    for (s = 0; s < 5u; s++) {
         pid_t pid;
         fflush(stdout);
         pid = fork();
