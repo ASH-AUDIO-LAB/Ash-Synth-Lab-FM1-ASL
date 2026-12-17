@@ -264,3 +264,5 @@ No physical FM-1 was flashed during this work. Keep PR #24 draft and do not publ
 - Corrected the track number rendering paths used by the main status header, clear/initialize/clean confirmation dialogs, pattern replacement/clear dialogs, automation clear dialog, REC-layer clear action, undo/redo feedback and the post-clear notification.
 - Track indices 10 and 11 now render as T10 and T11 / 10 and 11 instead of punctuation characters produced by adding the index to '1'.
 - This is a source change only until the next complete build, UI rendering checks and on-device interaction test pass.
+
+- The active RGB565 identity palette contains eleven distinct colours; the previous comments describing T5–T11 as reserved have been corrected. CI now checks both two-digit track labels and uniqueness of all eleven track colours.
