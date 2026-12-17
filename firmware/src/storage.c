@@ -183,15 +183,13 @@ static int st_load(uint32_t obj, void *dst, uint32_t max)
 /* save into copy `to` (0 A, 1 B; -1: the one that is not the current copy, as st_save) */
 static int st_save_to(uint32_t obj, const void *src, uint32_t len, int to)
 {
-    uint32_t seq, base, off;
+    uint32_t seq, base;
     int cur, rc;
     st_hdr_t h;
     if (obj >= OBJ_COUNT || len > st_capacity(obj) || to > 1)
         return -1;
     cur = st_current(obj, &h);
     seq = cur < 0 ? 0u : h.seq;
-    for (off = 0; off < len; off++)
-        st_buf[off] = ((const uint8_t *)src)[off];    /* stage after current-copy validation */
     if (to < 0)
         to = cur == 0 ? 1 : 0;                        /* write the other copy */
     base = st_sector(obj, (uint32_t)to);
@@ -202,14 +200,14 @@ static int st_save_to(uint32_t obj, const void *src, uint32_t len, int to)
             (rc = st_erase(st_project_ext_sector(obj, (uint32_t)to, 2u))) != 0)
             return rc;
     }
-    if ((rc = st_payload_write(obj, (uint32_t)to, st_buf, len)) != 0)
+    if ((rc = st_payload_write(obj, (uint32_t)to, src, len)) != 0)
         return rc;
     h.magic = ST_MAGIC;
     h.type = (uint16_t)obj;
     h.slot = (uint16_t)to;
     h.seq = seq + 1u;
     h.len = len;
-    h.crc = st_crc32(st_buf, len);
+    h.crc = st_crc32(src, len);
     h.rsv[0] = h.rsv[1] = 0xFFFFFFFFu;
     h.hcrc = st_crc32(&h, sizeof h - 4u);
     if ((rc = st_prog(base, &h, sizeof h)) != 0)       /* the commit record, last */
