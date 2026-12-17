@@ -80,7 +80,7 @@ static void shed_voice(void)
 {
     uint32_t p, i;
     voice_t *best = 0;
-    for (p = 0; p < NPART; p++)
+    for (p = 0; p < NTRK; p++)
         for (i = 0; i < NVOICE; i++) {
             voice_t *v = &trk[p].v[i];
             if (v->active && !v->gate && v->stage != 4u && (!best || v->env < best->env))
@@ -91,7 +91,7 @@ static void shed_voice(void)
         shed_count++;
         return;
     }
-    for (p = 0; p < NPART; p++) {
+    for (p = 0; p < NTRK; p++) {
         const track_t *t = &trk[p];
         uint32_t mode = trk_vmode(t), low = mode == V_POLY ? lowest_held(t) : 0u;
         for (i = 0; i < NVOICE; i++) {
