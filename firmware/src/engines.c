@@ -19,7 +19,7 @@
  * PHYS / GRAIN / optional ADPCM; compact slots cover DRUM, FM6 and SLICE. A track owns one block
  * for its current engine. If no suitable block is free, the engine change is refused at block
  * boundary and the track keeps its previous engine. */
-#define ENG_MEM_SMALL 2048u
+#define ENG_MEM_SMALL 2032u
 #define ENG_MEM_BIG_N 2u
 #define ENG_MEM_SMALL_N (NTRK - ENG_MEM_BIG_N)
 #define ENG_MEM_NONE 0u
