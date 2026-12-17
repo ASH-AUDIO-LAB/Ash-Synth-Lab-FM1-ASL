@@ -918,8 +918,7 @@ static void draw_foot(void)
         }
     }
     str_cpy(s, ename, sizeof s);
-    s[str_len(s) + 1u] = 0;
-    s[str_len(s)] = (char)('1' + song.sel);
+    fmt_int(s + str_len(s), (int32_t)song.sel + 1);
     str_cpy(s + str_len(s), pn, 16);
     str_cpy(s + str_len(s), ti, sizeof ti);
     {   /* step markers: the playhead only when it is in the shown bank, the cursor only in SEQ */
@@ -1554,8 +1553,9 @@ static void confirm_text(char *a, char *b)
     b[0] = 0;
     switch (ui.confirm) {
     case CF_CLEAR_TRK:
-        str_cpy(a, "CLEAR TRACK 1?", 24);
-        a[12] = (char)('1' + k % NTRK);
+        str_cpy(a, "CLEAR TRACK ", 24);
+        fmt_int(a + str_len(a), (int32_t)(k % NTRK) + 1);
+        str_cpy(a + str_len(a), "?", 24 - str_len(a));
         str_cpy(b, "STEPS AND AUTOMATION", 24);      /* (1.8: the automation goes too) */
         break;
     case CF_OVR_PROJ:
@@ -1583,12 +1583,14 @@ static void confirm_text(char *a, char *b)
         str_cpy(a, "CLEAR SONG ORDER?", 24);
         break;
     case CF_INIT_SOUND:
-        str_cpy(a, "INITIALIZE T1 SOUND?", 24);       /* (1.8: the track) */
-        a[12] = (char)('1' + k % NTRK);
+        str_cpy(a, "INITIALIZE T", 24);
+        fmt_int(a + str_len(a), (int32_t)(k % NTRK) + 1);
+        str_cpy(a + str_len(a), " SOUND?", 24 - str_len(a));
         break;
     case CF_CLEAN_SOUND:                             /* 1.5.5 (#190): the basic sound, nothing added */
-        str_cpy(a, "CLEAN INIT T1 SOUND?", 24);
-        a[12] = (char)('1' + k % NTRK);
+        str_cpy(a, "CLEAN INIT T", 24);
+        fmt_int(a + str_len(a), (int32_t)(k % NTRK) + 1);
+        str_cpy(a + str_len(a), " SOUND?", 24 - str_len(a));
         str_cpy(b, "NO FX, NO MOD", 24);
         break;
     case CF_LEARN_CLEAR:                             /* 1.8: MENU > MIDI > LEARN CLEAR */
@@ -1606,7 +1608,9 @@ static void confirm_text(char *a, char *b)
         str_cpy(b, "SAVED PROJECTS STAY", 24);
         break;
     case CF_CLEAR_MOTION:
-        str_cpy(a, "CLEAR T1 AUTOMATION?", 24); a[7] = (char)('1' + k % NTRK);
+        str_cpy(a, "CLEAR T", 24);
+        fmt_int(a + str_len(a), (int32_t)(k % NTRK) + 1);
+        str_cpy(a + str_len(a), " AUTOMATION?", 24 - str_len(a));
         break;
     case CF_OVR_USER:
         str_cpy(a, "OVERWRITE ", 24);
@@ -1627,14 +1631,16 @@ static void confirm_text(char *a, char *b)
         break;
     case CF_LOAD_PAT: {
         char tag[4];
-        str_cpy(a, "REPLACE T1 SEQUENCE?", 24);
-        a[9] = (char)('1' + k % NTRK);
+        str_cpy(a, "REPLACE T", 24);
+        fmt_int(a + str_len(a), (int32_t)(k % NTRK) + 1);
+        str_cpy(a + str_len(a), " SEQUENCE?", 24 - str_len(a));
         pat_label(pat_pick(), tag, b);               /* with the pattern picked */
         break;
     }
     default:
-        str_cpy(a, "CLEAR T1 SEQUENCE?", 24);     /* the header (T1..T4) is hidden */
-        a[7] = (char)('1' + k % NTRK);
+        str_cpy(a, "CLEAR T", 24);
+        fmt_int(a + str_len(a), (int32_t)(k % NTRK) + 1);
+        str_cpy(a + str_len(a), " SEQUENCE?", 24 - str_len(a));
         str_cpy(b, "STEPS AND AUTOMATION", 24);      /* (1.8: the automation goes too) */
         break;
     }
