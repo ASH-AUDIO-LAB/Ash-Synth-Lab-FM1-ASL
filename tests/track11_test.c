@@ -4,6 +4,9 @@
 #define main hostsim_main
 #include "hostsim.c"
 #undef main
+#define PROJ_HOST 1
+#include "../firmware/src/project.c"
+#include "../firmware/src/project_gold.c"
 
 static int fail(const char *s)
 {
