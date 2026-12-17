@@ -535,10 +535,14 @@ static int proj_import_any(project_t *q, const void *b, int n);
  * is not one (it never was: no engine number past the last was ever stored) */
 static int proj_engines_ok(const project_t *q)
 {
-    uint32_t t;
-    for (t = 0; t < NTRK; t++)
-        if (q->t[t].engine >= NENGINES)
-            return 0;
+    uint32_t t, big = 0;
+    for (t = 0; t < NTRK; t++) {
+        uint32_t e = q->t[t].engine;
+        if (e >= NENGINES) return 0;
+#if NTRK > NPART
+        if (ENGINES[e]->mem > ENG_MEM_SMALL && ++big > ENG_MEM_BIG_N) return 0;
+#endif
+    }
     return 1;
 }
 /* n bytes of a stored project (any format) -> q as today's, DIGITAL and SAMPLE PERC tracks converted; 0 = not a
