@@ -344,7 +344,7 @@ static void fm6_sync(const track_t *t)
 static fm6_note_t *fm6_note_of(track_t *t, voice_t *v)
 {
     uint32_t i;
-    if (t < &trk[0] || t >= &trk[NPART])
+    if (t < &trk[0] || t >= &trk[NTRK])
         return 0;
     i = (uint32_t)(v - t->v);
     return i < FM6_POLY ? (fm6_note_t *)ENG_MEM(t - trk) + i : 0;
