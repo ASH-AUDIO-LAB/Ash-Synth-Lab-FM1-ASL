@@ -44,7 +44,7 @@ The branch now contains these preparatory code changes (runtime track count rema
 
 ## Resource implications
 
-The naive eleven-times-largest engine pool would reserve 141,768 bytes in the default build (146,784 with ADPCM), versus 51,552 bytes at four tracks. The Gold allocator now reserves 44,208 bytes by default (45,120 with ADPCM), with at most two tracks holding large engine states simultaneously. The linker budget still requires the actual target build to retain at least 8 KiB of pool headroom and 4 KiB of .bss headroom; the eleven-track build must prove both.
+The naive eleven-times-largest engine pool would reserve 141,768 bytes in the default build (146,784 with ADPCM), versus 51,552 bytes at four tracks. The Gold allocator now reserves 44,064 bytes by default (44,976 with ADPCM), with at most two tracks holding large engine states simultaneously. The Gold linker map shifts the SRAM split to 108 KiB RAM / 324 KiB pool while leaving the stable 72/360 KiB map untouched. The target build must retain at least 8 KiB of pool headroom and 4 KiB of .bss headroom.
 
 The FUNB serializer and motion wire schema now exist, but they are not yet connected to the project save/load UI, retained slot cache or autosave path. The current firmware still runs four tracks; the Gold codec is an isolated, testable schema foundation, not a claim that eleven audio tracks are already playable.
 
