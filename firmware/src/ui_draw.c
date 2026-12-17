@@ -1068,9 +1068,12 @@ static void draw_columns(void)
             param_format(d, *vp, val, &unit);
             card_mot_of(vp);
             card_span_of(d);
-            if (home_levels())                         /* 1.5: T1..T4 LEVEL, the track's cushion, muted: DIM */
-                draw_column(c, "LEVEL", val, unit, trk[c].p[P_MUTE] ? T_DIM : VAL(c), RATIO(d, *vp), trk_icon(c, 1));
-            else
+            if (home_levels()) {
+                uint32_t ti = (uint32_t)(home_trk(c) - trk);
+                uint16_t tc = trk[ti].p[P_MUTE] ? T_DIM :
+                              c == ui.hot_col && ui.hot_t ? T_ACCENT : asl_track_color_theme(ti);
+                draw_column(c, "LEVEL", val, unit, tc, RATIO(d, *vp), trk_icon(ti, 1));
+            } else
                 draw_column(c, d->label, val, unit, VAL(c), RATIO(d, enum_rank(d, *vp)), param_icon(d, *vp));
         }
         return;
