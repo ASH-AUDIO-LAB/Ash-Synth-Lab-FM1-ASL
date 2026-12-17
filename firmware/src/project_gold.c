@@ -48,6 +48,8 @@ typedef union {
 
 int proj_gold_pack(proj_gold_store_t *out, const proj_gold_project_t *q);
 int proj_gold_unpack(proj_gold_project_t *q, const uint8_t *b, uint32_t len);
+int proj_gold_to_runtime(project_t *dst, const proj_gold_project_t *src);
+int proj_gold_from_runtime(proj_gold_project_t *dst, const project_t *src);
 
 _Static_assert(sizeof(proj_gold_chain_t) == PROJ_GOLD_CHAIN_BYTES, "FUNB chain record");
 _Static_assert(PROJ_GOLD_MAX_SIZE <= ST_PROJECT_PAYLOAD_MAX, "FUNB fits expanded A/B flash storage");
