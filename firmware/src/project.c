@@ -110,8 +110,9 @@
 #define PROJ_GOLD_MAX_TRACKS 11u
 #define PROJ_GOLD_MIDI_BYTES ((PROJ_GOLD_MAX_TRACKS * 5u + 1u + 7u) / 8u)
 #define PROJ_GOLD_CHAIN_BYTES (4u + CHAIN_ROWS * (PROJ_GOLD_MAX_TRACKS + 1u))
+#define PROJ_GOLD_MOTION_BYTES (4u + MOTION_MAX * 4u) /* 16-bit place, 11-bit track mask */
 #define PROJ_GOLD_MAX_SIZE (68u + PROJ_GOLD_MAX_TRACKS * (P_COUNT + 2u + NSTEP * 9u) + \
-                            PROJ_GOLD_CHAIN_BYTES + sizeof(motion_store_t) + PROJ_GOLD_MIDI_BYTES + \
+                            PROJ_GOLD_CHAIN_BYTES + PROJ_GOLD_MOTION_BYTES + PROJ_GOLD_MIDI_BYTES + \
                             PROJ_GOLD_MAX_TRACKS * FM6_PACKED + PROJ_NAME_LEN + 4u)
 _Static_assert(PROJ_GOLD_MAX_SIZE <= ST_PROJECT_PAYLOAD_MAX,
                "eleven-track Gold project must fit the three-sector A/B storage payload");
