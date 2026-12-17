@@ -731,13 +731,48 @@ static int trs_test(void)
     return !ok_parts + !ok_ch10 + !ok_sel + !ok_off + !ok_hang + !ok_rec;
 }
 
+/* All eleven audio parts run independent resident patterns together. One sustained
+ * voice per part deliberately exercises the full eleven-track / eleven-voice floor. */
+static int tracks_eleven_test(void)
+{
+    uint32_t p, s, f, peak = 0, failed = 0;
+    host_tracks_init();
+    song.g[G_BPM] = 120;
+    for (p = 0; p < NPART; ++p) {
+        uint8_t note = (uint8_t)(48u + p);
+        host_preset(&trk[p], 0u, 5u);             /* ANALOG SINE KEY: light, deterministic engine */
+        trk[p].p[P_VOICE] = V_MONO;
+        trk[p].p[P_SUS] = 127;
+        trk[p].p[P_SGATE] = 127;
+        trk[p].p[P_SLEN] = 16;
+        put_step(&trk[p], 0u, 1u, &note, ST_NOTE, 0u);
+        for (s = 1u; s < 16u; ++s)
+            put_step(&trk[p], s, 0u, &note, ST_TIE, 0u);
+    }
+    transport_req = 1u;
+    for (f = 0; f < FS; f += CTL) {
+        int32_t out[2u * CTL];
+        mix_block(out, CTL);
+        if (busy_now() > peak) peak = busy_now();
+    }
+    for (p = 0; p < NPART; ++p) {
+        failed += trk[p].seq_idx == 0u;
+        failed += !trk[p].v[0].active;
+    }
+    printf("tracks: eleven independent audio patterns advancing together; active tracks %u/%u, "
+           "simultaneous voices %u/%u: %s\\n",
+           NPART - failed / 2u, NPART, peak, NVOICE_BUDGET,
+           NPART == 11u && peak == 11u && !failed ? "ok" : "FAIL");
+    return NPART != 11u || peak != 11u || failed != 0u;
+}
+
 static int tracks_test(const char *dir)
 {
     static const char *const SOLO[5] = {"tracks_demo.wav", "t1_bass.wav", "t2_pad.wav", "t3_lead.wav", "t4_drums.wav"};
     uint32_t e, pi, s, worst_e = 0, worst_p = 0, heavy[NENGINES] = {0}, bm = 0;
     double worst = 0, best_e[NENGINES] = {0}, four, four_full;
     int fail = 0;
-    for (s = 0; s < 5u; s++) {
+    {\n        pid_t pid; int st = 0;\n        fflush(stdout); pid = fork();\n        if (!pid) { int rc = tracks_eleven_test(); fflush(stdout); _exit(rc); }\n        waitpid(pid, &st, 0);\n        if (!WIFEXITED(st) || WEXITSTATUS(st)) fail++;\n    }\n    for (s = 0; s < 5u; s++) {
         pid_t pid;
         fflush(stdout);
         pid = fork();
