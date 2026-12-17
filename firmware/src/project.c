@@ -94,6 +94,7 @@
  *
  * Built on the Mac too (tests/project_test.c, -DPROJ_HOST): the part above the #ifndef
  * PROJ_HOST needs core.h, params.c (TP) and engines.c. */
+#define PROJ_EXT_CAP 7424u
 #define PROJ_MAGIC 0x46554E42u                 /* "FUNB" (FUN11): Filter Delay has its own project schema */
 #define PROJ_MAGIC_V10 0x46554E41u              /* "FUNA": FUN10, before Filter Delay reused the two legacy drum globals */
 #define PROJ_MAGIC_V9 0x46554E39u              /* "FUN9": FUN8, 64 bytes longer (the DRUM lane levels, 99 parameters) */
@@ -139,11 +140,11 @@ typedef struct {                               /* format 5, before the song chai
     uint32_t magic, size;
     int16_t g[G_COUNT];
     uint8_t sel, parts, phys, rsv;
-    proj_trk_v5_t t[NTRK];
+    proj_trk_v5_t t[NTRK_LEGACY];
     uint32_t sum;
 } project_v5_t;
 typedef struct { uint32_t magic, size; int16_t g[G_COUNT]; uint8_t sel, parts, phys, rsv;
-    proj_trk_v5_t t[NTRK]; chain_v9_t chain; uint32_t sum; } project_v6_t;
+    proj_trk_v5_t t[NTRK_LEGACY]; chain_v9_t chain; uint32_t sum; } project_v6_t;
 _Static_assert(sizeof(project_v5_t) == 3352u && sizeof(project_v6_t) == 3388u, "frozen formats 5 / 6 sizes");
 /* Serialized FUN7 keeps the retained cache's exact extent. Params are biased
  * bytes, steps pack n/time/flags. Reserved tail is zero and covered by hash.
@@ -158,7 +159,7 @@ _Static_assert(sizeof(project_v5_t) == 3352u && sizeof(project_v6_t) == 3388u, "
 #define PROJ_STORE_V8 3584u                    /* FUN8 */
 #define PROJ_STORE_V7 3388u                    /* FUN7 */
 #define PROJ_NAME_OFF (PROJ_STORE_SIZE - 4u - PROJ_NAME_LEN)
-#define PROJ_FM6_OFF (PROJ_NAME_OFF - NTRK * FM6_PACKED)
+#define PROJ_FM6_OFF (PROJ_NAME_OFF - NTRK_LEGACY * FM6_PACKED)
 /* 1.5.5 (#202): MIDI IN TRACK, the last 3 of FUN10's 16 spare bytes (just before the patches: the parameters a later
  * version adds grow from the other end, 13 bytes, 3 more track parameters). 24 bits LE: bits 5k..5k+4 track k's channel
  * as song.mch holds it (0..15 its distance up from channel k + 1, 16 OMNI, 17 OFF; 18..31 read as 0), bit 23 set: MIDI IN
@@ -166,6 +167,9 @@ _Static_assert(sizeof(project_v5_t) == 3352u && sizeof(project_v6_t) == 3388u, "
  * channels make, else CH1-4), which is all a firmware before 1.5.5 reads (these bytes it never did): a TRACK project plays
  * there as that block. Every project before has them 0: channels 1..4, MIDI IN as its G_ROUTE says */
 #define PROJ_MIDI_OFF (PROJ_FM6_OFF - 3u)
+typedef struct { uint8_t slot[NTRK_LEGACY], repeat; } chain_row_v10_t;
+typedef struct { uint8_t count, rsv[3]; chain_row_v10_t row[CHAIN_ROWS]; } chain_v10_t;
+_Static_assert(sizeof(chain_v10_t) == 84u, "frozen FUN10 four-track chain layout");
 typedef union { uint32_t align; uint8_t raw[PROJ_STORE_SIZE]; } project_store_t;
 _Static_assert(G_COUNT == 27u, "FUN7 globals retain original IDs");
 _Static_assert(sizeof(project_store_t) == 3840u && PROJ_STORE_V7 == sizeof(project_v6_t), "FUN10 / FUN7 sizes");
@@ -178,7 +182,7 @@ typedef struct {                               /* format 4 (1.0 development buil
     uint32_t magic, size;
     int16_t g[G_COUNT];
     uint8_t sel, parts, phys, rsv;
-    proj_trk_v4_t t[NTRK];
+    proj_trk_v4_t t[NTRK_LEGACY];
     uint32_t sum;
 } project_v4_t;
 typedef struct {                               /* a track of format 3, read only */
@@ -190,7 +194,7 @@ typedef struct {                               /* format 3 (0.9 .. 1.0), read on
     uint32_t magic, size;
     int16_t g[G_COUNT];
     uint8_t sel, parts, rsv[2];
-    proj_trk_v3_t t[NTRK];
+    proj_trk_v3_t t[NTRK_LEGACY];
     uint32_t sum;
 } project_v3_t;
 #define PROJ_DEF_SOUND 0xFFu                   /* preset byte: the track's power-on sound, no steps (format 1) */
@@ -204,7 +208,7 @@ typedef struct {                               /* format 2 (until 0.9), read onl
     uint32_t magic, size;
     int16_t g[PROJ_NG_V2];
     uint8_t sel, rsv[3];
-    proj_trk_v2_t t[NTRK];
+    proj_trk_v2_t t[NTRK_LEGACY];
     uint32_t sum;
 } project_v2_t;
 typedef struct {                               /* format 1 (until 0.5 beta), read only */
@@ -280,11 +284,28 @@ static void proj_trk_from_v2(proj_trk_t *d, const proj_trk_v2_t *s)
     proj_trk_from(d, s->p, PROJ_NP_V2, s->engine, s->preset, s->step);
 }
 
+/* Legacy project files carry four instruments; initialise the seven ASL audio
+ * tracks added by the eleven-part runtime without reading beyond old records. */
+static void proj_extra_track_defaults(project_t *q)
+{
+    uint32_t t, i, e;
+    for (t = NTRK_LEGACY; t < NTRK; ++t) {
+        e = trk_def_engine(t);
+        q->t[t].engine = (uint8_t)e;
+        q->t[t].preset = 0u;
+        for (i = 0; i < P_COUNT; ++i)
+            q->t[t].p[i] = param_desc_of(e, i)->def;
+        for (i = 0; i < NSTEP; ++i)
+            q->t[t].step[i].time = ST_REST;
+        memcpy(q->fm6[t], FM6_INIT, FM6_PACKED);
+    }
+}
+
 /* a project written with the GM drum part as track 4 (parts 0) -> track 4 a part (see the top);
  * project_load gives it DRUM's kit (PROJ_DEF_KEEP; the SAMPLE PERC sound until 1.0.2). Idempotent */
 static void proj_drums_to_part(project_t *q)
 {
-    proj_trk_t *d = &q->t[NTRK - 1u];
+    proj_trk_t *d = &q->t[NTRK_LEGACY - 1u];
     if (q->parts != 0u)
         return;                                  /* only the historical zero means the retired GM drum part */
     d->engine = ENGI_DRUM;                      /* DRUM's first kit: independent of today's power-on drum sound */
@@ -405,8 +426,9 @@ static int proj_from_v4(project_t *q, const project_v4_t *v4, int n)
     q->sel = v4->sel;
     q->parts = v4->parts;
     q->phys = v4->phys;
-    for (i = 0; i < NTRK; i++)
+    for (i = 0; i < NTRK_LEGACY; i++)
         proj_trk_from(&q->t[i], v4->t[i].p, PROJ_NP_V4, v4->t[i].engine, v4->t[i].preset, v4->t[i].step);
+    proj_extra_track_defaults(q);
     q->sum = proj_sum(q);
     proj_drums_to_part(q);
     return 1;
@@ -426,8 +448,9 @@ static int proj_from_v3(project_t *q, const project_v3_t *v3, int n)
     proj_rtype_room(q->g);
     q->sel = v3->sel;
     q->parts = v3->parts;
-    for (i = 0; i < NTRK; i++)
+    for (i = 0; i < NTRK_LEGACY; i++)
         proj_trk_from(&q->t[i], v3->t[i].p, PROJ_NP_V3, v3->t[i].engine, v3->t[i].preset, v3->t[i].step);
+    proj_extra_track_defaults(q);
     q->sum = proj_sum(q);
     proj_drums_to_part(q);                     /* (a format 3 of firmware before 1.0: parts 0) */
     return 1;
@@ -445,8 +468,9 @@ static int proj_from_v2(project_t *q, const project_v2_t *v2, int n)
     q->size = sizeof *q;
     proj_g_from_v2(q->g, v2->g);
     q->sel = v2->sel;
-    for (i = 0; i < NTRK; i++)
+    for (i = 0; i < NTRK_LEGACY; i++)
         proj_trk_from_v2(&q->t[i], &v2->t[i]);
+    proj_extra_track_defaults(q);
     proj_drums_to_part(q);                     /* (format 2 had the drum track: parts 0) */
     return 1;
 }
@@ -553,7 +577,7 @@ static int proj_import_old(project_t *q, const void *b, int n)
             memcpy(q->g, v->g, sizeof q->g);
             proj_rtype_room(q->g);
             q->sel = v->sel; q->parts = v->parts; q->phys = v->phys;
-            for (i = 0; i < NTRK; i++) {
+            for (i = 0; i < NTRK_LEGACY; i++) {
                 int16_t def[P_COUNT];
                 if (v->t[i].engine >= NENGINES) return 0;
                 for (k = 0; k < P_COUNT; k++) def[k] = param_desc_of(v->t[i].engine, k)->def;
@@ -564,6 +588,7 @@ static int proj_import_old(project_t *q, const void *b, int n)
                     q->t[i].step[k].flags &= 3u;       /* (x1: no RATCH then) */
                 }
             }
+            proj_extra_track_defaults(q);
             if (bytes == sizeof *v6) q->chain = c6; else chain_defaults(&q->chain);
             q->sum = proj_sum(q); proj_drums_to_part(q); proj_phys(q);
             /* G_DRLVL / G_DRREV were inert in every project written before Filter Delay.
@@ -607,7 +632,7 @@ static uint32_t proj_name_get(char *d, const uint8_t *s)   /* its length */
 static uint32_t proj_route_fallback(const uint8_t *mch)
 {
     uint32_t k;
-    for (k = 1; k < NTRK; k++)
+    for (k = 1; k < NTRK_LEGACY; k++)
         if (mch[k] != mch[0])
             return 0;
     return mch[0] % 4u || mch[0] >= 16u ? 0u : mch[0] ? mch[0] / 4u + 1u : 0u;
@@ -615,7 +640,7 @@ static uint32_t proj_route_fallback(const uint8_t *mch)
 static void proj_midi_pack(uint8_t *b, const project_t *q)
 {
     uint32_t k, v = 0;
-    for (k = 0; k < NTRK; k++)
+    for (k = 0; k < NTRK_LEGACY; k++)
         v |= (uint32_t)(q->mch[k] < MCH_N ? q->mch[k] : 0u) << (5u * k);
     if (q->g[G_ROUTE] == ROUTE_TRACK) {
         int16_t r = (int16_t)proj_route_fallback(q->mch);
@@ -627,7 +652,7 @@ static void proj_midi_pack(uint8_t *b, const project_t *q)
 static void proj_midi_unpack(project_t *q, const uint8_t *b)
 {
     uint32_t k, v = b[PROJ_MIDI_OFF] | (uint32_t)b[PROJ_MIDI_OFF + 1u] << 8 | (uint32_t)b[PROJ_MIDI_OFF + 2u] << 16, f;
-    for (k = 0; k < NTRK; k++) {
+    for (k = 0; k < NTRK_LEGACY; k++) {
         f = (v >> (5u * k)) & 31u;
         q->mch[k] = (uint8_t)(f < MCH_N ? f : 0u);
     }
@@ -640,16 +665,16 @@ static void proj_midi_unpack(project_t *q, const uint8_t *b)
 static int proj_pack(project_store_t *out, const project_t *q)
 {
     uint8_t *b = out->raw; uint32_t pos = 68u, t, i; uint32_t magic = PROJ_MAGIC, size = PROJ_STORE_SIZE, sum;
-    for (t = 0; t < NTRK; t++)
+    for (t = 0; t < NTRK_LEGACY; t++)
         for (i = 0; i < FM6_PACKED; i++)
             if (q->fm6[t][i] > 127u) return 0;
-    if (q->sel >= NTRK || (q->parts != 0u && q->parts != NPART) || q->phys > PROJ_PHYS ||
+    if (q->sel >= NTRK || (q->parts != 0u && q->parts != NPART && q->parts != NTRK_LEGACY) || q->phys > PROJ_PHYS ||
         !chain_valid(&q->chain) || !motion_valid(&q->motion) || P_COUNT > 127u) return 0;
     for (t = 0; t < NTRK; t++)
         if (q->t[t].engine >= NENGINES) return 0;
     memset(out, 0, sizeof *out); memcpy(b, &magic, 4); memcpy(b + 4, &size, 4);
     memcpy(b + 8, q->g, sizeof q->g); b[62] = q->sel; b[63] = q->parts; b[64] = q->phys; b[66] = P_COUNT;
-    for (t = 0; t < NTRK; t++) {
+    for (t = 0; t < NTRK_LEGACY; t++) {
         for (i = 0; i < P_COUNT; i++) {
             if (q->t[t].p[i] < -64 || q->t[t].p[i] > 127) return 0;
             b[pos++] = (uint8_t)(q->t[t].p[i] + 64);
@@ -670,11 +695,20 @@ static int proj_pack(project_store_t *out, const project_t *q)
             b[pos++] = (uint8_t)(s->probability | (r >> 1) << 7);
         }
     }
-    if (pos + sizeof q->chain + sizeof q->motion > PROJ_MIDI_OFF) return 0;
-    memcpy(b + pos, &q->chain, sizeof q->chain); pos += sizeof q->chain;
+    {
+        chain_v10_t c10;
+        memset(&c10, 0, sizeof c10);
+        c10.count = q->chain.count;
+        for (t = 0; t < c10.count && t < CHAIN_ROWS; ++t) {
+            for (i = 0; i < NTRK_LEGACY; ++i) c10.row[t].slot[i] = q->chain.row[t].slot[i];
+            c10.row[t].repeat = q->chain.row[t].repeat;
+        }
+        if (pos + sizeof c10 + sizeof q->motion > PROJ_MIDI_OFF) return 0;
+        memcpy(b + pos, &c10, sizeof c10); pos += sizeof c10;
+    }
     memcpy(b + pos, &q->motion, sizeof q->motion);
     proj_midi_pack(b, q);
-    memcpy(b + PROJ_FM6_OFF, q->fm6, sizeof q->fm6);
+    memcpy(b + PROJ_FM6_OFF, q->fm6, NTRK_LEGACY * FM6_PACKED);
     {   /* the name (0-padded; stops at the first 0) */
         char n[PROJ_NAME_LEN + 1u];
         memcpy(b + PROJ_NAME_OFF, n, proj_name_get(n, (const uint8_t *)q->name));
@@ -725,20 +759,20 @@ static int proj_unpack(project_t *q, const uint8_t *b, uint32_t st)
 {
     uint32_t pos = 68u, t, i, magic, size, sum, np = b[66], v7 = st == PROJ_STORE_V7, v10 = st == PROJ_STORE_SIZE;
     uint32_t legacy_filter_delay;
-    uint32_t name_off = st - 4u - PROJ_NAME_LEN, end = v7 ? name_off : name_off - NTRK * FM6_PACKED;
-    uint32_t mot = v10 ? sizeof q->motion : PROJ_MOTION_V9, chn = v10 ? sizeof q->chain : sizeof(chain_v9_t);
+    uint32_t name_off = st - 4u - PROJ_NAME_LEN, end = v7 ? name_off : name_off - NTRK_LEGACY * FM6_PACKED;
+    uint32_t mot = v10 ? sizeof q->motion : PROJ_MOTION_V9, chn = v10 ? sizeof(chain_v10_t) : sizeof(chain_v9_t);
     memcpy(&magic, b, 4); memcpy(&size, b + 4, 4); memcpy(&sum, b + st - 4u, 4);
     if ((v7 ? magic != PROJ_MAGIC_V7 : st == PROJ_STORE_V8 ? magic != PROJ_MAGIC_V8 :
          st == PROJ_STORE_V9 ? magic != PROJ_MAGIC_V9 : (magic != PROJ_MAGIC && magic != PROJ_MAGIC_V10)) ||
         size != st || sum != proj_hash(b, st - 4u) ||
-        np < 8u || np > P_COUNT || 68u + NTRK * (np + 2u + NSTEP * 9u) + chn + mot > end)
+        np < 8u || np > P_COUNT || 68u + NTRK_LEGACY * (np + 2u + NSTEP * 9u) + chn + mot > end)
         return 0;
     legacy_filter_delay = magic == PROJ_MAGIC_V10 || !v10;
     memset(q, 0, sizeof *q); q->magic = PROJ_MAGIC; q->size = sizeof *q;
     memcpy(q->g, b + 8, sizeof q->g); q->sel = b[62]; q->parts = b[63]; q->phys = b[64];
     if (v7 && (q->g[G_RTYPE] < 0 || q->g[G_RTYPE] > 1))   /* a FUN7 may still hold the old drum channel there */
         proj_rtype_room(q->g);
-    for (t = 0; t < NTRK; t++) {
+    for (t = 0; t < NTRK_LEGACY; t++) {
         int16_t values[P_COUNT], def[P_COUNT];
         for (i = 0; i < np; i++) { if (b[pos] > 191u) return 0; values[i] = (int16_t)b[pos++] - 64; }
         q->t[t].engine = b[pos++]; q->t[t].preset = b[pos++];
@@ -763,8 +797,25 @@ static int proj_unpack(project_t *q, const uint8_t *b, uint32_t st)
             step_set_nudge(s, (int32_t)(nd ^ 8u) - 8);
         }
     }
-    if (v10)                                            /* (FUN10: sections, a slot per track; before: rows) */
-        memcpy(&q->chain, b + pos, sizeof q->chain);
+    for (t = NTRK_LEGACY; t < NTRK; ++t) {
+        uint32_t e = trk_def_engine(t);
+        q->t[t].engine = (uint8_t)e;
+        q->t[t].preset = 0u;
+        q->mch[t] = (uint8_t)(t & 15u);
+        for (i = 0; i < P_COUNT; ++i) q->t[t].p[i] = param_desc_of(e, i)->def;
+        for (i = 0; i < NSTEP; ++i) q->t[t].step[i].time = ST_REST;
+    }
+    if (v10) {                                          /* FUN10's stored chain remains four tracks */
+        chain_v10_t c10;
+        memcpy(&c10, b + pos, sizeof c10);
+        chain_defaults(&q->chain);
+        q->chain.count = c10.count;
+        for (t = 0; t < c10.count && t < CHAIN_ROWS; ++t) {
+            for (i = 0; i < NTRK_LEGACY; ++i) q->chain.row[t].slot[i] = c10.row[t].slot[i];
+            for (i = NTRK_LEGACY; i < NTRK; ++i) q->chain.row[t].slot[i] = CHAIN_SILENT;
+            q->chain.row[t].repeat = c10.row[t].repeat;
+        }
+    }
     else {
         chain_v9_t c9;
         memcpy(&c9, b + pos, sizeof c9);
@@ -779,7 +830,7 @@ static int proj_unpack(project_t *q, const uint8_t *b, uint32_t st)
     if (v10)
         proj_midi_unpack(q, b);                         /* (1.5.5: 0 in every FUN10 before, FUN9..FUN7 have none) */
     for (t = 0; t < NTRK; t++) {
-        if (v7)
+        if (v7 || t >= NTRK_LEGACY)
             memcpy(q->fm6[t], FM6_INIT, FM6_PACKED);
         else
             for (i = 0; i < FM6_PACKED; i++)
@@ -797,6 +848,110 @@ static int proj_unpack(project_t *q, const uint8_t *b, uint32_t st)
     }
     return 1;
 }
+
+/* Full eleven-track extension codec is shared with the host project regression. */
+#ifndef PROJ_HOST
+static void proj_bound(project_t *q);
+#endif
+#define PROJ_EXT_MAGIC 0x32534C41u /* "ASL2": tracks 5..11, full audio state */
+static uint32_t proj_tracks_pack(const project_t *q, uint8_t *b, uint32_t cap)
+{
+    uint32_t pos = 12u, t, i, j;
+    if (!q || !b || cap < 12u || !chain_valid(&q->chain) || P_COUNT > 255u) return 0u;
+    memset(b, 0, 12u);
+    memcpy(b, &(uint32_t){PROJ_EXT_MAGIC}, 4u);
+    b[4] = 1u; b[5] = NTRK - NTRK_LEGACY; b[6] = q->chain.count; b[7] = (uint8_t)P_COUNT;
+    for (t = NTRK_LEGACY; t < NTRK; ++t) {
+        if (pos + 3u + P_COUNT + NSTEP * 9u + FM6_PACKED > cap ||
+            q->t[t].engine >= NENGINES || q->mch[t] > 17u) return 0u;
+        b[pos++] = q->t[t].engine;
+        b[pos++] = q->t[t].preset;
+        b[pos++] = q->mch[t];
+        for (i = 0; i < P_COUNT; ++i) {
+            if (q->t[t].p[i] < -64 || q->t[t].p[i] > 127) return 0u;
+            b[pos++] = (uint8_t)(q->t[t].p[i] + 64);
+        }
+        for (i = 0; i < NSTEP; ++i) {
+            const step_t *st = &q->t[t].step[i];
+            uint32_t rat = step_ratchet(st) - 1u;
+            uint32_t nd = (uint32_t)step_nudge(st) & 15u;
+            if (st->n > 4u || st->time > ST_REST ||
+                (st->flags & ~(3u | SF_RATCH | SF_NUDGE)) ||
+                st->probability >= COND_FIRST + NCOND || (st->acc & ~st->hit)) return 0u;
+            for (j = 0; j < 4u; ++j)
+                b[pos++] = (uint8_t)((st->note[j] > 127u ? 127u : st->note[j]) | ((nd >> j & 1u) << 7));
+            b[pos++] = (uint8_t)(st->n | st->time << 3 | (st->flags & 3u) << 5);
+            b[pos++] = (uint8_t)((st->vel > 127u ? 127u : st->vel) | (rat & 1u) << 7);
+            b[pos++] = st->hit;
+            b[pos++] = st->acc;
+            b[pos++] = (uint8_t)(st->probability | (rat >> 1) << 7);
+        }
+        for (i = 0; i < FM6_PACKED; ++i) {
+            if (q->fm6[t][i] > 127u) return 0u;
+            b[pos++] = q->fm6[t][i];
+        }
+    }
+    if (pos + (uint32_t)q->chain.count * (NTRK - NTRK_LEGACY) > cap) return 0u;
+    for (i = 0; i < q->chain.count; ++i)
+        for (t = NTRK_LEGACY; t < NTRK; ++t) {
+            if (q->chain.row[i].slot[t] > CHAIN_SILENT) return 0u;
+            b[pos++] = q->chain.row[i].slot[t];
+        }
+    return pos;
+}
+
+static int proj_tracks_unpack(project_t *q, const uint8_t *b, uint32_t len)
+{
+    uint32_t pos = 12u, t, i, j, magic;
+    if (!q || !b || len < 12u) return 0;
+    memcpy(&magic, b, 4u);
+    if (magic != PROJ_EXT_MAGIC || b[4] != 1u || b[5] != NTRK - NTRK_LEGACY ||
+        b[6] != q->chain.count || b[7] != P_COUNT) return 0;
+    for (t = NTRK_LEGACY; t < NTRK; ++t) {
+        if (pos + 3u + P_COUNT + NSTEP * 9u + FM6_PACKED > len) return 0;
+        q->t[t].engine = b[pos++];
+        q->t[t].preset = b[pos++];
+        q->mch[t] = b[pos++];
+        if (q->t[t].engine >= NENGINES || q->mch[t] > 17u) return 0;
+        for (i = 0; i < P_COUNT; ++i) {
+            if (b[pos] > 191u) return 0;
+            q->t[t].p[i] = (int16_t)b[pos++] - 64;
+        }
+        for (i = 0; i < NSTEP; ++i) {
+            step_t *st = &q->t[t].step[i];
+            uint32_t meta, nd = 0u;
+            for (j = 0; j < 4u; ++j) {
+                nd |= (uint32_t)(b[pos] >> 7) << j;
+                st->note[j] = b[pos++] & 127u;
+            }
+            meta = b[pos++];
+            st->n = meta & 7u; st->time = (meta >> 3) & 3u; st->flags = (meta >> 5) & 3u;
+            st->vel = b[pos] & 127u; meta |= (b[pos++] & 128u) << 1;
+            st->hit = b[pos++]; st->acc = b[pos++];
+            st->probability = b[pos] & 127u; meta |= (b[pos++] & 128u) << 2;
+            if ((meta & 255u) > 127u || st->n > 4u || st->time > ST_REST ||
+                st->probability >= COND_FIRST + NCOND || (st->acc & ~st->hit)) return 0;
+            step_set_ratchet(st, (meta >> 8) + 1u);
+            step_set_nudge(st, (int32_t)(nd ^ 8u) - 8);
+        }
+        for (i = 0; i < FM6_PACKED; ++i) {
+            if (b[pos] > 127u) return 0;
+            q->fm6[t][i] = b[pos++];
+        }
+    }
+    if (pos + (uint32_t)q->chain.count * (NTRK - NTRK_LEGACY) != len) return 0;
+    for (i = 0; i < q->chain.count; ++i)
+        for (t = NTRK_LEGACY; t < NTRK; ++t) {
+            q->chain.row[i].slot[t] = b[pos++];
+            if (q->chain.row[i].slot[t] > CHAIN_SILENT) return 0;
+        }
+    if (!chain_valid(&q->chain) || !motion_valid(&q->motion)) return 0;
+#ifndef PROJ_HOST
+    proj_bound(q);
+#endif
+    return 1;
+}
+
 
 #ifndef PROJ_HOST
 /* the GM drum part of a project of before 1.0 (proj_drums_to_part): DRUM's first kit, as a preset load sets it
@@ -832,7 +987,7 @@ static uint8_t proj_cur = PROJ_NO_SLOT;      /* the slot the music was loaded fr
                                               * renames the music too); PROJ_NO_SLOT none (the editor's restore) */
 static union {                               /* serialized main-loop work; no retained expansion */
     project_store_t s;
-    uint8_t raw[3840];                         /* (the staging of a backup object, up to a storage object: editor_backup.c) */
+        uint8_t raw[PROJ_EXT_CAP];                    /* main project or two-sector eleven-track sidecar staging */
 } proj_wire_u __attribute__((section(".pool")));
 #define proj_wire (proj_wire_u.s)
 static uint8_t proj_wire_gen;                /* +1 whenever proj_wire is rewritten (a backup's runtime copy lives there) */
@@ -847,6 +1002,28 @@ static void proj_steps(step_t *s)            /* a loaded sequence stays inside i
         s[i].acc &= s[i].hit;
     }
 }
+
+static void proj_bound(project_t *q);
+#if FELUCCA_FLASH
+static void proj_tracks_load(project_t *q, uint32_t slot, uint32_t project_crc)
+{
+    int n = st_load_project_tracks(slot, proj_wire_u.raw, sizeof proj_wire_u.raw, project_crc);
+    if (n <= 0 || !proj_tracks_unpack(q, proj_wire_u.raw, (uint32_t)n)) {
+        uint32_t t, r;
+        proj_extra_track_defaults(q);
+        for (t = NTRK_LEGACY; t < NTRK; ++t) q->mch[t] = (uint8_t)(t & 15u);
+        for (r = 0; r < q->chain.count && r < CHAIN_ROWS; ++r)
+            for (t = NTRK_LEGACY; t < NTRK; ++t)
+                q->chain.row[r].slot[t] = CHAIN_SILENT;
+    }
+}
+static int proj_tracks_save(const project_t *q, uint32_t slot, uint32_t project_crc,
+                            uint32_t previous_crc, int previous_valid)
+{
+    uint32_t n = proj_tracks_pack(q, proj_wire_u.raw, sizeof proj_wire_u.raw);
+    return n ? st_save_project_tracks(slot, proj_wire_u.raw, n, project_crc, previous_crc, previous_valid) : -1;
+}
+#endif
 
 /* an imported older format may hold values FUN7 cannot pack: keep them inside the fields and ranges */
 static void proj_bound(project_t *q)
@@ -873,12 +1050,15 @@ static void proj_bound(project_t *q)
 static void proj_fetch(uint32_t slot)
 {
     project_store_t *q = &proj_slot[slot & 3u];
+    uint32_t crc;
     int n;
     proj_wire_gen++;
     n = st_load(OBJ_PROJECT0 + (slot & 3u), &proj_wire, sizeof proj_wire);
+    crc = n == (int)sizeof proj_wire ? st_crc32(&proj_wire, sizeof proj_wire) : 0u;
     if (!proj_import(&proj_scratch, &proj_wire, n))
         memset(q->raw, 0, 4);
     else {
+        if (crc) proj_tracks_load(&proj_scratch, slot & 3u, crc);
         proj_bound(&proj_scratch);
         if (!proj_pack(q, &proj_scratch))
             memset(q->raw, 0, 4);
@@ -916,13 +1096,29 @@ static void project_capture(project_t *p)
 /* the music as it is now -> slot, named `name` (0: the current name; "" none); 0 saved, nonzero refused or failed.
  * The current name becomes the saved one */
 static void proj_kept_now(void);
+static int project_used(uint32_t slot);
 static int project_save_as(uint32_t slot, const char *name)
 {
     project_t *p = &proj_scratch;
-    if (transport_busy()) {                            /* a flash erase silences the audio and stalls the */
-        ui_message("STOP TO SAVE");                     /* sequencer (storage_hw.c): only while stopped */
+    uint32_t previous_crc = 0u, new_crc;
+    int previous_valid = 0;
+    if (transport_busy()) {
+        ui_message("STOP TO SAVE");
         return 1;
     }
+#if FELUCCA_FLASH
+    if (!flash_ok) {
+        ui_message("FLASH REQUIRED");
+        return 2;
+    }
+    proj_fetch(slot & 3u);
+    previous_valid = project_used(slot & 3u);
+    if (previous_valid)
+        previous_crc = st_crc32(&proj_slot[slot & 3u], sizeof proj_slot[slot & 3u]);
+#else
+    ui_message("FLASH REQUIRED");
+    return 2;
+#endif
     project_capture(p);
     if (name) {
         memset(p->name, 0, sizeof p->name);
@@ -930,29 +1126,27 @@ static int project_save_as(uint32_t slot, const char *name)
     }
     proj_wire_gen++;
     if (!proj_pack(&proj_wire, p)) { ui_message("SAVE FORMAT ERROR"); return 2; }
-
 #if FELUCCA_FLASH
-    if (flash_ok) {
-        if (st_save(OBJ_PROJECT0 + (slot & 3u), &proj_wire, sizeof proj_wire)) {
-            ui_message("SAVE ERROR");
-            return 2;
-        }
-        memcpy(&proj_slot[slot & 3u], &proj_wire, sizeof proj_wire);
-        proj_name_get(proj_name, (const uint8_t *)p->name);
-        proj_cur = (uint8_t)(slot & 3u);
-        pat_from_set((slot & 3u) + 1u);
-        proj_kept_now();
-        ui_message("SAVED");
-        return 0;
+    new_crc = st_crc32(&proj_wire, sizeof proj_wire);
+    /* Commit the tagged extension first. Its A/B policy preserves the previous
+     * project's matching extension until the new main record is committed. */
+    if (proj_tracks_save(p, slot & 3u, new_crc, previous_crc, previous_valid)) {
+        ui_message("SAVE ERROR");
+        return 2;
     }
-#endif
+    if (!proj_pack(&proj_wire, p) ||
+        st_save(OBJ_PROJECT0 + (slot & 3u), &proj_wire, sizeof proj_wire)) {
+        ui_message("SAVE ERROR");
+        return 2;
+    }
     memcpy(&proj_slot[slot & 3u], &proj_wire, sizeof proj_wire);
     proj_name_get(proj_name, (const uint8_t *)p->name);
     proj_cur = (uint8_t)(slot & 3u);
     pat_from_set((slot & 3u) + 1u);
     proj_kept_now();
-    ui_message("SAVED (RAM)");
+    ui_message("SAVED");
     return 0;
+#endif
 }
 static int project_save(uint32_t slot) { return project_save_as(slot, 0); }
 static void project_cur_name(char *b) { str_cpy(b, proj_name, PROJ_NAME_LEN + 1u); }   /* b: 13 bytes */
@@ -1001,6 +1195,10 @@ static int project_info(uint32_t slot, char *b, uint16_t *len48, uint32_t *den, 
     }
     if (!proj_import(&proj_scratch, &proj_slot[slot & 3u], sizeof(project_store_t)))
         return 0;
+#if FELUCCA_FLASH
+    if (flash_ok) proj_tracks_load(&proj_scratch, slot & 3u,
+                                   st_crc32(&proj_slot[slot & 3u], sizeof proj_slot[slot & 3u]));
+#endif
     proj_name_get(b, (const uint8_t *)proj_scratch.name);
     for (k = 0; len48 && k < NTRK; k++)
         len48[k] = (uint16_t)len48_of(proj_scratch.t[k].p[P_SLEN], proj_scratch.t[k].p[P_SDIV]);
@@ -1015,32 +1213,44 @@ static int project_info(uint32_t slot, char *b, uint16_t *len48, uint32_t *den, 
 static int project_rename(uint32_t slot, const char *name)
 {
     project_t *p = &proj_scratch;
+    uint32_t previous_crc, new_crc;
     if (transport_busy()) {
         ui_message("STOP TO SAVE");
         return 1;
     }
+#if FELUCCA_FLASH
+    if (!flash_ok) {
+        ui_message("FLASH REQUIRED");
+        return 2;
+    }
+    proj_fetch(slot & 3u);
+    previous_crc = st_crc32(&proj_slot[slot & 3u], sizeof proj_slot[slot & 3u]);
     if (!proj_import(p, &proj_slot[slot & 3u], sizeof(project_store_t))) {
         ui_message("EMPTY SLOT");
         return 1;
     }
+    proj_tracks_load(p, slot & 3u, previous_crc);
     memset(p->name, 0, sizeof p->name);
     memcpy(p->name, name, str_len(name) < PROJ_NAME_LEN ? str_len(name) : PROJ_NAME_LEN);
     proj_wire_gen++;
     if (!proj_pack(&proj_wire, p)) { ui_message("SAVE FORMAT ERROR"); return 2; }
-#if FELUCCA_FLASH
-    if (flash_ok && st_save(OBJ_PROJECT0 + (slot & 3u), &proj_wire, sizeof proj_wire)) {
+    new_crc = st_crc32(&proj_wire, sizeof proj_wire);
+    if (proj_tracks_save(p, slot & 3u, new_crc, previous_crc, 1) ||
+        !proj_pack(&proj_wire, p) ||
+        st_save(OBJ_PROJECT0 + (slot & 3u), &proj_wire, sizeof proj_wire)) {
         ui_message("SAVE ERROR");
         return 2;
     }
-#endif
     memcpy(&proj_slot[slot & 3u], &proj_wire, sizeof proj_wire);
     if (proj_cur == (slot & 3u))
         proj_name_get(proj_name, (const uint8_t *)p->name);
-#if FELUCCA_FLASH
-    if (flash_ok) { ui_message("RENAMED"); return 0; }
-#endif
-    ui_message("RENAMED (RAM)");
+    ui_message("RENAMED");
     return 0;
+#else
+    (void)slot; (void)name;
+    ui_message("FLASH REQUIRED");
+    return 2;
+#endif
 }
 
 /* 1.5.5 (#199): a stored project erased (SAVE > PROJECT, KNOB 2 ERASE, the dialog): the slot empty. Written as a save
@@ -1191,6 +1401,7 @@ static int project_new(void)
     proj_fm6_init(q);                                   /* (and the sum) */
     if (project_restore_runtime(q))
         return 1;
+    asl_midi_tracks_clear();
     ui_message("ALL CLEARED");
     return 0;
 }
@@ -1199,11 +1410,20 @@ static void project_load(uint32_t slot)
 #if FELUCCA_FLASH
     if (flash_ok && !proj_import(&proj_scratch, &proj_slot[slot & 3u], sizeof(project_store_t))) proj_fetch(slot);
 #endif
-    if (!proj_import(&proj_scratch, &proj_slot[slot & 3u], sizeof(project_store_t))) { ui_message("EMPTY SLOT"); return; }
+    if (!proj_import(&proj_scratch, &proj_slot[slot & 3u], sizeof(project_store_t))) { asl_midi_tracks_clear(); ui_message("EMPTY SLOT"); return; }
+#if FELUCCA_FLASH
+    if (flash_ok) proj_tracks_load(&proj_scratch, slot & 3u,
+                                   st_crc32(&proj_slot[slot & 3u], sizeof proj_slot[slot & 3u]));
+#endif
     proj_bound(&proj_scratch);                          /* a retained RAM slot of an older format: as from flash */
     if (!project_restore_runtime(&proj_scratch)) {
         proj_cur = (uint8_t)(slot & 3u);
         pat_from_set((slot & 3u) + 1u);
+#if FELUCCA_FLASH
+        asl_midi_tracks_clear();
+#else
+        asl_midi_tracks_clear();
+#endif
     }
 }
 
@@ -1280,6 +1500,9 @@ static uint32_t chain_prepare(void)
         if ((used >> i) & 1u) {
             project_t *p = &proj_scratch;
             if (!proj_import(p, &proj_slot[i], sizeof(project_store_t))) return 3u + i;
+#if FELUCCA_FLASH
+            if (flash_ok) proj_tracks_load(p, i, st_crc32(&proj_slot[i], sizeof proj_slot[i]));
+#endif
             chain.source[i].motion = p->motion;
             /* A song keeps its current instruments. Engine-specific motion from
              * another instrument would change a kit/wave/algorithm unexpectedly. */
@@ -1414,7 +1637,7 @@ static int autosave_quiet(void)
     if (transport_busy() || fm1_in.notes || fm1_in.buttons)
         return 0;
     for (k = 0; k < NTRK; k++)
-        for (i = 0; i < NVOICE; i++)
+        for (i = 0; i < NVOICE_PART; i++)
             if (trk[k].v[i].active)
                 return 0;
     return 1;
@@ -1441,9 +1664,24 @@ static void autosave_poll(void)
         return;
     as.last = fm1_ms;
     as.wrote = 1;
-    project_capture(&proj_scratch);
-    proj_wire_gen++;
-    as.err = !proj_pack(&proj_wire, &proj_scratch) || st_save(OBJ_AUTOSAVE, &proj_wire, sizeof proj_wire) != 0;
+    {
+        uint32_t previous_crc = 0u, new_crc;
+        int previous_valid = 0;
+        if (st_load(OBJ_AUTOSAVE, &proj_wire, sizeof proj_wire) == (int)sizeof proj_wire) {
+            previous_crc = st_crc32(&proj_wire, sizeof proj_wire);
+            previous_valid = 1;
+        }
+        project_capture(&proj_scratch);
+        proj_wire_gen++;
+        if (!proj_pack(&proj_wire, &proj_scratch)) as.err = 1;
+        else {
+            new_crc = st_crc32(&proj_wire, sizeof proj_wire);
+            as.err = proj_tracks_save(&proj_scratch, 4u, new_crc, previous_crc, previous_valid) != 0;
+            if (!as.err)
+                as.err = !proj_pack(&proj_wire, &proj_scratch) ||
+                         st_save(OBJ_AUTOSAVE, &proj_wire, sizeof proj_wire) != 0;
+        }
+    }
     if (!as.err) {
         as.saved = sig;
         as.writes++;
@@ -1462,11 +1700,15 @@ static int autosave_boot(int allowed)
         int n;
         proj_wire_gen++;
         n = st_load(OBJ_AUTOSAVE, &proj_wire, sizeof proj_wire);
-        if (n > 0 && proj_import(&proj_scratch, &proj_wire, n)) {
-            proj_bound(&proj_scratch);
+        {
+            uint32_t crc = n == (int)sizeof proj_wire ? st_crc32(&proj_wire, sizeof proj_wire) : 0u;
+            if (n > 0 && proj_import(&proj_scratch, &proj_wire, n)) {
+                if (crc) proj_tracks_load(&proj_scratch, 4u, crc);
+                proj_bound(&proj_scratch);
             if (!project_restore_runtime(&proj_scratch)) {
                 ui_message("RESTORED");
                 rc = 1;
+            }
             }
         }
     }

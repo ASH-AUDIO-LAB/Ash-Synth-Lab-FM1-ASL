@@ -601,10 +601,14 @@ static int fm6_patches(void)
     up_load(5);
     bad += check("  .. UP_LOAD 6 plays it, SLOT OWN", !memcmp(fm6_patch[2] + FP_NAME, "EDITOR    ", 10) &&
                  trk[2].p[P_E7] == FM6_OWN);
-    up_rename(5, "RENAMED");
-    a[0] = ED_FM6_USER; a[1] = 5;
-    request(ED_FM6_GET, a, 2);
-    bad += check("  .. a rename keeps it", host_wire[7] == 0 && !memcmp(host_wire + 8 + 118, "EDITOR    ", 10));
+    {
+        uint32_t category = up_cat(5);
+        up_rename(5, "RENAMED");
+        a[0] = ED_FM6_USER; a[1] = 5;
+        request(ED_FM6_GET, a, 2);
+        bad += check("  .. a rename keeps the FM6 patch and its category",
+                     host_wire[7] == 0 && !memcmp(host_wire + 8 + 118, "EDITOR    ", 10) && up_cat(5) == category);
+    }
     trk[0].eng_req = ENGI_DRUM;
     song.sel = 0;
     up_store(6, "KIT");
@@ -623,11 +627,13 @@ static int fm6_patches(void)
     a[1] = 5;
     request(ED_FM6_GET, a, 2);
     bad += check("an erased preset's patch is gone (GET rc 2)", host_wire[7] == 2u);
-    a[0] = ED_FM6_TRACK; a[1] = 4;
+    a[0] = ED_FM6_TRACK; a[1] = 4;                    /* T5 is now a real audio track */
     request(ED_FM6_PUT, a, sizeof a);
     i = host_wire[7];
     request(ED_FM6_PUT, a, 20);
-    bad += check("FM6_PUT: a fifth track or a short record: rc 1", i == 1u && host_wire[7] == 1u);
+    bad += check("FM6_PUT: T5 accepts its patch; a short record is refused",
+                 i == 0u && host_wire[7] == 1u &&
+                 !memcmp(fm6_patch[4] + FP_NAME, pk + 118, 10));
     a[0] = 4; a[1] = 0;
     request(ED_FM6_GET, a, 2);
     bad += check("FM6_GET of an unknown target: rc 1", host_wire[7] == 1u);
@@ -973,7 +979,7 @@ static int menu_protocol(void)
         {"MIDI IN", "CH1-4,SEL,CH5-8,CH9-12,CH13-16,TRACK"}, {"TUNE", 0},   /* (1.2: the project's ROUT and TUNE; TUNE a number) */
         {"HOME", "SCOPE,TRACKS,LEVELS"},                                                       /* (1.3; 1.5: LEVELS) */
         {"HELP", "OFF,ON"},                                                                          /* (1.5) */
-        {"SELECT", "BPM,PAGE,MODW,VEL"},                                                             /* (1.5.5; 1.5.6 MODW VEL) */
+        {"SELECT", "OFF,PAGE,MODW,VEL"},                                                             /* (1.5.5; 1.5.6 MODW VEL) */
         {"T1 CHANNEL", TCH_NAMES}, {"T2 CHANNEL", TCH_NAMES}, {"T3 CHANNEL", TCH_NAMES}, {"T4 CHANNEL", TCH_NAMES},   /* (1.5.5) */
         {"AUTO SELECT", "OFF,ON"}, {"SCREEN WAKE", "+MIDI,PANEL"},                                   /* (1.5.5) */
         {"2ND CORE", "OFF,ON (BETA)"}};                                                           /* (1.6.1; OFF the default) */
@@ -1002,7 +1008,8 @@ static int menu_protocol(void)
               it.tab == TAB[i] && !strcmp(it.tabname, TABN[TAB[i]]) && !it.rest;
         if (i == 0)
             for (k = 0; k < NPALETTES; k++) ok &= !strcmp(it.names[k], UI_PALETTES[k].name);
-        if (!ok) { printf("  MENU_DESC %u: %s [%s] value %d max %d tab %u %s\n", i, it.name, joined, it.value, it.max, it.tab, it.tabname); break; }
+        if (!ok) { printf("  MENU_DESC %u: %s [%s] index %u id %u kind %u value %d min %d max %d names %u tab %u %s rest %u unit %s\n",
+                             i, it.name, joined, it.index, it.id, it.kind, it.value, it.min, it.max, it.nnames, it.tab, it.tabname, it.rest, it.unit); break; }
         if (jf) {
             fprintf(jf, "%s\n {\"id\":%u,\"kind\":%u,\"min\":%d,\"max\":%d,\"value\":%d,\"name\":\"%s\",\"names\":[", i ? "," : "",
                     it.id, it.kind, it.min, it.max, it.value, it.name);
@@ -1206,10 +1213,16 @@ static int drum_kit_retired(void)
         for (r = 0; r < NTRK; r++) p.t[r].p[P_E0] = (int16_t)r;
         p.sum = proj_sum(&p);
         ok = !project_restore_runtime(&p);
-        for (r = 0; r < NTRK; r++) ok &= trk[r].p[P_E0] == MAP[r];
+        for (r = 0; r < NTRK; r++) {
+            uint32_t want = r < 4u ? MAP[r] : r > 8u ? 8u : r;
+            ok &= trk[r].p[P_E0] == want;
+        }
         for (r = 0; r < NTRK; r++) p.t[r].p[P_E0] = (int16_t)r;
         proj_bound(&p);
-        for (r = 0; r < NTRK; r++) ok &= p.t[r].p[P_E0] == MAP[r];
+        for (r = 0; r < NTRK; r++) {
+            uint32_t want = r < 4u ? MAP[r] : r > 8u ? 8u : r;
+            ok &= p.t[r].p[P_E0] == want;
+        }
         bad += check("a project of DRUM KIT 1..3 loads as 66 10 77 (STD stays)", ok);
     }
     return bad;

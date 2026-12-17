@@ -3,7 +3,7 @@
 /* Keyboard, scale, arpeggiator, sequencer and transport.
  * Everything here runs in the audio ISR, once per CTL-sample block, and
  * ends in trk_note_on / trk_note_off: engines never see where a note came from.
- * Four tracks, one transport: every track's pattern loops on its own LEN / DIV /
+ * Current four-track baseline, one transport: every track's pattern loops on its own LEN / DIV /
  * SWING / GATE (polymeter). The keys play the selected track; MIDI IN by MENU > MIDI > MIDI IN (G_ROUTE):
  * CH1-4 (0) channels 1..4 play parts 1..4, channels 5..16 are ignored (midi_control.c midi_event); SEL (1)
  * every channel the selected track; 1.2: CH5-8, CH9-12, CH13-16 as CH1-4 on those four channels (midi_base). Their CC1 (mod wheel), CC11 (expression) and channel aftertouch go to
@@ -47,12 +47,14 @@ static uint8_t held_key[NTRK][16];
 static int8_t held_dt[NTRK][16];
 static volatile uint8_t kb_asleep;       /* MENU > SCREEN OFF (ui.c): the screen dark or waking, a key pressed now only
                                           * wakes it (silent, no layer, its release nothing) */
-static uint8_t last_note[NTRK] = {60u, 60u, 60u, 60u};
+static uint8_t last_note[NTRK] = {
+    60u, 60u, 60u, 60u, 60u, 60u, 60u, 60u, 60u, 60u, 60u
+};
 /* ASH SYNTH LAB: each track remembers its own most recently played LIVE note. */
 uint8_t seq_last_note(const track_t *t) { return last_note[(uint32_t)(t - trk) % NTRK]; }
 void seq_set_last_note(const track_t *t, uint8_t note) { last_note[(uint32_t)(t - trk) % NTRK] = note; }
 static volatile uint8_t transport_req;   /* 1 start, 2 stop, 3 restart (from the UI) */
-static volatile uint8_t step_record_mask; /* transient per-track STEP REC; never live-write at the playhead */
+static volatile uint16_t step_record_mask; /* transient per-track STEP REC; never live-write at the playhead */
 /* Recording arms are performance state, not project data: never carry them into a newly loaded song. */
 void seq_record_modes_reset(void)
 {
@@ -69,7 +71,7 @@ void seq_record_modes_reset(void)
 }
 
 int seq_step_recording(void) { return step_record_mask != 0u; }
-static volatile uint8_t panic_req;       /* bit per track: release every sounding note (preset / engine change) */
+static volatile uint16_t panic_req;       /* bit per track: release every sounding note (preset / engine change) */
 static volatile uint8_t clock_lost;      /* 1.8: an external clock (G_CLOCK 1 USB, 2 TRS) stopped coming: the play
                                           * stopped (the UI says so) */
 static volatile uint8_t midi_hint;       /* MIDI IN played track n - 1, which is not the selected one (the UI says so) */
@@ -939,11 +941,120 @@ static __attribute__((noinline)) void kt_block(void)
         }
 }
 
+/* ASH SYNTH LAB: all eleven sequencer lanes address the eleven resident audio tracks.
+ * No parallel MIDI-only pattern bank: notes, steps, sound and mix live in track_t. */
+static volatile uint8_t seq_fill;
+static uint8_t asl_track_edit_active;
+static uint8_t asl_track_selected;
+static uint16_t asl_audio_solo_mask;
+
+void asl_midi_track_channel_delta(int32_t delta)
+{
+    track_t *t = &trk[asl_track_selected];
+    int32_t v = t->p[P_PAN] + delta;
+    t->p[P_PAN] = (int16_t)(v < -64 ? -64 : v > 63 ? 63 : v);
+}
+uint32_t asl_midi_track_channel(void) { return (uint32_t)(trk[asl_track_selected].p[P_PAN] + 64); }
+
+uint32_t asl_midi_track_length(void)
+{
+    uint32_t n = (uint32_t)trk[asl_track_selected].p[P_SLEN];
+    return n >= 1u && n <= NSTEP ? n : NSTEP;
+}
+uint32_t asl_midi_track_swing(void)
+{
+    int32_t n = trk[asl_track_selected].p[P_SSWING];
+    return (uint32_t)(n < 0 ? 0 : n > 100 ? 100 : n);
+}
+void asl_midi_track_swing_delta(int32_t delta)
+{
+    track_t *t = &trk[asl_track_selected];
+    int32_t v = t->p[P_SSWING] + delta;
+    t->p[P_SSWING] = (int16_t)(v < 0 ? 0 : v > 100 ? 100 : v);
+}
+void asl_midi_track_mute_toggle(void)
+{
+    track_t *t = &trk[asl_track_selected];
+    t->p[P_MUTE] = (int16_t)!t->p[P_MUTE];
+}
+void asl_midi_track_solo_toggle(void)
+{
+    asl_audio_solo_mask ^= (uint16_t)(1u << asl_track_selected);
+}
+uint32_t asl_midi_track_mute(void) { return trk[asl_track_selected].p[P_MUTE] != 0; }
+uint32_t asl_midi_track_solo(void) { return (asl_audio_solo_mask & (uint16_t)(1u << asl_track_selected)) != 0u; }
+uint32_t asl_audio_track_solo_muted(uint32_t id)
+{
+    return asl_audio_solo_mask && !(asl_audio_solo_mask & (uint16_t)(1u << id));
+}
+void asl_midi_track_length_delta(int32_t delta)
+{
+    static const uint8_t lengths[4] = {16u, 32u, 48u, 64u};
+    int32_t value = trk[asl_track_selected].p[P_SLEN], i;
+    uint32_t k;
+    if (!delta) return;
+    for (k = 0; k < 4u && lengths[k] != (uint32_t)value; ++k) { }
+    if (k == 4u) k = 3u;
+    i = ((int32_t)k + delta % 4 + 4) % 4;
+    trk[asl_track_selected].p[P_SLEN] = lengths[i];
+    if (trk[asl_track_selected].seq_idx >= lengths[i])
+        trk[asl_track_selected].seq_idx = 0u;
+}
+void asl_midi_track_select_delta(int32_t delta)
+{
+    int32_t v;
+    if (!delta) return;
+    v = ((int32_t)asl_track_selected + delta % NTRK + NTRK) % NTRK;
+    asl_track_selected = (uint8_t)v;
+    song.sel = (uint8_t)v;
+    asl_track_edit_active = 1u;
+}
+uint32_t asl_midi_track_editing(void) { return asl_track_edit_active ? asl_track_selected : 0xFFFFFFFFu; }
+void asl_midi_track_edit_exit(void) { asl_track_edit_active = 0u; }
+
+/* Compatibility entry points now operate on resident audio tracks. */
+step_t *asl_logical_track_step(uint32_t track, uint32_t step)
+{
+    return track < NTRK && step < NSTEP ? &trk[track].step[step] : (step_t *)0;
+}
+int asl_logical_track_configure(uint32_t track, uint32_t channel, uint32_t length,
+                                uint32_t division, uint32_t gate, uint32_t flags)
+{
+    track_t *t;
+    if (track >= NTRK || channel > 15u || length < 1u || length > NSTEP ||
+        division < 1u || division > 16u || gate < 1u || gate > 127u ||
+        (flags & (uint8_t)~7u)) return 0;
+    t = &trk[track];
+    t->p[P_SLEN] = (int16_t)length;
+    t->p[P_SDIV] = (int16_t)division;
+    t->p[P_SGATE] = (int16_t)gate;
+    t->p[P_MUTE] = (flags & 2u) != 0u;
+    return 1;
+}
+void asl_midi_tracks_clear(void)
+{
+    asl_audio_solo_mask = 0u;
+    asl_track_edit_active = 0u;
+    asl_track_selected = 0u;
+}
+uint32_t asl_midi_tracks_pack(uint8_t *dst, uint32_t capacity)
+{
+    (void)dst; (void)capacity;
+    return 0u; /* audio track patterns are stored in the main project */
+}
+int asl_midi_tracks_unpack(const uint8_t *src, uint32_t length)
+{
+    (void)src; (void)length;
+    asl_midi_tracks_clear();
+    return 0;
+}
+
 /* -------------------------------------------------------- sequencer --- */
 static void seq_start(void)
 {
     uint32_t i;
     midi_grid_reset();
+    asl_midi_tracks_clear();
     motion_begin();
     chain_start();
     for (i = 0; i < NTRK; i++) {                   /* every track from its step 0, together */
@@ -1018,7 +1129,7 @@ static void seq_stop(void)
  * (seq_play): a step whose condition fails plays as a failed roll (nothing, none of its locks). Every step with no
  * condition (every older pattern) plays as before, its roll untouched */
 #define COND_LOOPS 12u
-static volatile uint8_t seq_fill;
+
 static const uint8_t COND_A[9] = {1, 2, 1, 2, 3, 1, 2, 3, 4}, COND_B[9] = {2, 2, 3, 3, 3, 4, 4, 4, 4};
 static __attribute__((noinline)) int seq_cond_miss(const track_t *t, const step_t *s, uint32_t idx)
 {

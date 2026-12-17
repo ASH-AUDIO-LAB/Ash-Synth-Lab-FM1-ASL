@@ -29,6 +29,7 @@
 #undef memcmp
 static struct { volatile uint32_t notes, buttons; } fm1_in;
 #include "../firmware/src/core.h"
+#include "../firmware/src/logical_tracks.h" /* shared 11-track model used by seq.c */
 #include "../firmware/src/engines.c"
 #include "../firmware/src/params.c"
 #include "../firmware/src/mod.c"
@@ -71,6 +72,7 @@ static uint64_t now_ns(void)
 static void host_tracks_init(void)                /* as felucca_init: defaults, empty patterns */
 {
     uint32_t i, k;
+    /* Voice slots live in each track_t; there is no separate trk_voice_pool. */
     for (i = 0; i < G_COUNT; i++)
         song.g[i] = GP[i].def;
     song.g[G_RTYPE] = 0;                          /* ROOM, the power-on reverb until 1.2: the renders (goldens) as
@@ -81,6 +83,11 @@ static void host_tracks_init(void)                /* as felucca_init: defaults, 
         for (i = 0; i < NSTEP; i++)
             trk[k].step[i].time = ST_REST;
     }
+    memset(eng_mem_pool.b, 0, sizeof eng_mem_pool.b);
+    memset(eng_mem_offset, 0, sizeof eng_mem_offset);
+    memset(eng_mem_size, 0, sizeof eng_mem_size);
+    memset(eng_mem_owner, 0, sizeof eng_mem_owner);
+    memset((void *)eng_mem_fail, 0, sizeof eng_mem_fail);
     song.master_q12 = 4096;
 }
 
@@ -165,7 +172,7 @@ static uint32_t busy_now(void)                   /* sounding voices of the parts
 {
     uint32_t p, i, n = 0;
     for (p = 0; p < NPART; p++)
-        for (i = 0; i < NVOICE; i++)
+        for (i = 0; i < NVOICE_PART; i++)
             n += trk[p].v[i].active;
     return n;
 }
@@ -186,7 +193,7 @@ static void drum_hit(uint32_t k)
 static uint32_t started_since(const track_t *t, uint32_t a0)
 {
     uint32_t i, n = 0;
-    for (i = 0; i < NVOICE; i++)
+    for (i = 0; i < NVOICE_PART; i++)
         n += t->v[i].active && t->v[i].age > a0;
     return n;
 }
@@ -299,7 +306,7 @@ static int tracks_demo(const char *dir, const char *name, uint32_t solo)
     }
     fclose(w);
     if (solo)
-        return bmax > NVOICE;
+        return bmax > NVOICE_BUDGET;
     {
         const step_t *s4 = &td->step[4], *l1 = &t3->step[1], *p14 = &t2->step[14];
         /* (DRUM: the clap goes into the grid, its lane's hit, seq.c; a sampled kit took it as a 4th note) */
@@ -313,8 +320,8 @@ static int tracks_demo(const char *dir, const char *name, uint32_t solo)
         printf("tracks: recording: MIDI ch 3 -> lead step 1 = %u (want 84) %s; keys -> pad step 14 = %u notes %u %u %s\n",
                l1->note[0], ok_lead ? "ok" : "FAIL", p14->n, p14->note[0], p14->note[1], ok_keys ? "ok" : "FAIL");
         printf("tracks: voices sounding at most %u (budget %u) %s; given up to another part %u; %u samples near full "
-               "scale\n", bmax, NVOICE, bmax <= NVOICE ? "ok" : "FAIL", voice_kills - kills0, clips);
-        fail = !ok_clap + !ok_lead + !ok_keys + (bmax > NVOICE) + (clips > 0);
+               "scale\n", bmax, NVOICE_BUDGET, bmax <= NVOICE_BUDGET ? "ok" : "FAIL", voice_kills - kills0, clips);
+        fail = !ok_clap + !ok_lead + !ok_keys + (bmax > NVOICE_BUDGET) + (clips > 0);
     }
     return (int)fail;
 }
@@ -381,13 +388,15 @@ static double tracks_cost(const uint8_t parts[NPART][3], uint32_t *busy_max)
 }
 
 /* stealing across parts must not click: three parts of plain sines (smooth: the largest sample
- * step is set by the pitches), 7 + 1 notes fill the budget, then notes on parts 2 and 3 take held
- * voices of part 1 (and part 2). Each taken voice fades over one block. Compares the largest sample
+ * step is set by the pitches), 4 + 4 + 3 notes fill the eleven-voice budget, then four new parts
+ * take held voices. Each taken voice fades over one block. Compares the largest sample
  * step around each take with the largest one in the 0.25 s before it; a hard cut would be several
  * times larger. Writes DIR/steal.wav. */
 static int steal_test(const char *dir)
 {
-    static const uint8_t N1[7] = {48, 52, 55, 59, 62, 65, 69};
+    static const uint8_t N1[4] = {48, 52, 55, 59};
+    static const uint8_t N2[4] = {60, 64, 67, 71};
+    static const uint8_t N3[3] = {72, 76, 79};
     const uint32_t frames = 4u * FS;
     char path[512];
     FILE *w;
@@ -416,13 +425,17 @@ static int steal_test(const char *dir)
         int32_t o[2 * CTL];
         uint32_t ms = f * 1000u / FS, k0 = voice_kills;
         if (f == 0)
-            for (i = 0; i < 7u; i++)
+            for (i = 0; i < 4u; i++)
                 trk_note_on(&trk[0], N1[i], 90);
         if (f == FS / 2u / CTL * CTL)
-            trk_note_on(&trk[1], 74, 90);          /* 8: the budget is full */
-        if (ms >= 1000u && ms % 500u == 0u && f % (FS / 2u) < CTL && ms < 3500u) {
-            p = ms / 500u % 2u ? 1u : 2u;          /* parts 2, 3 in turn: each takes a voice */
-            trk_note_on(&trk[p], 76u + ms / 250u, 90);
+            for (i = 0; i < 4u; i++)
+                trk_note_on(&trk[1], N2[i], 90);
+        if (f == FS / CTL * CTL)
+            for (i = 0; i < 3u; i++)
+                trk_note_on(&trk[2], N3[i], 90);  /* 4 + 4 + 3: all eleven voices */
+        if (ms >= 1500u && ms % 500u == 0u && f % (FS / 2u) < CTL && ms < 3500u) {
+            p = 3u + (ms / 500u - 3u);            /* four fresh parts each take one held voice */
+            trk_note_on(&trk[p], 80u + ms / 250u, 90);
         }
         mix_block(o, CTL);
         if (voice_kills != k0 && nev < 6u)
@@ -517,7 +530,7 @@ static int xfade_test(const char *dir)
             }
         if (f == sw[3] + FS / 50u / CTL * CTL) {
             uint32_t v;
-            for (v = 0; v < NVOICE; v++)
+            for (v = 0; v < NVOICE_PART; v++)
                 late_ok |= t->v[v].active && t->v[v].note == 60u && t->v[v].gate;
             late_ok = late_ok && t->engine == to[3];
             trk_note_off(t, 60);
@@ -664,7 +677,7 @@ static int rec_test(void)
 static int trs_held(const track_t *t, uint32_t note)
 {
     uint32_t v;
-    for (v = 0; v < NVOICE; v++)
+    for (v = 0; v < NVOICE_PART; v++)
         if (t->v[v].active && t->v[v].gate && t->v[v].note == note)
             return 1;
     return 0;
@@ -718,12 +731,54 @@ static int trs_test(void)
     return !ok_parts + !ok_ch10 + !ok_sel + !ok_off + !ok_hang + !ok_rec;
 }
 
+/* All eleven audio parts run independent resident patterns together. One sustained
+ * voice per part deliberately exercises the full eleven-track / eleven-voice floor. */
+static int tracks_eleven_test(void)
+{
+    uint32_t p, s, f, peak = 0, failed = 0;
+    host_tracks_init();
+    song.g[G_BPM] = 120;
+    for (p = 0; p < NPART; ++p) {
+        uint8_t note = (uint8_t)(48u + p);
+        host_preset(&trk[p], 0u, 5u);             /* ANALOG SINE KEY: light, deterministic engine */
+        trk[p].p[P_VOICE] = V_MONO;
+        trk[p].p[P_SUS] = 127;
+        trk[p].p[P_SGATE] = 127;
+        trk[p].p[P_SLEN] = 16;
+        put_step(&trk[p], 0u, 1u, &note, ST_NOTE, 0u);
+        for (s = 1u; s < 16u; ++s)
+            put_step(&trk[p], s, 0u, &note, ST_TIE, 0u);
+    }
+    transport_req = 1u;
+    for (f = 0; f < FS; f += CTL) {
+        int32_t out[2u * CTL];
+        mix_block(out, CTL);
+        if (busy_now() > peak) peak = busy_now();
+    }
+    for (p = 0; p < NPART; ++p) {
+        failed += trk[p].seq_idx == 0u;
+        failed += !trk[p].v[0].active;
+    }
+    printf("tracks: eleven independent audio patterns advancing together; active tracks %u/%u, "
+           "simultaneous voices %u/%u: %s\n",
+           NPART - failed / 2u, NPART, peak, NVOICE_BUDGET,
+           NPART == 11u && peak == 11u && !failed ? "ok" : "FAIL");
+    return NPART != 11u || peak != 11u || failed != 0u;
+}
+
 static int tracks_test(const char *dir)
 {
     static const char *const SOLO[5] = {"tracks_demo.wav", "t1_bass.wav", "t2_pad.wav", "t3_lead.wav", "t4_drums.wav"};
     uint32_t e, pi, s, worst_e = 0, worst_p = 0, heavy[NENGINES] = {0}, bm = 0;
     double worst = 0, best_e[NENGINES] = {0}, four, four_full;
     int fail = 0;
+    {
+        pid_t pid; int st = 0;
+        fflush(stdout); pid = fork();
+        if (!pid) { int rc = tracks_eleven_test(); fflush(stdout); _exit(rc); }
+        waitpid(pid, &st, 0);
+        if (!WIFEXITED(st) || WEXITSTATUS(st)) fail++;
+    }
     for (s = 0; s < 5u; s++) {
         pid_t pid;
         fflush(stdout);
@@ -822,11 +877,44 @@ static int tracks_test(const char *dir)
                four_full / worst);
         printf("tracks: two VOICE parts, 4 + 4 voices (the heaviest 8 the budget allows): %.1f ns (%.2f x); "
                "no notes but the drums (buses, 3 idle parts): %.1f ns\n", two_voice, two_voice / worst, none);
-        if (bm > NVOICE || bm2 > NVOICE || bm3 > NVOICE)
+        if (bm > NVOICE_BUDGET || bm2 > NVOICE_BUDGET || bm3 > NVOICE_BUDGET)
             fail++;
     }
     printf("tracks: %s\n", fail ? "FAILED" : "all checks ok");
     return fail;
+}
+
+static int asl_track_codec_test(void)
+{
+    step_t *st;
+    uint32_t t;
+    memset(trk, 0, sizeof trk);
+    memset(&song, 0, sizeof song);
+    asl_midi_tracks_clear();
+    if (NTRK != 11u) return 1;
+    if (!asl_logical_track_configure(10u, 15u, 48u, 3u, 80u,
+            ASL_TRACK_ENABLED | ASL_TRACK_SOLO)) return 2;
+    asl_midi_track_select_delta(10);
+    if (song.sel != 10u || asl_midi_track_editing() != 10u) return 3;
+    asl_midi_track_channel_delta(15);
+    if (asl_midi_track_channel() != 79u || asl_midi_track_length() != 48u) return 4;
+    st = asl_logical_track_step(10u, 47u);
+    if (!st || st != &trk[10].step[47]) return 5;
+    memset(st, 0, sizeof *st);
+    st->time = ST_NOTE; st->n = 4u;
+    st->note[0] = 36u; st->note[1] = 48u; st->note[2] = 60u; st->note[3] = 72u;
+    st->flags = SF_ACCENT | SF_SLIDE | SF_RATCH; st->vel = 111u; st->probability = COND_FIRST + 3u;
+    for (t = 0; t < 4u; ++t)
+        if (st->note[t] != (uint8_t)(36u + 12u * t)) return 6;
+    asl_midi_track_swing_delta(7);
+    if (asl_midi_track_swing() != 7u) return 7;
+    asl_midi_track_mute_toggle();
+    if (!asl_midi_track_mute()) return 8;
+    asl_midi_track_solo_toggle();
+    if (!asl_midi_track_solo() || !asl_audio_track_solo_muted(0u) || asl_audio_track_solo_muted(10u)) return 9;
+    asl_midi_tracks_clear();
+    puts("ASL audio-track editor: eleven native parts, step data, pan, length, swing, mute and solo OK");
+    return 0;
 }
 
 int main(int argc, char **argv)
@@ -836,7 +924,9 @@ int main(int argc, char **argv)
     const char *out = argc > 4 ? argv[4] : "out.wav";
     uint32_t i, frames = FS * (getenv("SWEEP") ? 4 : 2), f, nk = 0;
     clock_t c0;
-    FILE *w = fopen(out, "wb");
+    FILE *w;
+    if (getenv("ASL_TRACK_CODEC_TEST")) return asl_track_codec_test();
+    w = fopen(out, "wb");
     if (getenv("SECS"))
         frames = FS * (uint32_t)atoi(getenv("SECS"));
     if (getenv("CHORD"))
@@ -940,7 +1030,7 @@ int main(int argc, char **argv)
         {   /* VOICES=1: report the most voices active at once (engine voice caps) */
             static uint32_t vmax, hi;
             uint32_t k, a = 0;
-            for (k = 0; k < NVOICE; k++)
+            for (k = 0; k < NVOICE_PART; k++)
                 if (inst.v[k].active) {
                     a++;
                     hi |= 1u << k;

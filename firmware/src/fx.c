@@ -1,15 +1,15 @@
 /* SPDX-License-Identifier: GPL-3.0-only
  * Copyright (C) 2026 Leo Kuroshita (@kurogedelic), Hügelton Instruments */
 
-/* ASH SYNTH LAB: four fixed-band tone controls per part and on the master.
- * Values are integer dB (-12..+12). The crossover uses four one-pole bands;
- * unity settings remain transparent and the filters run at the audio rate. */
+/* ASH SYNTH LAB: four fixed-centre graphic-EQ bands per part and on the master.
+ * Values are integer dB (-12..+12). Three complementary one-pole crossovers
+ * split the spectrum at geometric midpoints of 60/250/2500/10000 Hz. */
 int8_t ash_eq_track[NTRK][4];
 int8_t ash_eq_master[4];
-static int32_t ash_eq_track_state[NTRK][2][4];
-static int32_t ash_eq_master_state[2][4];
+static int32_t ash_eq_track_state[NTRK][2][3];
+static int32_t ash_eq_master_state[2][3];
 static uint8_t ash_eq_master_active;
-static const uint16_t ASH_EQ_ALPHA[4] = {279u, 1147u, 9819u, 24885u}; /* 60, 250, 2500, 10000 Hz @ 44.1 kHz */
+static const uint16_t ASH_EQ_ALPHA[3] = {567u, 3491u, 16696u}; /* 122, 791, 5000 Hz crossover @ 44.1 kHz */
 static const int32_t ASH_EQ_GAIN[25] = {
     8231, 9235, 10362, 11627, 13045, 14637, 16423, 18427, 20675, 23198,
     26029, 29205, 32768, 36766, 41252, 46286, 51934, 58271, 65381, 73358,
@@ -39,11 +39,10 @@ static int32_t ash_eq_sample(int32_t x, int32_t *state, const int8_t *gain)
     ash_eq_filter(x, &state[0], ASH_EQ_ALPHA[0]);
     ash_eq_filter(x, &state[1], ASH_EQ_ALPHA[1]);
     ash_eq_filter(x, &state[2], ASH_EQ_ALPHA[2]);
-    ash_eq_filter(x, &state[3], ASH_EQ_ALPHA[3]);
     band[0] = state[0];
     band[1] = (int64_t)state[1] - state[0];
     band[2] = (int64_t)state[2] - state[1];
-    band[3] = (int64_t)x - state[3];
+    band[3] = (int64_t)x - state[2];
     sum = x;
     for (i = 0; i < 4u; i++) {
         int32_t delta;
@@ -77,10 +76,10 @@ static void ash_eq_track_block(track_t *t, int32_t *b, uint32_t n, uint32_t chan
  * (chorus, original tempo delay, independent Filter Delay, reverb). */
 #define DLY_LEN 65536u           /* original tempo delay: kept unchanged */
 #define CHO_LEN 2048u
-#define FDLY_LEN 8192u           /* Filter Delay: 22.05 kHz, up to 1/8 dotted at 134 BPM */
+#define FDLY_LEN 8192u           /* Filter Delay: half-rate line fits 1/8 dotted at 134 BPM */
 static int16_t dly_buf[DLY_LEN] __attribute__((section(".pool")));
 static int16_t cho_buf[CHO_LEN] __attribute__((section(".pool")));
-static int16_t fdly_buf[FDLY_LEN] __attribute__((section(".pool")));
+static uint8_t fdly_buf[FDLY_LEN] __attribute__((section(".pool")));
 static const uint16_t REV_COMB[4] = {1116, 1188, 1277, 1356};
 static const uint16_t REV_AP[2] = {556, 441};
 static int16_t rev_comb[1116 + 1188 + 1277 + 1356] __attribute__((section(".pool")));
@@ -659,6 +658,24 @@ static __attribute__((noinline)) void rev_switch(const int32_t *rev_in, int32_t 
     fx.rtype = (uint8_t)rt;
 }
 
+/* G.711 mu-law keeps the 8192-sample half-rate Filter Delay inside the original 8 KiB pool budget. */
+static uint8_t fdly_compand(int32_t x)
+{
+    uint32_t sign = x < 0 ? 0x80u : 0u;
+    uint32_t mag = (uint32_t)(x < 0 ? -x : x);
+    uint32_t exp = 7u, mask = 0x4000u;
+    if (mag > 32635u) mag = 32635u;
+    mag += 0x84u;
+    while (exp && !(mag & mask)) { exp--; mask >>= 1; }
+    return (uint8_t)~(sign | (exp << 4) | ((mag >> (exp + 3u)) & 0x0Fu));
+}
+static int32_t fdly_expand(uint8_t code)
+{
+    uint32_t u = (uint32_t)(uint8_t)~code;
+    int32_t t = (int32_t)(((u & 0x0Fu) << 3) + 0x84u);
+    t <<= (u & 0x70u) >> 4;
+    return (u & 0x80u) ? 0x84 - t : t - 0x84;
+}
 /* Filter Delay: one feedback/filter update per pair of 44.1 kHz samples.
  * Kept out of the audio IRQ's hot loop; its own target budget is audited separately. */
 static __attribute__((noinline)) void filter_delay_block(const int32_t *in, int32_t *wet, uint32_t n,
@@ -675,12 +692,12 @@ static __attribute__((noinline)) void filter_delay_block(const int32_t *in, int3
         return;
     for (i = 0; i + 1u < n; i += 2u) {
         int32_t z = fx.fdly_fill >= fdlen ?
-            fdly_buf[(fx.fdly_w - fdlen) & (FDLY_LEN - 1u)] : 0;
+            fdly_expand(fdly_buf[(fx.fdly_w - fdlen) & (FDLY_LEN - 1u)]) : 0;
         int32_t fdy;
         fx.fdly_lp += mulq15(z - fx.fdly_lp, 16000);
         fdly_buf[fx.fdly_w & (FDLY_LEN - 1u)] =
-            (int16_t)clamp((in[i] >> 2) + (in[i + 1u] >> 2) +
-                           mulq15(fx.fdly_lp, fdfb), -32768, 32767);
+            fdly_compand(clamp((in[i] >> 2) + (in[i + 1u] >> 2) +
+                               mulq15(fx.fdly_lp, fdfb), -32768, 32767));
         fx.fdly_w++;
         if (fx.fdly_fill < fdlen) fx.fdly_fill++;
         fdy = mulq15(z * 2, 13107);
@@ -1153,22 +1170,31 @@ static void c1_parts(uint32_t arg)                      /* arg: the parts (bit k
 #define C1_HAND 40u
 static uint32_t mix_split(void)
 {
-    uint32_t m, i, best = 0, all = 0, lo;
-    for (i = 0; i < NPART; i++)
-        all += part_cost[i];
-    lo = all;
-    for (m = 1; m < (1u << NPART) - 1u; m++) {
-        uint32_t a = 0, w;
-        for (i = 0; i < NPART; i++)
-            if (m >> i & 1u)
-                a += part_cost[i];
-        w = (a > all - a ? a : all - a) + C1_HAND;
-        if (w < lo) {
-            lo = w;
-            best = m;
+    uint8_t order[NPART];
+    uint32_t i, j, all = 0, a = 0, b = 0, mask = 0;
+    /* Greedy longest-processing-time split. The former exhaustive search was
+     * exponential in NPART and became unsuitable for the eleven-track target. */
+    for (i = 0; i < NPART; ++i) {
+        uint16_t cost = part_cost[i];
+        all += cost;
+        j = i;
+        while (j && part_cost[order[j - 1u]] < cost) {
+            order[j] = order[j - 1u];
+            --j;
+        }
+        order[j] = (uint8_t)i;
+    }
+    for (i = 0; i < NPART; ++i) {
+        uint32_t p = order[i];
+        if (a <= b) {
+            a += part_cost[p];
+            mask |= 1u << p;
+        } else {
+            b += part_cost[p];
         }
     }
-    return best;
+    return (mask && mask != ((1u << NPART) - 1u) &&
+            (a > b ? a : b) + C1_HAND < all) ? mask : 0u;
 }
 #endif
 

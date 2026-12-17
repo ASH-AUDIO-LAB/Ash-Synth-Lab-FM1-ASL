@@ -11,7 +11,7 @@
  * 2. the engine in the mix (voice.c, fx.c): every preset, a chord held 1 s then released: its peak,
  *    no clipping, every voice free after the release, the echo idle after its tail; the pitch register
  *    of the keys; the cost of 8 voices next to other engines'. WAVs in OUTDIR. The part's state lives in its
- *    engine memory (engines.c eng_mem): ADPCM after PHYS, and PHYS after ADPCM, sound as from boot, sample for sample.
+ *    engine memory (engines.c eng_mem_pool): ADPCM after PHYS, and PHYS after ADPCM, sound as from boot, sample for sample.
  * 3. a 4-part demo in OUTDIR/adp_demo.wav: pad, bass, lead and the noise hat. */
 #define main hostsim_main
 #include "hostsim.c"
@@ -22,8 +22,11 @@
 static int bad;
 static void mem_reset(void)                     /* every part's engine memory and deterministic seeds as at power-on */
 {
-    memset(eng_mem, 0, sizeof eng_mem);
+    memset(eng_mem_pool.b, 0, sizeof eng_mem_pool.b);
+    memset(eng_mem_offset, 0, sizeof eng_mem_offset);
+    memset(eng_mem_size, 0, sizeof eng_mem_size);
     memset(eng_mem_owner, 0, sizeof eng_mem_owner);
+    memset((void *)eng_mem_fail, 0, sizeof eng_mem_fail);
 #if FELUCCA_CPU2
     for (uint32_t i = 0; i < NTRK; i++)
         phys_nz[i] = 0x6A09E667;
@@ -348,11 +351,11 @@ static void sharing(void)
         trk_note_on(&trk[0], 48 + i * 5, 120);
     for (i = 0; i < 400u; i++)
         track_render(&trk[0], junk, CTL);
-    for (i = dirty = 0; i < ENG_MEM_PART; i++)
-        dirty += eng_mem[0].b[i] != 0;
+    for (i = dirty = 0; i < eng_mem_size[0]; i++)
+        dirty += ((const uint8_t *)ENG_MEM(0))[i] != 0;
     host_preset(&trk[0], ENGI_ADPCM, adp_preset("ECHO PAD"));   /* as a project load: the engine at once */
     trk[0].p[P_E5] = ADP_EDL_MAX;
-    memset(trk[0].v, 0, sizeof trk[0].v);           /* (host_preset claimed the memory: eng_mem_claim zeroed it) */
+    memset(trk[0].v, 0, sizeof trk[0].v);           /* (host_preset claimed the pool block: eng_mem_claim zeroed it) */
     part_blocks(b, NB, 60);
     for (i = 0, pk = 0, diff = 0; i < NB * CTL; i++) {
         diff += a[i] != b[i];

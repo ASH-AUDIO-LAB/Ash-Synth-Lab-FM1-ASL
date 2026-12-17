@@ -107,14 +107,14 @@ int main(void)
     /* the user presets' FM6 patches (1.0.3) in the two sectors of the retired FM6 bank: 0x9F000 (after the projects)
      * and 0xFE000 (after the settings); the two objects share them, told apart by the commit record's type */
     bad += check("FM6 user preset patches (and the retired bank) in the sectors 0x9F000 / 0xFE000",
-                 OBJ_UPFM6 == OBJ_COUNT - 2 && OBJ_FM6BANK == OBJ_UPFM6 - 1 && st_sector(OBJ_UPFM6, 0) == 0x9F000u &&
+                 OBJ_UPFM6 == OBJ_AUTOSAVE - 1 && OBJ_FM6BANK == OBJ_UPFM6 - 1 && st_sector(OBJ_UPFM6, 0) == 0x9F000u &&
                      st_sector(OBJ_PROJECT0 + 3, 1) + 4096 == 0x9F000u && st_sector(OBJ_UPFM6, 1) == 0xFE000u &&
                      st_sector(OBJ_FM6BANK, 0) == 0x9F000u && st_sector(OBJ_FM6BANK, 1) == 0xFE000u &&
                      st_sector(OBJ_SETTINGS, 1) + 4096 == 0xFE000u);
     /* the autosave (1.2, project.c): its own pair 0xE5000 / 0xE6000, above the OTA staging, apart from every other
      * object; a save there touches no other object */
     {
-        uint32_t o, c, ok = OBJ_AUTOSAVE == OBJ_COUNT - 1 && st_sector(OBJ_AUTOSAVE, 0) == 0xE5000u &&
+        uint32_t o, c, ok = OBJ_AUTOSAVE == OBJ_LOGICAL0 - 1 && st_sector(OBJ_AUTOSAVE, 0) == 0xE5000u &&
                                st_sector(OBJ_AUTOSAVE, 1) == 0xE6000u;
         static uint8_t snap[0x100000];
         for (o = 0; o < OBJ_AUTOSAVE; o++)
@@ -148,6 +148,28 @@ int main(void)
             for (i = 256u + sizeof tab; i < 4096u; i++) erased &= nor[0x9F000u + i] == 0xFFu && nor[0xFE000u + i] == 0xFFu;
             bad += check("FM6 patches: the sector tails stay erased", erased);
         }
+    }
+    {
+        static uint8_t x[ST_XDATA_PAYLOAD_MAX], y[ST_XDATA_PAYLOAD_MAX], back[ST_XDATA_PAYLOAD_MAX];
+        uint32_t i, off0, off1;
+        int ok = OBJ_LOGICAL0 == OBJ_AUTOSAVE + 1 && OBJ_COUNT == OBJ_LOGICAL0 + 5 &&
+                 st_sector(OBJ_LOGICAL0, 0) == 0xE8000u && st_sector(OBJ_LOGICAL0, 1) == 0xEA000u &&
+                 st_sector(OBJ_LOGICAL0 + 4, 0) == 0xF8000u && st_sector(OBJ_LOGICAL0 + 4, 1) == 0xFA000u;
+        memset(nor, 0xFF, sizeof nor);
+        for (i = 0; i < sizeof x; ++i) { x[i] = (uint8_t)(i * 13u); y[i] = (uint8_t)(i * 29u + 7u); }
+        ok &= st_save_project_tracks(0u, x, sizeof x, 0x11223344u, 0u, 0) == 0;
+        ok &= st_load_project_tracks(0u, back, sizeof back, 0x11223344u) == (int)sizeof x && !memcmp(back, x, sizeof x);
+        ok &= st_save_project_tracks(0u, y, sizeof y, 0x55667788u, 0x11223344u, 1) == 0;
+        ok &= st_load_project_tracks(0u, back, sizeof back, 0x11223344u) == (int)sizeof x && !memcmp(back, x, sizeof x);
+        ok &= st_load_project_tracks(0u, back, sizeof back, 0x55667788u) == (int)sizeof y && !memcmp(back, y, sizeof y);
+        ok &= st_load_project_tracks(0u, back, sizeof back, 0xDEADBEEFu) < 0;
+        ok &= st_save_project_tracks(0u, x, ST_XDATA_PAYLOAD_MAX + 1u, 1u, 0u, 0) != 0;
+        off0 = st_sector(OBJ_LOGICAL0, 0u); off1 = st_sector(OBJ_LOGICAL0, 1u);
+        for (i = 0xF00u; i < ST_SECTOR; ++i)
+            ok &= nor[off0 + i] == 0xFFu && nor[off1 + i] == 0xFFu &&
+                 nor[off0 + ST_SECTOR + i] == 0xFFu && nor[off1 + ST_SECTOR + i] == 0xFFu;
+        ok &= st_sector(OBJ_LOGICAL0 + 4u, 1u) + 2u * ST_SECTOR == 0xFC000u;
+        bad += check("five two-sector project/autosave A/B audio sidecars: CRC match, rollback copy and reserved loader tail", ok);
     }
     {
         uint8_t copies[2 * ST_SECTOR];

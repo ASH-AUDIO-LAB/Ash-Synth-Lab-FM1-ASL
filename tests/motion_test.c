@@ -91,7 +91,7 @@ static int compact_project(void)
     bad += check("invalid probability is refused even with a correct hash", !proj_import(&after, &corrupt, sizeof corrupt));
     project_v6_t old; memset(&old, 0, sizeof old); old.magic = PROJ_MAGIC_V6; old.size = sizeof old;
     memcpy(old.g, before.g, sizeof old.g); old.parts = NPART; old.phys = PROJ_PHYS;
-    for (uint32_t k = 0; k < NTRK; k++) {
+    for (uint32_t k = 0; k < NTRK_LEGACY; k++) {
         for (uint32_t j = 0; j < 61u; j++) old.t[k].p[j] = before.t[k].p[j];
         for (uint32_t j = 0; j < 8u; j++) old.t[k].p[61u + j] = before.t[k].p[P_E0 + j];
         old.t[k].engine = before.t[k].engine; old.t[k].preset = before.t[k].preset;
@@ -120,7 +120,7 @@ static void pack_fun7_89(project_store_t *out, const project_t *q, const motion_
     uint8_t *b = out->raw; uint32_t pos = 68u, t, i, magic = PROJ_MAGIC, size = PROJ_STORE_SIZE, sum;
     memset(out, 0, sizeof *out); memcpy(b, &magic, 4); memcpy(b + 4, &size, 4);
     memcpy(b + 8, q->g, sizeof q->g); b[62] = q->sel; b[63] = q->parts; b[64] = q->phys; b[66] = 89;
-    for (t = 0; t < NTRK; t++) {
+    for (t = 0; t < NTRK_LEGACY; t++) {
         for (i = 0; i < 89u; i++) b[pos++] = (uint8_t)(q->t[t].p[i < 81u ? i : P_E0 + i - 81u] + 64);
         b[pos++] = q->t[t].engine; b[pos++] = q->t[t].preset;
         for (i = 0; i < NSTEP; i++) {
@@ -130,7 +130,16 @@ static void pack_fun7_89(project_store_t *out, const project_t *q, const motion_
             b[pos++] = s->vel; b[pos++] = s->hit; b[pos++] = s->acc; b[pos++] = s->probability;
         }
     }
-    memcpy(b + pos, &q->chain, sizeof q->chain); pos += sizeof q->chain;
+    {
+        chain_v10_t c10;
+        memset(&c10, 0, sizeof c10);
+        c10.count = q->chain.count;
+        for (t = 0; t < c10.count && t < CHAIN_ROWS; t++) {
+            for (i = 0; i < NTRK_LEGACY; i++) c10.row[t].slot[i] = q->chain.row[t].slot[i];
+            c10.row[t].repeat = q->chain.row[t].repeat;
+        }
+        memcpy(b + pos, &c10, sizeof c10); pos += sizeof c10;
+    }
     memcpy(b + pos, m, sizeof *m);
     sum = proj_hash(b, PROJ_STORE_SIZE - 4u); memcpy(b + PROJ_STORE_SIZE - 4u, &sum, 4);
 }
@@ -139,7 +148,7 @@ static int fun7_89(void)
     int bad = 0, ok; ui_power_on(); track_t *t = &trk[0];
     project_t before, after; project_store_t old; motion_store_t m;
     uint32_t i, k;
-    for (k = 0; k < NTRK; k++)
+    for (k = 0; k < NTRK_LEGACY; k++)
         for (i = 0; i < 8u; i++) trk[k].p[P_E0 + i] = (int16_t)(ENGINES[trk[k].eng_req]->edit[i].min + (int16_t)(k + i) %
             (ENGINES[trk[k].eng_req]->edit[i].max - ENGINES[trk[k].eng_req]->edit[i].min + 1));
     t->p[P_FM1_ATK] = 33; t->p[P_REV] = 20;
@@ -152,7 +161,7 @@ static int fun7_89(void)
     m.event[2] = (motion_event_t){6, 61, 20};                      /* FM OP1 ATK: 61 then and now */
     pack_fun7_89(&old, &before, &m);
     ok = proj_import(&after, &old, sizeof old);
-    for (k = 0; ok && k < NTRK; k++) {
+    for (k = 0; ok && k < NTRK_LEGACY; k++) {
         for (i = 0; i < 8u; i++) ok &= after.t[k].p[P_E0 + i] == before.t[k].p[P_E0 + i];
         for (i = 0; i < 81u; i++) ok &= after.t[k].p[i] == before.t[k].p[i];
         ok &= after.t[k].p[P_CHRD] == 0 && after.t[k].p[P_VOIC] == 0;

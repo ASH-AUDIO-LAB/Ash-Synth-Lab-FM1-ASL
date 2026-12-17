@@ -618,7 +618,8 @@ static int up_rename_cat(uint32_t k, const char *name, uint32_t cat)
         return 1;
     r = *up_rec(k);
     up_set_name(&r, k, name);
-    up_set_cat(&r, cat);
+    if (cat)                                      /* 0 means preserve the existing category */
+        up_set_cat(&r, cat);
     return up_put(k, &r);
 }
 static int up_rename(uint32_t k, const char *name) { return up_rename_cat(k, name, 0); }

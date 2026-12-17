@@ -620,11 +620,20 @@ static int32_t blocks_peak(uint32_t nb)          /* nb blocks of the mix, its pe
 }
 
 /* part 1 on the DRUM engine's first kit, nothing sounding (host_tracks_init keeps the voices) */
+static void drum_engine_mem_reset(void)
+{
+    memset(eng_mem_pool.b, 0, sizeof eng_mem_pool.b);
+    memset(eng_mem_offset, 0, sizeof eng_mem_offset);
+    memset(eng_mem_size, 0, sizeof eng_mem_size);
+    memset(eng_mem_owner, 0, sizeof eng_mem_owner);
+    memset((void *)eng_mem_fail, 0, sizeof eng_mem_fail);
+}
+
 static void kit_fresh(void)
 {
     host_tracks_init();
     memset(trk[0].v, 0, sizeof trk[0].v);
-    memset(eng_mem, 0, sizeof eng_mem);
+    drum_engine_mem_reset();
     host_preset(&trk[0], ENGI_DRUM, 0);
 }
 
@@ -643,7 +652,7 @@ static void lane_budget(void)
     static const uint8_t TOM[4] = {41, 43, 45, 47};
     uint32_t i, p, owner, kills, bad = 0;
     host_tracks_init();
-    memset(eng_mem, 0, sizeof eng_mem);
+    drum_engine_mem_reset();
     for (p = 0; p < NPART; p++)
         memset(trk[p].v, 0, sizeof trk[p].v);
     host_preset(&trk[0], ENGI_DRUM, 0);

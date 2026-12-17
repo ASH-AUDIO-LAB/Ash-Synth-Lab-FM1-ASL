@@ -7,10 +7,9 @@
  *              keys' effects are the user's (1.2): a white key held in the layer (FX held or locked) + PRESETS turned
  *              steps that key through NONE and the effects (it holds the new one at once), EDIT puts the key's default
  *              back; kept with the settings (fx_keys) when the layer closes
- *   GLO  SET   black keys 1..4 (F#3 G#3 A#3 C#4) T1..T4 MUTE (latched; lit = sounding), F3..B3 SOLO T1..T4 while
- *              held (HOLD cells, a corner triangle), C4 UNMUTE ALL, D4 MIDI LEARN on / off (1.5, midi_learn.c), E4 FILL
- *              while held (1.5.5, #209: the steps' FILL / !FILL conditions, seq.c seq_fill; HOLD), F4 TAP
- *              tempo; KNOB 1..4 T1..T4 LEVEL;
+ *   GLO  SET   black keys MUTE and white keys SOLO all eleven tracks (the overlay is a 4 x 3 track grid), C4 UNMUTE ALL,
+ *              D4 MIDI LEARN on / off (1.5, midi_learn.c), E4 FILL while held (1.5.5, #209), F4 TAP tempo;
+ *              KNOB 1..4 LEVEL of the selected track; all eleven tracks are shown in compact horizontal strips;
  *              GLO + PLAY: from the top without stopping
  *   SCL  SET   any key: its note name is ROOT; KNOB 1..4 ROOT SCL CHRD VOIC (LY_SCL: the SCL page's first two,
  *              the CHORD page's two; QNT TRN stay on SCL); the LEDs show the root lit and the scale's notes breathing
@@ -889,7 +888,6 @@ static uint32_t layer_leds(uint32_t *br)
  * short name, 4 a row); the footer the keycaps. A cell: RAISE
  * (can be pressed), the selection's fill (the value now, SET), the accent (held, HOLD), DIM (cannot now: pressing
  * it says why), KEY (a muted track, as the MUTE badge); HOLD cells in a SET layer: a corner triangle */
-static const char B_NOTE[NTRK] = {'F', 'G', 'A', 'C'};  /* black keys 1..4: F# G# A# C# */
 #define LC_X(c) (6 + 58 * (int32_t)(c))                 /* cell column c: 54 px wide, 4 px apart */
 #define LC_W 54
 #define LC_H 42                                          /* the big cells: rows at y 4 and 50 */
@@ -985,46 +983,50 @@ static void lcell(int32_t x, int32_t y, int32_t h, const char *note, uint32_t ic
             cv_rect(x + LC_W - 7 + j, y + 2 + j, 4 - j, 1, ink);
     }
 }
-static void bnote(char *n, uint32_t t) { n[0] = B_NOTE[t]; n[1] = '#'; n[2] = 0; }
+static void ltrack(uint32_t t, int32_t y, uint32_t mode)
+{
+    char n[5] = {'T', 0, 0, 0, 0};
+    int32_t x = 3 + 21 * (int32_t)t;
+    uint16_t fill = mode == 1u ? T_ACCENT : mode == 2u ? T_KEY : T_RAISE;
+    uint16_t ink = mode == 1u ? T_BG : mode == 2u ? T_INK : T_THEME;
+    fmt_int(n + 1, (int32_t)t + 1);
+    cv_rrect(x, y, 20, 22, 3, fill, T_SURF);
+    cv_rect(x + 2, y + 2, 16, 2, mode == 1u ? T_TEXT : mode == 2u ? T_MID : T_RAISE);
+    cv_text_in(x + 1, y + 7, 18, &AF_S, n, ink, fill);
+}
 
 static void layer_fx(void)
 {
     uint32_t held = perf_kill ? 0u : perf_held | perf_latched, act = perf_act, ok = perf_avail(), p, e, st;
     uint32_t ed = fx_key_held() ? key_place(fx_key_held() - 1u) : PF_KEYS;
-    char n[3] = {0, 0, 0};
-    for (p = 0; p < PF_KEYS; p++) {                     /* the white keys F3 .. G5, 4 a row: the effect each holds */
+    char n[5] = {0, 0, 0, 0, 0};
+    for (p = 0; p < PF_KEYS; p++) {                     /* the white keys F3 .. G5, 4 a row */
         e = perf_map[p];
         st = p == ed ? LS_SEL : e >= PF_NFX || !((ok >> e) & 1u) ? LS_DIM : !((held >> e) & 1u) ? LS_OFF
-           : (act >> e) & 1u ? LS_HELD : LS_WAIT;       /* (the key PRESETS assigns: the selection's fill) */
-        n[0] = W_NOTE[p];
-        lcell(LC_X(p % 4u), 4 + (LF_H + 4) * (int32_t)(p / 4u), LF_H, n, 0, 0, e < PF_NFX ? PF_CELL[e] : "",
-              st | (p & 1u ? LS_ALT : 0u), 0);           /* (#173: the 2nd and 4th columns' idle cells their own fill) */
+           : (act >> e) & 1u ? LS_HELD : LS_WAIT;
+        n[0] = W_NOTE[p]; n[1] = 0;
+        lcell(LC_X(p % 4u), 4 + (LF_H + 4) * (int32_t)(p / 4u), LF_H, n, 0, 0,
+              e < PF_NFX ? PF_CELL[e] : "", st | (p & 1u ? LS_ALT : 0u), 0);
     }
-    for (e = 0; e < NTRK; e++) {                        /* the mutes of the black keys 1..4 */
-        bnote(n, e);
-        lcell(LC_X(e), LM_Y, LM_H, n, ICON_MUTE, trk_icon(e, 0), 0, (held >> (PF_M1 + e)) & 1u ? LS_MUTE : LS_OFF, 0);
-    }
+    for (e = 0; e < NTRK; e++)                         /* eleven compact mute cells fit below the effect grid */
+        ltrack(e, LM_Y, (held >> (PF_M1 + e)) & 1u ? 2u : 0u);
 }
 static void layer_glo(void)
 {
     uint32_t e;
-    char n[3] = {0, 0, 0};
-    for (e = 0; e < NTRK; e++) {                        /* F3 .. B3: SOLO while held */
-        n[0] = W_NOTE[e];
-        lcell(LC_X(e), 4, LC_H, n, trk_icon(e, 0), 0, "SOLO", (perf_solo >> e) & 1u ? LS_HELD : LS_OFF, 1);
-    }
-    n[0] = 'C';
-    lcell(LC_X(0), 50, LC_H, n, ICON_MUTE, 0, "ALL", LS_OFF, 0);   /* (unmute all) */
-    n[0] = 'D';
-    lcell(LC_X(1), 50, LC_H, n, ICON_MIDI, 0, "LEARN", ui.ml.on ? LS_SEL : LS_OFF, 0);   /* (MIDI LEARN, 1.5) */
-    n[0] = 'E';
-    lcell(LC_X(2), 50, LC_H, n, ICON_STEPS, 0, "FILL", seq_fill ? LS_HELD : LS_OFF, 1);   /* (FILL while held, 1.5.5) */
-    n[0] = 'F';
-    lcell(LC_X(3), 50, LC_H, n, ICON_TEMPO, 0, "TAP", song.g[G_CLOCK] ? LS_DIM : LS_OFF, 0);
-    for (e = 0; e < NTRK; e++) {                        /* the black keys 1..4: MUTE, latched */
-        bnote(n, e);
-        lcell(LC_X(e), LM_Y, LM_H, n, ICON_MUTE, trk_icon(e, 0), 0, trk[e].p[P_MUTE] ? LS_MUTE : LS_OFF, 0);
-    }
+    char n[5] = {0, 0, 0, 0, 0};
+    for (e = 0; e < NTRK; e++)                         /* eleven SOLO cells: one compact row */
+        ltrack(e, 4, (perf_solo >> e) & 1u ? 1u : 0u);
+    n[0] = 'C'; n[1] = 0;
+    lcell(LC_X(0), 32, 30, n, ICON_MUTE, 0, "ALL", LS_OFF, 0);
+    n[0] = 'D'; n[1] = 0;
+    lcell(LC_X(1), 32, 30, n, ICON_MIDI, 0, "LEARN", ui.ml.on ? LS_SEL : LS_OFF, 0);
+    n[0] = 'E'; n[1] = 0;
+    lcell(LC_X(2), 32, 30, n, ICON_STEPS, 0, "FILL", seq_fill ? LS_HELD : LS_OFF, 1);
+    n[0] = 'F'; n[1] = 0;
+    lcell(LC_X(3), 32, 30, n, ICON_TEMPO, 0, "TAP", song.g[G_CLOCK] ? LS_DIM : LS_OFF, 0);
+    for (e = 0; e < NTRK; e++)                         /* eleven MUTE latches: one compact row */
+        ltrack(e, 66, trk[e].p[P_MUTE] ? 2u : 0u);
 }
 static void layer_scl(void)                             /* KNOB 2's scales, 4 x 4, the one now selected */
 {
@@ -1152,8 +1154,8 @@ static void layer_rec(void)
         if (r == 0u) {                                   /* "T2 SEQUENCE" / "T2 EMPTY" (a song playing: why not) */
             int32_t w = 234 - vx;
             b[0] = 'T';
-            b[1] = (char)('1' + song.sel);
-            str_cpy(b + 2, rec_clearable() ? " SEQUENCE" : " EMPTY", sizeof b - 2);
+            fmt_int(b + 1, (int32_t)song.sel + 1);
+            str_cpy(b + str_len(b), rec_clearable() ? " SEQUENCE" : " EMPTY", sizeof b - str_len(b));
             if (chain_busy())
                 str_cpy(b, "STOP TO EDIT", sizeof b);
             fill = lc_box(vx, y, w, LR_H, lc_fill(dim ? LS_DIM : LS_OFF, &ink));

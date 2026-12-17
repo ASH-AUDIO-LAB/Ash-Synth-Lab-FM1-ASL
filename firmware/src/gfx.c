@@ -138,7 +138,7 @@ static uint32_t ux_luma(uint16_t c)        /* 0..255 */
 }
 
 /* ASH track identity colours follow the active palette: grayscale in GREY and the
- * single neutral lane shade in MONO. Normal and CUSTOM palettes keep the eight hues. */
+ * single neutral lane shade in MONO. Normal and CUSTOM palettes retain all eleven hues. */
 static uint16_t asl_track_color_theme(uint32_t track)
 {
     uint16_t c = asl_track_color(track);

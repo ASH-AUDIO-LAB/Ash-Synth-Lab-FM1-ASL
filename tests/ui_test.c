@@ -579,7 +579,7 @@ static int test_sound_loads(void)
     legacy.magic = PROJ_MAGIC_V6; legacy.size = sizeof legacy;
     legacy.parts = 0; legacy.phys = PROJ_PHYS;
     memcpy(legacy.g, decoded.g, sizeof legacy.g);
-    for (uint32_t ti = 0; ti < NTRK; ti++) {
+    for (uint32_t ti = 0; ti < NTRK_LEGACY; ti++) {
         memcpy(legacy.t[ti].p, decoded.t[ti].p, 61u * sizeof(int16_t));
         memcpy(legacy.t[ti].p + 61, decoded.t[ti].p + P_E0, 8u * sizeof(int16_t));
         legacy.t[ti].engine = decoded.t[ti].engine; legacy.t[ti].preset = decoded.t[ti].preset;
@@ -1138,6 +1138,13 @@ static int test_tracks(void)
     bad += check("MIXER KNOB 4 left: MUTE OFF", trk[0].p[P_MUTE] == 0);
     turn(EN_ALGO, 1);
     bad += check("ALGORITHM selects the track", song.sel == 1);
+    song.sel = NTRK - 1u; ui.force = 1; frame();
+    {
+        int ok = mix_start == NTRK - MIX_VISIBLE;
+        song.sel = 0u; ui.force = 1; frame();
+        ok &= mix_start == 0u;
+        bad += check("ASH 11-track MIXER scrolls four visible columns to T11 and back to T1", ok);
+    }
     return bad;
 }
 
@@ -2544,6 +2551,7 @@ static int test_chain(void)
 {
     uint32_t i, k, period, last, n = 32u;
     int bad = 0, ok;
+    chain_row_t expected;
     step_t before[NTRK][NSTEP];
     int16_t timing[NTRK][4], sounds[NTRK][P_COUNT];
     ui_power_on();
@@ -2591,7 +2599,7 @@ static int test_chain(void)
         for (k = 0; k < P_COUNT; k++)
             if (k < P_SLEN || k > P_SGATE) ok &= trk[i].p[k] == sounds[i][k];
     }
-    bad += check("SONG row change: four tracks together, sounds unchanged", ok);
+    bad += check("SONG row change: all eleven audio tracks together, sounds unchanged", ok);
     open_family(FAM_SEQ);
     for (k = 0; k < NPAGES && cur_page()->scope != SC_STEP; k++) open_family(FAM_SEQ);
     turn(EN_K2, 1); press(B_EDIT); hold(B_REC); hold(B_SAVE);
@@ -2636,10 +2644,10 @@ static int test_chain(void)
     bad += check("SONG K2 picks the lane (T3), K3 runs A..D then - (silent)", ui.song_trk == 2 &&
                  !memcmp(&chain_config.row[1], &(chain_row_t){{1, 0, CHAIN_SILENT, 0}, 3}, sizeof(chain_row_t)));
     turn(EN_K2, 9); turn(EN_K3, -2);
-    bad += check("SONG K2 stays in T1..T4, K3 back from - to C", ui.song_trk == 3 && chain_config.row[1].slot[3] == 0 &&
-                 chain_config.row[1].slot[2] == CHAIN_SILENT);
+    bad += check("SONG K2 reaches T11 (not capped at T4); K3 edits its own slot", ui.song_trk == NTRK - 1u &&
+                 chain_config.row[1].slot[NTRK - 1u] == 0 && chain_config.row[1].slot[2] == CHAIN_SILENT);
     turn(EN_K3, 2);
-    bad += check("  .. on T4: C", chain_config.row[1].slot[3] == 2);
+    bad += check("  .. on T11: C", chain_config.row[1].slot[NTRK - 1u] == 2);
     ui.song_trk = 1;
     k = key_at(0, 3);                                /* B3: the white key place 3, slot B; held over an audio block */
     fm1_in.notes |= 1u << k; host_notes |= 1u << k; frame(); events_block(32);
@@ -2652,9 +2660,12 @@ static int test_chain(void)
     ok = kb_note[k] != KB_SILENT;
     fm1_in.notes &= ~(1u << k); frame(); events_block(32);
     bad += check("SONG: the other keys play as anywhere", ok && chain_config.row[1].slot[1] == 1);
-    turn(EN_K1, 1); tap_key(key_at(0, 4));           /* (C4 on + ADD: a copy of section 2, its T2 on C) */
-    bad += check("SONG white key C (C4) on + ADD adds a section, a copy with the cell on C", chain_config.count == 3 &&
-                 !memcmp(&chain_config.row[2], &(chain_row_t){{1, 2, CHAIN_SILENT, 2}, 3}, sizeof(chain_row_t)));
+    turn(EN_K1, 1); tap_key(key_at(0, 4));           /* (C4 on + ADD: a copy of section 2, T2 on B, T11 on C) */
+    memset(&expected, 0, sizeof expected);
+    expected.slot[0] = 1; expected.slot[1] = 2; expected.slot[2] = CHAIN_SILENT;
+    expected.slot[NTRK - 1u] = 2; expected.repeat = 3;
+    bad += check("SONG white key C (C4) on + ADD adds a section, copying all eleven lanes", chain_config.count == 3 &&
+                 !memcmp(&chain_config.row[2], &expected, sizeof expected));
     chain_config.count = 2; ui.song_row = 1; ui.song_trk = 0;
     turn(EN_K4, 30);
     project_save(0);
@@ -9243,10 +9254,15 @@ static int test_song_lanes_drawn(void)
     ok = 1;
     {
         int32_t sp = SG_X0 + song_playx(&L) - sgv.off;
-        for (k = 0; k < NTRK; k++) ok &= sg_px(sp, SG_LY(k) + 1) == T_ACCENT;
+        for (k = sg_start; k < sg_start + SG_VISIBLE; k++) ok &= sg_px(sp, SG_LY(k) + 1) == T_ACCENT;
         ok &= sp > SG_X0 + 4 && sg_px(sp, SG_Y + SG_H) == T_ACCENT && sg_px(sp, SG_RY + 3) == T_ACCENT;
     }
-    bad += check("SONG lanes drawn: the playhead crosses the four lanes to the ruler (ACCENT)", ok);
+    bad += check("SONG lanes drawn: the playhead crosses the four visible lanes to the ruler (ACCENT)", ok);
+    ui.song_trk = NTRK - 1u; ui.song_row = 0; frames(100);
+    ok = sg_start == NTRK - SG_VISIBLE &&
+         SG_LY(NTRK - 1u) == SG_Y + (SG_VISIBLE - 1u) * (SG_LH + SG_LG) &&
+         sg_px(SG_X0 + L.x[0] + 4, SG_LY(NTRK - 1u)) == T_THEME;
+    bad += check("SONG 11 tracks: K2 scrolls the lane window to T11 and selects its lane", ok);
     seq_stop(); frames(50);
     ui_prefs &= ~PREF_ANIM_OFF;
     chain_defaults(&chain_config);
@@ -9673,7 +9689,20 @@ static int test_fm6_ops(void)
  * still edit the selected track, ALGORITHM moves the selection, HOME's tap still goes HOME > MIXER > CLOCK > HOME;
  * MENU > LARGE: the cards as on a list page, the rows in the panel */
 static uint16_t tr_px(int32_t x, int32_t y) { return swap16(host_screen[(uint32_t)y * 240u + (uint32_t)x]); }
-static int32_t tr_y(uint32_t c) { return Y_GRAPH + (int32_t)c * TR_PITCH; }
+static uint32_t tr_visible(void)
+{
+    uint32_t visible = ((uint32_t)graph_h() + 2u) / TR_PITCH;
+    if (!visible) visible = 1u;
+    if (visible > NTRK) visible = NTRK;
+    return visible;
+}
+static int32_t tr_y(uint32_t c)
+{
+    uint32_t visible = tr_visible(), start;
+    start = song.sel > visible / 2u ? song.sel - visible / 2u : 0u;
+    if (start + visible > NTRK) start = NTRK - visible;
+    return Y_GRAPH + (int32_t)(c - start) * TR_PITCH;
+}
 static int32_t tr_x(uint32_t i) { return 3 + tr_bx(i) + TR_BW / 2; }   /* a step's bar, its middle column */
 /* 1.5 (#173): the FX map's columns light / dark in turn (ui_layer.c LS_ALT): an idle cell's fill, read inside its top
  * edge, the same in columns 1 and 3 and in 2 and 4 and different between them, every row, FLAT and LINE (LINE: the
@@ -9988,10 +10017,18 @@ static int test_home_tracks(void)
     ok &= tr_px(3 + 22, tr_y(3) + 1) == T_THEME;
     bad += check("1.3 HOME > TRACKS: HOME tapped still goes HOME > MIXER > CLOCK > HOME (the rows back)", ok);
 
+    /* The HOME window must follow the selected track all the way to T11 and back. */
+    song.sel = NTRK - 1u; ui.force = 1; frame();
+    ok = tr_y(NTRK - 1u) == Y_GRAPH + (int32_t)(tr_visible() - 1u) * TR_PITCH &&
+         tr_px(3 + 22, tr_y(NTRK - 1u) + 1) == T_THEME;
+    song.sel = 0u; ui.force = 1; frame();
+    ok &= tr_y(0u) == Y_GRAPH && tr_px(3 + 22, tr_y(0u) + 1) == T_THEME;
+    bad += check("ASH 11 tracks: HOME TRACKS scrolls to T11 and back to T1; selected row stays visible", ok);
+
     ui_prefs |= PREF_LARGE;                             /* MENU > LARGE: the cards as on a list page, the rows */
     ui.force = 1; frame();
-    ok = large_kind() == LK_LABEL && card_h() == CARD_H && graph_y() == Y_GRAPH && tr_px(3 + 22, tr_y(3) + 1) == T_THEME &&
-         tr_px(tr_x(4), tr_y(3) + TR_SB - 2) == T_INK;
+    ok = large_kind() == LK_LABEL && card_h() == CARD_H && graph_y() == Y_GRAPH && tr_px(3 + 22, tr_y(0) + 1) == T_THEME &&
+         tr_px(tr_x(4), tr_y(0) + TR_SB - 2) == T_INK;
     ui_home_view = HV_SCOPE; ui.force = 1; frame();
     ok &= large_kind() == LK_TALL;
     ui_prefs = 0;
@@ -10065,7 +10102,7 @@ static uint64_t qa_beat(uint32_t lanes, double *low)
     double lp = 0;
     for (p = 0; p < NPART; p++)
         memset(trk[p].v, 0, sizeof trk[p].v);
-    memset(eng_mem, 0, sizeof eng_mem);
+
     *low = 0;
     for (s = 0; s < 16u; s++) {
         uint32_t hit = (s % 4u == 0u ? 1u : 0u) | (s % 8u == 4u ? 2u : 0u) | (s == 14u ? 4u : 0u) |
@@ -10251,7 +10288,7 @@ static int test_edit_quick_actions(void)
             uint64_t h = 1469598103934665603ull;
             for (k = 0; k < NPART; k++)
                 memset(trk[k].v, 0, sizeof trk[k].v);
-            memset(eng_mem, 0, sizeof eng_mem);
+
             for (j = 0; j < 2u; j++)
                 trk_note_on(&trk[3], NOTE2[j], 100);
             for (j = 0; j < 64u; j++) {

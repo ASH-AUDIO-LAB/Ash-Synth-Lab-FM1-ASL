@@ -83,6 +83,34 @@ def tc(tool, *args):
     r = subprocess.run(cmd, cwd=SRC, capture_output=True, text=True)
     if r.returncode:
         sys.stderr.write(r.stdout + r.stderr)
+        if tool == "pi32v2/bin/ld":
+            mp = OUT / "felucca.map"
+            if mp.exists():
+                report = mp.read_text(errors="replace")
+                for name in (".bss", ".pool"):
+                    at = report.find("\n" + name + " ")
+                    if at >= 0:
+                        sys.stderr.write("\\n--- " + name + " linker map ---\\n")
+                        sys.stderr.write(report[at:at + 24000])
+            obj = OUT / "felucca.o"
+            if obj.exists():
+                symtab = tc("common/bin/objdump", "-t", obj)
+                rows = []
+                for line in symtab.splitlines():
+                    fields = line.split()
+                    section = next((x for x in fields if x in (".bss", ".pool")), None)
+                    if section:
+                        try:
+                            si = fields.index(section)
+                            rows.append((int(fields[si + 1], 16), fields[-1], section))
+                        except (ValueError, IndexError):
+                            pass
+                rows.sort(reverse=True)
+                sys.stderr.write("\\n--- largest firmware data symbols ---\\n")
+                for size, name, section in rows[:60]:
+                    sys.stderr.write(f"{section:5s} {size:7d} B {name}\\n")
+                if not rows:
+                    sys.stderr.write(symtab[-20000:])
         raise SystemExit(f"build: {tool} failed")
     if r.stderr.strip():
         sys.stderr.write(r.stderr)
@@ -233,7 +261,8 @@ def build_app():
         tc("cc", *[f for f in flags if not f.startswith(("-I", "-D", "-W"))], "-c",
            OUT / "felucca_size.ll", "-o", OUT / "felucca.o")
     elf = OUT / "felucca.elf"
-    tc("pi32v2/bin/ld", "-T", FW / "app.ld", OUT / "crt0.o", OUT / "fm1_vec.o", OUT / "fm1_isr.o",
+    tc("pi32v2/bin/ld", "-Map=build/felucca.map", "--print-memory-usage", "-T", FW / "app.ld",
+       OUT / "crt0.o", OUT / "fm1_vec.o", OUT / "fm1_isr.o",
        *([OUT / "fm1_cpu1.o"] if CPU2 else []), OUT / "felucca.o", "-o", elf)
     for sect in ("text.bin", "data.bin", "ramtext.bin", "c1text.bin"):   # (c1text.bin: before the BSP, its own section)
         (OUT / sect).unlink(missing_ok=True)

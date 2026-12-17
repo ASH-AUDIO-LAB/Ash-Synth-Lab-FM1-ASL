@@ -47,7 +47,7 @@ static void check(const char *what, int ok)
 static void reset(void)
 {
     memset(trk, 0, sizeof trk);
-    memset(eng_mem, 0, sizeof eng_mem);
+    /* Engine memory is now claimed per track by host_preset()/eng_mem_claim(). */
     memset(fm6_eff, 0, sizeof fm6_eff);
     memset(fm6_lfo, 0, sizeof fm6_lfo);
     memset(digital_env, 0, sizeof digital_env);

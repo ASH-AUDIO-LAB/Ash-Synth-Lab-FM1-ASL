@@ -2,7 +2,8 @@
  * Copyright (C) 2026 Leo Kuroshita (@kurogedelic), Hügelton Instruments */
 /* FELUCCA user interface.
  * Flat: SURF cards and panels on the palette's background, no rules, one type family (Inter Tight, three sizes), tracks
- * named by their numbers 1..4 on a cushion (icons.c trk_icon). Four columns <-> KNOB 1..4. Rendering is lazy:
+ * named by their numbers on a cushion (icons.c trk_icon). The MIXER scrolls eleven tracks through four visible columns;
+ * four columns <-> KNOB 1..4. Rendering is lazy:
  * every element remembers what it last drew and is redrawn only on change. */
 static int project_save(uint32_t slot);
 static void panel_setup(void);
@@ -707,7 +708,9 @@ static void grid_acc(track_t *t, uint32_t i, uint32_t l, uint32_t on)
 /* SEQ cursor: wraps inside the pattern length, the bank follows, a step entry ends */
 static void cursor_set(int32_t c)
 {
-    int32_t len = TSEL->p[P_SLEN] > 0 ? TSEL->p[P_SLEN] : 1;
+    uint32_t logical = asl_midi_track_editing();
+    int32_t len = logical != 0xFFFFFFFFu ? (int32_t)asl_midi_track_length() :
+        (TSEL->p[P_SLEN] > 0 ? TSEL->p[P_SLEN] : 1);
     if (len > (int32_t)NSTEP)
         len = (int32_t)NSTEP;
     if (c < 0)
@@ -721,7 +724,9 @@ static void cursor_set(int32_t c)
 
 static void cursor_fix(void)                           /* LEN changed: keep cursor and viewport bank in range */
 {
-    uint32_t len = TSEL->p[P_SLEN] > 0 ? (uint32_t)TSEL->p[P_SLEN] : 1u;
+    uint32_t logical = asl_midi_track_editing();
+    uint32_t len = logical != 0xFFFFFFFFu ? asl_midi_track_length() :
+        (TSEL->p[P_SLEN] > 0 ? (uint32_t)TSEL->p[P_SLEN] : 1u);
     uint32_t pages;
     if (len > NSTEP)
         len = NSTEP;
@@ -1222,9 +1227,11 @@ static void undo_swap(void)
     undo.keep = 0;                                /* the next load copies the track as it is now */
     if (t == TSEL)
         sync_reload = 1;
-    b[1] = (char)('1' + trk_index(t));             /* (1.8: and what came back) */
-    str_cpy(b + 3, undo.what & UNDO_SOUND ? (undo.what & UNDO_PAT ? "SOUND+STEPS" : "SOUND") :
-            undo.what & UNDO_PAT ? "STEPS" : "AUTO", sizeof b - 3u);
+    b[0] = 'T';
+    fmt_int(b + 1, (int32_t)trk_index(t) + 1);
+    str_cpy(b + str_len(b), " ", sizeof b - str_len(b));
+    str_cpy(b + str_len(b), undo.what & UNDO_SOUND ? (undo.what & UNDO_PAT ? "SOUND+STEPS" : "SOUND") :
+            undo.what & UNDO_PAT ? "STEPS" : "AUTO", sizeof b - str_len(b));
     ui_say("UNDO/REDO ", b);
     ui.force = 1;
 }
@@ -1817,9 +1824,8 @@ static uint32_t preset_visible(uint32_t cur, uint32_t total, uint32_t row)
     return first + row < total ? first + row : total;
 }
 
-/* HOME: the track KNOB k edits (MENU > HOME LEVELS, 1.5: track k; else the selected one) and what: the engine's four
- * main parameters, or (LEVELS) the track's LEVEL, as the GLO layer's knobs */
-static track_t *home_trk(uint32_t k) { return home_levels() ? &trk[k & 3u] : TSEL; }
+/* HOME: the track KNOB k edits (LEVELS: four-track window starting at the selected track; else TSEL). */
+static track_t *home_trk(uint32_t k) { return home_levels() ? &trk[(song.sel + k) % NTRK] : TSEL; }
 static const param_desc_t *home_param(uint32_t k, int16_t **vp)
 {
     uint32_t id = home_levels() ? (uint32_t)P_LEVEL : ENGINES[TSEL->eng_req % NENGINES]->knob[k & 3u];

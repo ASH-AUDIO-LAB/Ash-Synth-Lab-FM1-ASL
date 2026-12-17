@@ -9,10 +9,11 @@
  * what would sound without it: the latest automation event of the pass up to that step, else the sound's own value
  * (motion_unlock). A lock lasts the whole step, its RATCH parts too; swing only moves the step's start. */
 static motion_store_t motion;
-static int16_t motion_base[NTRK][P_COUNT];
-static uint32_t motion_active[NTRK][(P_COUNT + 31u) / 32u];
-static uint32_t motion_locked[NTRK][(P_COUNT + 31u) / 32u];   /* the ids a lock holds now (put back at the next step) */
-static uint8_t motion_base_valid, motion_full;
+static int16_t motion_base[NTRK][P_COUNT] __attribute__((section(".pool")));
+static uint32_t motion_active[NTRK][(P_COUNT + 31u) / 32u] __attribute__((section(".pool")));
+static uint32_t motion_locked[NTRK][(P_COUNT + 31u) / 32u] __attribute__((section(".pool")));   /* the ids a lock holds now (put back at the next step) */
+static uint16_t motion_base_valid;
+static uint8_t motion_full;
 static uint32_t motion_guard(void)
 {
 #if defined(FM1_IRQ_TARGET)
@@ -124,7 +125,7 @@ static void motion_rebase(track_t *t)
     uint32_t k = trk_index(t), f = motion_guard();
     motion_restore(t);
     memcpy(motion_base[k], t->p, sizeof t->p);
-    motion_base_valid = (uint8_t)((motion_base_valid & ~(1u << k)) | (song.playing ? 1u << k : 0u));
+    motion_base_valid = (uint16_t)((motion_base_valid & ~(1u << k)) | (song.playing ? 1u << k : 0u));
     motion_unguard(f);
 }
 static void motion_begin(void)
@@ -134,7 +135,7 @@ static void motion_begin(void)
         motion_restore(&trk[k]);
         memcpy(motion_base[k], trk[k].p, sizeof trk[k].p);
     }
-    motion_base_valid = (1u << NTRK) - 1u;
+    motion_base_valid = (uint16_t)((1u << NTRK) - 1u);
 }
 static void motion_end(void)
 {
@@ -270,7 +271,7 @@ static __attribute__((noinline)) void motion_step(track_t *t, uint32_t step, con
     if (!((m->on >> k) & 1u)) return;
     if (!((motion_base_valid >> k) & 1u)) {
         memcpy(motion_base[k], t->p, sizeof t->p);
-        motion_base_valid |= (uint8_t)(1u << k);
+        motion_base_valid |= (uint16_t)(1u << k);
     }
     for (w = 0; w < (P_COUNT + 31u) / 32u; w++)
         any |= motion_locked[k][w];

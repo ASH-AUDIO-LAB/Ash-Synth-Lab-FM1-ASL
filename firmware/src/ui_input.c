@@ -87,7 +87,7 @@ static int mom_turn(uint32_t k, int32_t s)
     const param_desc_t *d;
     int16_t *vp = 0;
     uint32_t i, g;
-    const track_t *t = ui.home ? home_trk(k) : TSEL;     /* (HOME LEVELS: KNOB k is track k's) */
+    const track_t *t = ui.home ? home_trk(k) : TSEL;     /* HOME LEVELS: selected track + knob offset */
     if (ui.home) {
         d = home_param(k, &vp);
     } else if (pg->scope == SC_TRK && !lock_held()) {  /* MIXER (#195): the selected track's LEVEL PAN REV MUTE */
@@ -366,11 +366,12 @@ static uint32_t step_leds(void)
 {
     const track_t *t = TSEL;
     const step_t *st;
-    uint32_t i, k, note, used = 0, m = 0;
+    uint32_t i, k, note, used = 0, m = 0, logical = asl_midi_track_editing();
     if (ui.home || ui.menu || ui.confirm || !song.seq_mode || cur_page()->graph != GR_ROLL || song.playing ||
         chain_busy() || ui.cursor >= NSTEP)
         return 0;
-    st = &t->step[ui.cursor];
+    st = logical != 0xFFFFFFFFu ? asl_logical_track_step(logical, ui.cursor) : &t->step[ui.cursor];
+    if (!st) return 0;
     if (!st->n || st->time == ST_REST)
         return 0;
     for (k = 0; k < 27u; k++) {
@@ -763,7 +764,8 @@ static void cursor_move(int32_t c)
 {
     cursor_set(c);
     follow_hold();                                      /* (1.6, #242: the roll stays where the cursor is) */
-    if ((ui_prefs2 & (PREF_PREVIEW >> 16)) && !song.playing && !seq_counting() && transport_req != 1u && !chain_busy() &&
+    if (asl_midi_track_editing() == 0xFFFFFFFFu &&
+        (ui_prefs2 & (PREF_PREVIEW >> 16)) && !song.playing && !seq_counting() && transport_req != 1u && !chain_busy() &&
         !ui.home && song.seq_mode && cur_page()->graph == GR_ROLL)
         aud_req = (uint16_t)((uint32_t)ui.cursor << 8 | (song.sel + 1u));
     else
@@ -773,7 +775,9 @@ static void cursor_move(int32_t c)
 /* the grid's page down (-1) / up (+1): the cursor to the same place on it (at most the last step) */
 static void page_go(int32_t d)
 {
-    uint32_t len = TSEL->p[P_SLEN] > 0 ? (uint32_t)TSEL->p[P_SLEN] : 1u;
+    uint32_t logical = asl_midi_track_editing();
+    uint32_t len = logical != 0xFFFFFFFFu ? asl_midi_track_length() :
+        (TSEL->p[P_SLEN] > 0 ? (uint32_t)TSEL->p[P_SLEN] : 1u);
     uint32_t pages, b;
     int32_t next;
     if (len > NSTEP)
@@ -1384,6 +1388,32 @@ static void step_toggle(const track_t *t, step_t *st, const uint8_t *ch, uint32_
  * cursor moves by KNOB 1 (STEP) or PRESETS only, as it always could (EDIT still clears the step and moves on) */
 static void seq_entry(uint32_t pressed)
 {
+    uint32_t logical = asl_midi_track_editing();
+    if (logical != 0xFFFFFFFFu) {
+        step_t next, *dst;
+        uint32_t cursor = ui.cursor, k, done = 0u;
+        if (cursor >= NSTEP || cursor >= asl_midi_track_length()) { ui.entry_open = 0u; return; }
+        dst = asl_logical_track_step(logical, cursor);
+        if (!dst) { ui.entry_open = 0u; return; }
+        memcpy(&next, dst, sizeof next);
+        for (k = 0; k < 27u; ++k) if ((pressed >> k) & 1u) {
+            uint32_t note = kb_map(TSEL, k), j;
+            if (note == KB_SILENT) continue;
+            if (!ui.entry_open) {
+                ui.entry_open = 1u;
+                next.n = 0u;
+                next.hit = next.acc = 0u;
+                next.time = ST_NOTE;
+                next.vel = 96u;
+                next.probability = 0u;
+            }
+            for (j = 0; j < next.n && next.note[j] != (uint8_t)(note & 127u); ++j) { }
+            if (j == next.n && next.n < 4u) next.note[next.n++] = (uint8_t)(note & 127u);
+            done = 1u;
+        }
+        if (done) *dst = next;
+        return;
+    }
     track_t *t = TSEL;
     uint32_t cursor = ui.cursor, f;
     step_t next, *st = &next;
@@ -1580,6 +1610,14 @@ static void sample_notice(void)
     uint32_t k, code;
     for (k = 0; k < NTRK; k++) {
         code = 0;
+        if (eng_mem_fail[k]) {
+            eng_mem_fail[k] = 0u;
+            if (ui.msg_t)
+                str_cpy(ui.msg2, "ENGINE MEMORY FULL", sizeof ui.msg2);
+            else
+                ui_message("ENGINE MEMORY FULL");
+            return;
+        }
         if (!snd_missing(&trk[k], &code)) {
             snd_said[k] = 0;
             continue;
@@ -1662,7 +1700,8 @@ static void ui_notices(void)
         uint32_t h = midi_hint;
         midi_hint = 0;
         if (!ui.msg_t && (h != midi_last || fm1_ms - midi_t > 4000u)) {
-            char b[4] = {'T', (char)('0' + h), 0, 0};
+            char b[6] = {'T', 0, 0, 0, 0, 0};
+            fmt_int(b + 1, (int32_t)h);
             ui_say("MIDI IN -> ", b);
             midi_last = h;
             midi_t = fm1_ms;
@@ -1944,8 +1983,9 @@ static void ui_input(void)
                 t->nheld = 0;                           /* and the latched arp chord */
                 t->arp_phys = 0;
                 if (kind == CF_CLEAR_TRK) {
-                    char b[12] = "1 CLEARED";
-                    b[0] = (char)('1' + ui.confirm_trk);
+                    char b[12];
+                    fmt_int(b, (int32_t)(ui.confirm_trk % NTRK) + 1);
+                    str_cpy(b + str_len(b), " CLEARED", sizeof b - str_len(b));
                     ui_say("TRACK ", b);
                 } else {
                     ui_message("PATTERN CLEARED");
@@ -1982,10 +2022,21 @@ static void ui_input(void)
         case B_SEQ:
         case B_REC:                                     /* tap: above; held, its layer (ui_layer.c) */
         case B_SAVE:
-        case B_FX:                                      /* the layers' buttons: ui_layer.c */
         case B_GLO:
         case B_SCL:
+            break;
         case B_EDIT:
+            if (glo && asl_midi_track_editing() != 0xFFFFFFFFu) {
+                asl_midi_track_mute_toggle();
+                ui_message(asl_midi_track_mute() ? "TRACK MUTE ON" : "TRACK MUTE OFF");
+            }
+            break;
+        case B_FX:
+            if (glo && asl_midi_track_editing() != 0xFFFFFFFFu) {
+                asl_midi_track_solo_toggle();
+                ui_message(asl_midi_track_solo() ? "TRACK SOLO ON" : "TRACK SOLO OFF");
+            }
+            break;
         case B_HOME:
             break;
         case B_OCTDN:
@@ -2066,11 +2117,12 @@ static void ui_input(void)
     } else if (song.grid) {
         grid_keys(notes);
     } else if (song.seq_mode && cur_page()->graph == GR_ROLL) {   /* STEP */
-        if (seq_counting() || live_rec_sel() || !((song.rec >> song.sel) & 1u)) /* LIVE REC uses the playhead;
-                                                         * unarmed keys only play */
+        uint32_t logical = asl_midi_track_editing();
+        if (logical == 0xFFFFFFFFu &&
+            (seq_counting() || live_rec_sel() || !((song.rec >> song.sel) & 1u))) /* resident tracks: normal REC rules */
             ui.entry_open = 0;
         else if (!chain_busy())
-            seq_entry(notes);                           /* STEP REC uses the cursor even during playback */
+            seq_entry(notes);                           /* logical MIDI tracks are always step-editable; resident STEP REC too */
         else if (notes)
             ui_message("STOP TO EDIT");
     }
@@ -2079,12 +2131,41 @@ static void ui_input(void)
      * pass runs, so one landing after the layer's read went to the page as well: KNOB 1..4 edited the layer's control
      * and the page under it (HOME's sound, motion recorded), PRESETS could load a sound. They stay for the next pass */
     kq |= lay;
-    if (!lay && (s = panel_enc(EN_PRESET)) != 0)
-        presets_turn(s);
-    if (!lay && (s = panel_enc(EN_ALGO)) != 0)     /* ALGORITHM: the selected track, on every page */
-        track_select((uint32_t)clamp((int32_t)song.sel + (s > 0 ? 1 : -1), 0, NTRK - 1));
+    if (!lay && (s = panel_enc(EN_PRESET)) != 0) {
+        if (asl_midi_track_editing() != 0xFFFFFFFFu) {
+            if (glo) {
+                char b[8];
+                asl_midi_track_swing_delta(s);
+                fmt_int(b, asl_midi_track_swing());
+                ui_say("SWING ", b);
+            } else {
+                static const char *const len_label[4] = {"LENGTH 16", "LENGTH 32", "LENGTH 48", "LENGTH 64"};
+                uint32_t len;
+                asl_midi_track_length_delta(s);
+                len = asl_midi_track_length();
+                ui_message(len_label[len == 16u ? 0u : len == 32u ? 1u : len == 48u ? 2u : 3u]);
+            }
+        } else presets_turn(s);
+    }
+    if (!lay && (s = panel_enc(EN_ALGO)) != 0) {   /* GLO + ALGORITHM selects the eleven resident audio tracks. */
+        if (glo) {
+            char b[8];
+            asl_midi_track_select_delta(s);
+            ui.entry_open = 0u;
+            fmt_int(b, (int32_t)asl_midi_track_editing() + 1);
+            ui_say("AUDIO TRACK ", b);
+        } else {
+            asl_midi_track_edit_exit();
+            track_select((uint32_t)clamp((int32_t)song.sel + (s > 0 ? 1 : -1), 0, NTRK - 1));
+        }
+    }
     if ((s = glo ? sel : panel_enc(EN_SELECT)) != 0) {
-        if (glo || sel_mode() == SEL_OFF) {       /* tempo is intentionally absent from SELECT and GLO+SELECT */
+        if (glo && asl_midi_track_editing() != 0xFFFFFFFFu) {
+            char b[8];
+            asl_midi_track_channel_delta(s);
+            fmt_int(b, (int32_t)asl_midi_track_channel() - 64);
+            ui_say("PAN ", b);
+        } else if (glo || sel_mode() == SEL_OFF) {       /* tempo is intentionally absent from SELECT and GLO+SELECT */
             /* CLOCK page KNOB 1 / TAP is the dedicated tempo control. */
         } else if (sel_mode() >= SEL_MODW) {         /* MENU > SELECT MODW / VEL (1.5.6, #84): it plays */
             sel_play(sel_mode(), s);

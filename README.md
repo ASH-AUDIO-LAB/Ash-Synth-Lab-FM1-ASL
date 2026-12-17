@@ -6,7 +6,7 @@
 
 **ASH AUDIO LAB — independent firmware project for the M-VAVE FM-1**
 
-ASH SYNTH LAB is an independent custom firmware project built on the open-source Felucca firmware.
+ASH SYNTH LAB is an independent custom firmware project for the M-VAVE FM-1, developed and branded by ASH AUDIO LAB.
 
 - **Brand:** ASH AUDIO LAB
 - **Firmware:** ASH SYNTH LAB

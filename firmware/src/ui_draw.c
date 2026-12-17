@@ -659,6 +659,7 @@ static void draw_column(uint32_t c, const char *label, const char *val, const ch
     const aafont_t *vf = &AF_M;
     uint32_t n, kn;
     int32_t kid = kc_tag(val, &kn);
+    if (c >= 4u) return;                           /* there are four physical knob cards, never a fifth */
     card_span_t sp = card_span;                         /* (#251: what the knob shows, this card only) */
     card_span.fn = 0;
     fmt_named = 0;                                      /* (params.c: a name, for this card only) */
@@ -775,7 +776,11 @@ static void draw_column(uint32_t c, const char *label, const char *val, const ch
 /* an action's column (act_cols): picked, the OCT+ keycap (accent while it would do something); else "--" */
 static void draw_act_column(uint32_t c, const char *label, uint16_t vc, uint32_t icon)   /* icon: ICON_AUTO = by label */
 {
-    int picked = act_col() == c + 1u;
+    int picked;
+    /* GR_EVENTS uses action-column sentinel 5 for its row action; it has no fifth card. */
+    if (c >= 4u)
+        return;
+    picked = act_col() == c + 1u;
     draw_column(c, label, picked ? "[OCT+]" : "--", "", picked ? (act_ready() ? T_ACCENT : T_DIM) : vc, -1, icon);
 }
 
@@ -913,8 +918,7 @@ static void draw_foot(void)
         }
     }
     str_cpy(s, ename, sizeof s);
-    s[str_len(s) + 1u] = 0;
-    s[str_len(s)] = (char)('1' + song.sel);
+    fmt_int(s + str_len(s), (int32_t)song.sel + 1);
     str_cpy(s + str_len(s), pn, 16);
     str_cpy(s + str_len(s), ti, sizeof ti);
     {   /* step markers: the playhead only when it is in the shown bank, the cursor only in SEQ */
@@ -1064,9 +1068,12 @@ static void draw_columns(void)
             param_format(d, *vp, val, &unit);
             card_mot_of(vp);
             card_span_of(d);
-            if (home_levels())                         /* 1.5: T1..T4 LEVEL, the track's cushion, muted: DIM */
-                draw_column(c, "LEVEL", val, unit, trk[c].p[P_MUTE] ? T_DIM : VAL(c), RATIO(d, *vp), trk_icon(c, 1));
-            else
+            if (home_levels()) {
+                uint32_t ti = (uint32_t)(home_trk(c) - trk);
+                uint16_t tc = trk[ti].p[P_MUTE] ? T_DIM :
+                              c == ui.hot_col && ui.hot_t ? T_ACCENT : asl_track_color_theme(ti);
+                draw_column(c, "LEVEL", val, unit, tc, RATIO(d, *vp), trk_icon(ti, 1));
+            } else
                 draw_column(c, d->label, val, unit, VAL(c), RATIO(d, enum_rank(d, *vp)), param_icon(d, *vp));
         }
         return;
@@ -1077,8 +1084,7 @@ static void draw_columns(void)
         fmt_int(val, (int32_t)row + 1);
         draw_column(0, "SEC", val, "", VAL(0u), -1, ICON_X_SONG);
         val[0] = 'T';
-        val[1] = (char)('1' + k);
-        val[2] = 0;
+        fmt_int(val + 1, (int32_t)k + 1);
         draw_column(1, "TRACK", val, "", VAL(1u), -1, trk_icon(k, 1));
         sl = used ? chain_config.row[row].slot[k] : CHAIN_SILENT;
         if (used) { val[0] = sl < 4u ? (char)('A' + sl) : '-'; val[1] = 0; }
@@ -1550,8 +1556,9 @@ static void confirm_text(char *a, char *b)
     b[0] = 0;
     switch (ui.confirm) {
     case CF_CLEAR_TRK:
-        str_cpy(a, "CLEAR TRACK 1?", 24);
-        a[12] = (char)('1' + k % NTRK);
+        str_cpy(a, "CLEAR TRACK ", 24);
+        fmt_int(a + str_len(a), (int32_t)(k % NTRK) + 1);
+        str_cpy(a + str_len(a), "?", 24 - str_len(a));
         str_cpy(b, "STEPS AND AUTOMATION", 24);      /* (1.8: the automation goes too) */
         break;
     case CF_OVR_PROJ:
@@ -1579,12 +1586,14 @@ static void confirm_text(char *a, char *b)
         str_cpy(a, "CLEAR SONG ORDER?", 24);
         break;
     case CF_INIT_SOUND:
-        str_cpy(a, "INITIALIZE T1 SOUND?", 24);       /* (1.8: the track) */
-        a[12] = (char)('1' + k % NTRK);
+        str_cpy(a, "INITIALIZE T", 24);
+        fmt_int(a + str_len(a), (int32_t)(k % NTRK) + 1);
+        str_cpy(a + str_len(a), " SOUND?", 24 - str_len(a));
         break;
     case CF_CLEAN_SOUND:                             /* 1.5.5 (#190): the basic sound, nothing added */
-        str_cpy(a, "CLEAN INIT T1 SOUND?", 24);
-        a[12] = (char)('1' + k % NTRK);
+        str_cpy(a, "CLEAN INIT T", 24);
+        fmt_int(a + str_len(a), (int32_t)(k % NTRK) + 1);
+        str_cpy(a + str_len(a), " SOUND?", 24 - str_len(a));
         str_cpy(b, "NO FX, NO MOD", 24);
         break;
     case CF_LEARN_CLEAR:                             /* 1.8: MENU > MIDI > LEARN CLEAR */
@@ -1602,7 +1611,9 @@ static void confirm_text(char *a, char *b)
         str_cpy(b, "SAVED PROJECTS STAY", 24);
         break;
     case CF_CLEAR_MOTION:
-        str_cpy(a, "CLEAR T1 AUTOMATION?", 24); a[7] = (char)('1' + k % NTRK);
+        str_cpy(a, "CLEAR T", 24);
+        fmt_int(a + str_len(a), (int32_t)(k % NTRK) + 1);
+        str_cpy(a + str_len(a), " AUTOMATION?", 24 - str_len(a));
         break;
     case CF_OVR_USER:
         str_cpy(a, "OVERWRITE ", 24);
@@ -1623,14 +1634,16 @@ static void confirm_text(char *a, char *b)
         break;
     case CF_LOAD_PAT: {
         char tag[4];
-        str_cpy(a, "REPLACE T1 SEQUENCE?", 24);
-        a[9] = (char)('1' + k % NTRK);
+        str_cpy(a, "REPLACE T", 24);
+        fmt_int(a + str_len(a), (int32_t)(k % NTRK) + 1);
+        str_cpy(a + str_len(a), " SEQUENCE?", 24 - str_len(a));
         pat_label(pat_pick(), tag, b);               /* with the pattern picked */
         break;
     }
     default:
-        str_cpy(a, "CLEAR T1 SEQUENCE?", 24);     /* the header (T1..T4) is hidden */
-        a[7] = (char)('1' + k % NTRK);
+        str_cpy(a, "CLEAR T", 24);
+        fmt_int(a + str_len(a), (int32_t)(k % NTRK) + 1);
+        str_cpy(a + str_len(a), " SEQUENCE?", 24 - str_len(a));
         str_cpy(b, "STEPS AND AUTOMATION", 24);      /* (1.8: the automation goes too) */
         break;
     }
@@ -1706,22 +1719,38 @@ static void draw_ash_eq(void)
         fmt_int(title + str_len(title), (int32_t)(ui.eq_track % NTRK) + 1);
     }
     draw_text_box(0, 34, 240, &AF_M, title, title_colour, 1);
-    for (i = 0; i < 4u; i++) {
-        int32_t x = 3 + (int32_t)i * 59;
-        int32_t v = clamp(g[i], -12, 12);
-        lcd_fill(x, 76, 54, 88, T_SURF);
-        draw_text_box(x, 84, 54, &AF_S, band_name[i], T_MID, 1);
-        if (v > 0) {
-            value[0] = '+';
-            fmt_int(value + 1, v);
-        } else {
-            fmt_int(value, v);
+
+    /* Four fixed-frequency gain points, drawn as a response curve. Each knob
+     * still changes only its own band; the master and each part stay separate. */
+    {
+        static const int16_t band_x[4] = {34, 91, 149, 206};
+        int32_t point_y[4];
+        cv_line(18, 73, 222, 73, T_GRID);
+        cv_line(18, 109, 222, 109, T_RAISE);
+        cv_line(18, 145, 222, 145, T_GRID);
+        for (i = 0; i < 4u; i++) {
+            int32_t v = clamp(g[i], -12, 12);
+            point_y[i] = 109 - v * 3;
+            cv_line(band_x[i], 69, band_x[i], 149, T_GRID);
         }
-        str_cpy(value + str_len(value), " dB", sizeof value - str_len(value));
-        draw_text_box(x, 112, 54, &AF_M, value, T_THEME, 1);
+        for (i = 1; i < 4u; i++)
+            cv_line_t(band_x[i - 1u], point_y[i - 1u], band_x[i], point_y[i], T_THEME, 2);
+        for (i = 0; i < 4u; i++) {
+            int32_t x = band_x[i], v = clamp(g[i], -12, 12);
+            cv_rrect(x - 5, point_y[i] - 5, 10, 10, 5, T_ACCENT, T_BG);
+            if (v > 0) {
+                value[0] = '+';
+                fmt_int(value + 1, v);
+            } else {
+                fmt_int(value, v);
+            }
+            str_cpy(value + str_len(value), " dB", sizeof value - str_len(value));
+            draw_text_box(x - 27, 153, 54, &AF_S, band_name[i], T_MID, 1);
+            draw_text_box(x - 27, 171, 54, &AF_M, value, T_THEME, 1);
+        }
     }
-    draw_text_box(0, 178, 240, &AF_S, "KNOBS 1-4: -12 TO +12 dB", T_MID, 1);
-    draw_text_box(0, 206, 240, &AF_S, "HOLD OCT- + OCT+ TO EXIT", T_THEME, 1);
+    draw_text_box(0, 202, 240, &AF_S, "KNOBS 1-4: ADJUST EACH POINT", T_MID, 1);
+    draw_text_box(0, 220, 240, &AF_S, "HOLD OCT- + OCT+ TO EXIT", T_THEME, 1);
 }
 
 static void ui_draw_page(uint32_t counting);

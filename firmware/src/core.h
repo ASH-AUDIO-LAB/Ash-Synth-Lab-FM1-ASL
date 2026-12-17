@@ -1,16 +1,19 @@
 /* SPDX-License-Identifier: GPL-3.0-only
  * Copyright (C) 2026 Leo Kuroshita (@kurogedelic), Hügelton Instruments */
-/* FELUCCA core types: tracks, voices, engines, parameters.
- * Four tracks, each a synth part: its own engine, preset, parameters, voices and 64-step
- * pattern. The parts share one budget of NVOICE sounding voices (voice.c). Drums are the DRUM
+/* ASH SYNTH LAB core types: eleven resident audio tracks, engines, parameters and patterns.
+ * Each track keeps four engine-compatible voice slots for chords; all eleven tracks share eleven sounding voices globally (voice.c).
+ * Project import retains the four-track legacy layouts, but runtime tracks are all audio parts. Drums are the DRUM
  * engine (General MIDI map) on any part; the SAMPLE engine's PERC set is retired (drum_from_perc).
  * Sections: sizes, parameters, voices and engines, tracks and the song, system. */
 #include <stdint.h>
 
 /* ------------------------------------------------------------ sizes --- */
-#define NVOICE 8                 /* voices per part, and the budget shared by all parts */
-#define NPART 4                  /* synth parts: tracks 1..4 */
-#define NTRK NPART               /* tracks (the formats and the protocol count these): every track is a part */
+#define NVOICE 4                 /* four local slots: enough for full chords without reserving eight per track */
+#define NVOICE_PART NVOICE
+#define NVOICE_BUDGET 11u         /* global sounding voices: enough for one on each of the eleven tracks */
+#define NPART 11                 /* ASL: eleven independently rendered audio parts */
+#define NTRK NPART               /* every musical track is a real audio part; no MIDI-only track bank */
+#define NTRK_LEGACY 4u            /* frozen project formats FUN1..FUN10 stored four tracks */
 #define NSTEP 64
 #define HALF_FRAMES 128          /* I2S half buffer: 2.9 ms at 44.1 kHz (a key waits 0..1 half, then plays 1 half later) */
 #ifndef FELUCCA_SLICE
@@ -253,14 +256,14 @@ typedef struct {
     uint8_t count, rsv[3];
     chain_row_v9_t row[CHAIN_ROWS];
 } chain_v9_t;
-_Static_assert(sizeof(chain_config_t) == 84u && sizeof(chain_v9_t) == 36u, "song chain layouts (FUN10 / FUN6..FUN9)");
+_Static_assert(sizeof(chain_config_t) == 196u && sizeof(chain_v9_t) == 36u, "runtime 11-track chain / frozen FUN6..FUN9 layout");
 
 typedef struct track {
     int16_t p[P_COUNT];
     uint8_t engine, preset;      /* engine: what the audio ISR renders */
     uint8_t eng_req;             /* engine the UI asked for (the ISR switches at a block start) */
     uint8_t user;                /* user preset slot + 1 the sound came from (UI), 0 = none */
-    voice_t v[NVOICE];
+    voice_t v[NVOICE_PART];
     /* LFO */
     uint32_t lfo_ph;
     int32_t lfo_val;             /* Q15 */
@@ -319,9 +322,9 @@ typedef struct track {
     uint8_t lfo_wrap;            /* the LFO's phase wrapped this block: its S&H is drawn after the parts (voice.c) */
     uint32_t esync_k[3];         /* ATK's step, DEC's and REL's coefficient (Q16) this block (voice.c esync_coef) */
     uint8_t spread_on;           /* SPREAD this block (fx.c mix_part, voice.c track_render) */
-    uint8_t rsv_sz[15];          /* (sizeof(track_t) a multiple of 16: below; 1.8's AFTERTOUCH grew it by 14) */
+    uint8_t rsv_sz[15];             /* pad keeps sizeof(track_t) a multiple of 16 */
 #else
-    uint8_t rsv_sz[12];          /* (sizeof(track_t) a multiple of 16: below; 1.8's AFTERTOUCH took 2 of it) */
+    uint8_t rsv_sz[12];             /* pad keeps sizeof(track_t) a multiple of 16 */
 #endif
     int16_t armp, aholdp;        /* P_AMODE / P_AHOLD as last seen by the ISR */
     /* engine switch (voice.c engine_block): the old engine's voices fade out, then it switches */
@@ -335,7 +338,7 @@ typedef struct track {
     uint8_t sp_alt;              /* SPREAD: the side the next voice starts on (alternating, voice.c voice_start) */
     int16_t m_rnd;               /* .. its RAND */
     int32_t m_env;               /* the amp envelope of voice m_vi, last block (Q15) */
-} track_t;
+} __attribute__((aligned(16))) track_t;
 /* the audio ISR indexes trk[] with a multiply by a small immediate and a shift while the size is a multiple of 16; 1.5's
  * new track parameters (the INSERT, the filter TYPE, ENV SYNC) and state would make it no multiple (the constant
  * loaded first: +3 % on the ISR's static cost, target_budget.py): one pad, rsv_sz, keeps it */
@@ -345,7 +348,7 @@ typedef struct {
     int16_t g[G_COUNT];
     uint8_t playing, seq_mode;
     uint8_t grid;                /* 1: DRUM step grid; 2: NAME (silent); 3: SONG keys; 4: ASH melodic step grid (silent) */
-    uint8_t rec;                 /* live recording armed: bit per track */
+    uint16_t rec;                /* live recording armed: bit per track (11 audio parts) */
     uint8_t sel;                 /* selected track 0..NTRK-1: keys, pages, editor */
     int8_t octave;
     uint32_t tick;               /* sub-blocks since play */
@@ -364,7 +367,7 @@ typedef struct {
 #define MCH_OFF 17u
 #define MCH_N 18u                    /* channels 1..16, OMNI, OFF */
 
-static track_t trk[NTRK];        /* the instrument: four parts */
+static track_t trk[NTRK] __attribute__((section(".pool"))); /* eleven real audio parts and their voice slots */
 static song_t song;
 #define TSEL (&trk[song.sel])    /* the selected track */
 /* MIDI IN TRACK: track i's channel 0..15, MCH_OMNI or MCH_OFF (song.mch), and set */
@@ -404,3 +407,25 @@ uint8_t seq_last_note(const track_t *t);
 void seq_set_last_note(const track_t *t, uint8_t note);
 void seq_record_modes_reset(void);
 int seq_step_recording(void);
+/* ASH SYNTH LAB logical-track editing API (IDs 0..10; IDs 4..10 currently emit MIDI). */
+step_t *asl_logical_track_step(uint32_t track, uint32_t step);
+uint32_t asl_audio_track_solo_muted(uint32_t track);
+void asl_midi_track_select_delta(int32_t delta);
+void asl_midi_track_channel_delta(int32_t delta);
+void asl_midi_track_mute_toggle(void);
+void asl_midi_track_solo_toggle(void);
+uint32_t asl_midi_track_mute(void);
+uint32_t asl_midi_track_solo(void);
+void asl_midi_track_length_delta(int32_t delta);
+uint32_t asl_midi_track_length(void);
+uint32_t asl_midi_track_channel(void);
+uint32_t asl_midi_track_swing(void);
+void asl_midi_track_swing_delta(int32_t delta);
+uint32_t asl_midi_track_editing(void);
+void asl_midi_track_edit_exit(void);
+int asl_logical_track_configure(uint32_t track, uint32_t channel, uint32_t length,
+                                uint32_t division, uint32_t gate, uint32_t flags);
+uint32_t asl_midi_tracks_pack(uint8_t *dst, uint32_t capacity);
+int asl_midi_tracks_unpack(const uint8_t *src, uint32_t length);
+void asl_midi_tracks_clear(void);
+

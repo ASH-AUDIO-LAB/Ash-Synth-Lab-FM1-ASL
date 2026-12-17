@@ -221,8 +221,13 @@ run() {
     fi
 }
 
+$CC -O2 -w -o "$OUT/logical_tracks_test" tests/logical_tracks_test.c
+run "ASH SYNTH LAB: eleven independent logical 64-step tracks (no audio-slot allocation)" "$OUT/logical_tracks_test"
+
 run "ASH preset-bank curation: counts, unique engine vectors, ADSR, FX and phrase metadata" python3 tests/ash_sound_audit.py
 run "ASH heavy-engine architecture: GRAIN decode ceilings, PHYS state/models, FM6 voice lifetime" python3 tests/engine_arch_audit.py
+run "UI track labels: preserve T10/T11 as two-digit numbers" python3 tests/ui_track_label_audit.py
+run "Track identity palette: eleven distinct colours" python3 tests/track_color_audit.py
 run "package flash boundaries (synthetic SDK)" python3 tests/fm1pkg_test.py
 run "package flash boundaries (Python -O, synthetic SDK)" python3 -O tests/fm1pkg_test.py
 
@@ -305,6 +310,7 @@ run "update loader: other app -> this build" "$OUT/ldr_test" "$OUT/old.fwsc" bui
 
 if [ -f build/gen/felucca_tables.h ]; then
     $CC -O2 -w -Ibuild/gen -Ifirmware/src -o "$OUT/hostsim" tests/hostsim.c -lm
+    run "ASL project sidecar codec: 11-track MIDI pattern and settings round-trip" env ASL_TRACK_CODEC_TEST=1 "$OUT/hostsim"
     $CC -O2 -w -Ibuild/gen -Ifirmware/src -o "$OUT/scale_test" tests/scale_test.c -lm
     run "scales: white-key mapping and note lifecycle" "$OUT/scale_test"
     $CC -w -Ibuild/gen -Ifirmware/src -o "$OUT/chord_test" tests/chord_test.c -lm
@@ -313,7 +319,7 @@ if [ -f build/gen/felucca_tables.h ]; then
     run "SPEAKER EQ: FLAT / LOWCUT / BASS+ responses, BASS+ harmonics of the bass, the sub cut, no offset after, headroom on a full-scale kick (#180)" "$OUT/speaker_test"
     run "DSP render (ANALOG preset 0)" "$OUT/hostsim" 0 0 1 "$OUT/render.wav"
     mkdir -p build/tracks_demo
-    run "TRACKS: 4-track pattern, live recording (lengths, swing), voice budget, engine switch, cost" env TRACKS=build/tracks_demo "$OUT/hostsim" 0 0 1 "$OUT/tracks.wav"
+    run "TRACKS: eleven simultaneous audio patterns, 11-voice budget, live recording, engine switch, cost" env TRACKS=build/tracks_demo "$OUT/hostsim" 0 0 1 "$OUT/tracks.wav"
     $CC -w -Ibuild/gen -Ifirmware/src -o "$OUT/project_test" tests/project_test.c -lm
     run "project formats (FUN1..FUN5 -> FUN6, the grid and song chain; DIGITAL tracks -> FM6, SAMPLE PERC -> DRUM)" "$OUT/project_test"
     $CC -O1 -w -Ibuild/gen -Ifirmware/src -o "$OUT/motion_test" tests/motion_test.c -lm
@@ -332,6 +338,8 @@ if [ -f build/gen/felucca_tables.h ]; then
     run "1.5.6: the matrix's VEL / TIME (#213), DRUM kits DEEP TIGHT PERC (#216), LEDS INV LO / HI (#212), SELECT MODW / VEL (#84)" "$OUT/v156_test"
     $CC -O1 -w -Ibuild/gen -Ifirmware/src -o "$OUT/v16_test" tests/v16_test.c -lm
     run "1.6: SEQ's piano roll follows the play position (#242: STEP, DETAIL; held by the knobs, 3 s or one pass)" "$OUT/v16_test"
+    $CC -O1 -w -Ibuild/gen -Ifirmware/src -o "$OUT/logical_tracks_test" tests/logical_tracks_test.c -lm
+    run "ASH logical tracks: eleven independent 64-step banks, per-track EQ/mixer/MIDI metadata, clock cursors and render-slot lease safety" "$OUT/logical_tracks_test"
     $CC -O1 -w -Ibuild/gen -Ifirmware/src -o "$OUT/fun10_test" tests/fun10_test.c -lm
     run "1.2 (FUN10): LFO 2 SYNC / TRIG / POL, NUDGE (record, QUANTIZE, play, controls), 128 motion records, FUN10 / FUN9 / FUN8 / FUN7, user presets" "$OUT/fun10_test"
     $CC -O1 -w -Ibuild/gen -Ifirmware/src -o "$OUT/midi_drift_test" tests/midi_drift_test.c -lm

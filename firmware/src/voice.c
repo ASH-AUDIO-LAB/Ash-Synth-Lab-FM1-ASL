@@ -3,14 +3,14 @@
 /* Voice allocation, envelopes, LFO and per-track rendering.
  * Runs in the audio ISR.
  *
- * Each synth part has its own NVOICE voices (so MONO / LEGATO / UNISON keep using
- * v[0..]), but only NVOICE of all the parts' voices sound at once: a part that starts
- * a voice while the budget is full takes one from any part (voice_victim): the oldest
- * released voice, else the oldest extra UNISON voice, else the oldest held voice of a
- * POLY part that is not its lowest note. A voice taken from another part fades out
- * over one block (stage 4: the envelope goes to 0, the block's amplitude ramp
- * declicks it); one of the part's own is restarted in place, as before. Extra UNISON
- * voices only start when there is room. */
+ * Each synth part has NVOICE_PART slots (so MONO / LEGATO / UNISON keep using
+ * v[0..]), but only NVOICE_BUDGET of all the parts' voices sound at once. At the limit a
+ * part takes a victim from any part: the oldest released voice, else an extra UNISON
+ * voice, else a held non-bass POLY voice. With eleven tracks, if those are exhausted,
+ * it takes the newest protected bass / held mono voice, preserving older bass lines
+ * where possible. A voice taken from another part fades out over one block (stage 4:
+ * the envelope goes to 0, the block's amplitude ramp declicks it); one of the part's
+ * own is restarted in place, as before. Extra UNISON voices only start when there is room. */
 static uint32_t vage;                                   /* voice ages: one clock for every part */
 static int32_t lfo_wave(track_t *t, uint32_t ph)
 {
@@ -112,7 +112,7 @@ static void track_lfo_tick(track_t *t)                  /* (one core: the whole 
 static uint32_t trk_nvoice(const track_t *t)
 {
     uint32_t c = ENGINES[t->engine]->poly;
-    return c && c < NVOICE ? c : NVOICE;
+    return c && c < NVOICE_PART ? c : NVOICE_PART;
 }
 
 /* the part's voice mode: P_VOICE, POLY for an engine of hits (engine_t.oneshot: DRUM) */
@@ -126,33 +126,35 @@ static uint32_t voices_busy(void)                       /* sounding voices of al
 {
     uint32_t p, i, n = 0;
     for (p = 0; p < NPART; p++)
-        for (i = 0; i < NVOICE; i++)
+        for (i = 0; i < NVOICE_PART; i++)
             n += trk[p].v[i].active && trk[p].v[i].stage != 4u;
     return n;
 }
 
-static uint32_t lowest_held(const track_t *t)           /* index of the lowest held note (the bass), NVOICE = none */
+static uint32_t lowest_held(const track_t *t)           /* index of the lowest held note (the bass), NVOICE_PART = none */
 {
-    uint32_t i, low = NVOICE;
-    for (i = 0; i < NVOICE; i++)
-        if (t->v[i].active && t->v[i].gate && (low == NVOICE || t->v[i].note < t->v[low].note))
+    uint32_t i, low = NVOICE_PART;
+    for (i = 0; i < NVOICE_PART; i++)
+        if (t->v[i].active && t->v[i].gate && (low == NVOICE_PART || t->v[i].note < t->v[low].note))
             low = i;
     return low;
 }
 
 /* the voice to give up for a new one (see the top); soft: only released voices and
- * extra voices of other non-POLY parts (also ones left after a mode change).
- * Returns its index, *pp its part; NVOICE = none */
+ * extra voices of other non-POLY parts (also ones left after a mode / cap change).
+ * With eleven tracks sharing eleven voices, hard allocation must finally be able
+ * to steal even a protected bass / held mono note rather than exceed the budget.
+ * Returns its index, *pp its part; NVOICE_PART = none */
 static uint32_t voice_victim(const track_t *self, int soft, track_t **pp)
 {
-    uint32_t p, i, best = NVOICE, cat = 4;
+    uint32_t p, i, best = NVOICE_PART, cat = 5;
     for (p = 0; p < NPART; p++) {
         track_t *t = &trk[p];
         uint32_t mode = trk_vmode(t);
-        uint32_t low = mode == V_POLY ? lowest_held(t) : NVOICE;
+        uint32_t low = mode == V_POLY ? lowest_held(t) : NVOICE_PART;
         if (soft && t == self)
             continue;
-        for (i = 0; i < NVOICE; i++) {
+        for (i = 0; i < NVOICE_PART; i++) {
             const voice_t *v = &t->v[i];
             uint32_t c;
             if (!v->active || v->stage == 4u)
@@ -163,9 +165,11 @@ static uint32_t voice_victim(const track_t *self, int soft, track_t **pp)
                 c = 2;                                  /* extra UNISON, or a voice left by a mode / cap change */
             else if (!soft && mode == V_POLY && i != low)
                 c = 3;                                  /* held, not the bass */
+            else if (!soft)
+                c = 4;                                  /* last resort: oldest protected bass / held mono voice */
             else
                 continue;
-            if (c < cat || (c == cat && v->age < (*pp)->v[best].age)) {
+            if (c < cat || (c == cat && (c == 4u ? v->age > (*pp)->v[best].age : v->age < (*pp)->v[best].age))) {
                 cat = c;
                 best = i;
                 *pp = t;
@@ -188,12 +192,11 @@ static int voice_room(track_t *t, int soft)
 {
     track_t *vp = 0;
     uint32_t k;
-    if (voices_busy() < NVOICE)
+    if (voices_busy() < NVOICE_BUDGET)
         return 1;
     k = voice_victim(t, soft, &vp);
-    if (k == NVOICE)
-        return !soft;                                   /* hard: over the budget (cannot happen: each of the
-                                                         * NPART < NVOICE parts protects one voice at most) */
+    if (k == NVOICE_PART)
+        return !soft;                                   /* hard: the last-resort fallback should find a held voice */
     voice_kill(&vp->v[k]);
     return 1;
 }
@@ -227,12 +230,12 @@ static voice_t *voice_alloc(track_t *t, uint32_t note)
             return voice_reuse(t, &t->v[i]);
         nfree += !t->v[i].active;
     }
-    if (nfree && voices_busy() >= NVOICE) {
+    if (nfree && voices_busy() >= NVOICE_BUDGET) {
         track_t *vp = 0;
         uint32_t k = voice_victim(t, 0, &vp);
         if (k < np && vp == t)
             return &t->v[k];                            /* our own: restart it in place (no click) */
-        if (k < NVOICE)
+        if (k < NVOICE_PART)
             voice_kill(&vp->v[k]);
     }
     if (t->p[P_ALLOC] || t->p[P_GLIDE]) {
@@ -340,14 +343,14 @@ static void mono_play(track_t *t, uint32_t note, uint32_t vel, int retrig, int g
     for (i = 0; i < nv; i++) {
         voice_t *v = &t->v[i];
         int32_t k = 2 * (int32_t)i - (int32_t)(nv - 1u);   /* -7 .. 7 */
-        if (nv > 1u && nv < NVOICE)
-            k = k * (NVOICE - 1) / (int32_t)(nv - 1u);      /* fewer voices: the outer ones as wide */
+        if (nv > 1u && nv < NVOICE_PART)
+            k = k * (NVOICE_PART - 1) / (int32_t)(nv - 1u);      /* fewer voices: the outer ones as wide */
         v->fine = nv > 1u ? k * t->p[P_DETUNE] * 56 / 889 : 0;   /* up to ~±40 cents */
         if (retrig || !v->active || !v->gate) {
             if ((!v->active || v->stage == 4u) && !voice_room(t, i > 0))
                 continue;                                   /* no room for this extra UNISON voice */
             /* level: about the same sum for 8 or 4 voices at random phases */
-            voice_start(t, v, note, nv >= NVOICE ? vel * 36u / 100u : nv > 1u ? vel / 2u : vel, glide);
+            voice_start(t, v, note, nv >= NVOICE_PART ? vel / 2u : nv > 1u ? vel / 2u : vel, glide);
             v->side = (uint8_t)(i & 1u);                    /* SPREAD: the detuned voices alternate */
             if (nv > 1u && i && !ENGINES[t->engine]->sampled) {   /* random start phases: */
                 static uint32_t seed = 0x1234567u;          /* in phase they stack, evenly spread they cancel */
@@ -395,7 +398,7 @@ static void mono_remove(track_t *t, uint32_t note)
 static void trk_note_on(track_t *t, uint32_t note, uint32_t vel)
 {
     uint32_t any = 0, i, mode = trk_vmode(t);
-    if (t->p[P_MUTE])
+    if (t->p[P_MUTE] || asl_audio_track_solo_muted((uint32_t)(t - trk)))
         return;
     if (t->xf_on || t->eng_req != t->engine) {          /* engine switch under way: after the fade */
         for (i = 0; i < t->xp_n && t->xp_note[i] != note; i++)
@@ -408,7 +411,7 @@ static void trk_note_on(track_t *t, uint32_t note, uint32_t vel)
         return;
     }
     vel = mod_note(t, note, vel);                       /* the matrix's VEL / KEY / RAND (1.5.6: VEL as a destination) */
-    for (i = 0; i < NVOICE; i++)
+    for (i = 0; i < NVOICE_PART; i++)
         any |= t->v[i].gate;
     if (!any) {                                        /* fresh phrase: LFO retrigger (TRIG NOTE) and fade */
         if (!t->p[P_LTRIG])
@@ -465,7 +468,7 @@ static void trk_note_off(track_t *t, uint32_t note)
             }
         }
     }
-    for (i = 0; i < NVOICE; i++)                        /* a fallback above already has its new pitch */
+    for (i = 0; i < NVOICE_PART; i++)                        /* a fallback above already has its new pitch */
         if (t->v[i].note == note && t->v[i].gate) {
             t->v[i].gate = 0;
             t->v[i].stage = 3;
@@ -475,7 +478,7 @@ static void trk_note_off(track_t *t, uint32_t note)
 static void trk_all_off(track_t *t)
 {
     uint32_t i;
-    for (i = 0; i < NVOICE; i++) {
+    for (i = 0; i < NVOICE_PART; i++) {
         t->v[i].gate = 0;
         t->v[i].stage = t->v[i].active ? 3 : 0;
     }
@@ -496,7 +499,7 @@ static void engine_block(track_t *t)
     uint32_t i, any = 0;
     if (t->xf_on || t->eng_req != t->engine) {
         if (!t->xf_on) {
-            for (i = 0; i < NVOICE; i++)
+            for (i = 0; i < NVOICE_PART; i++)
                 any |= t->v[i].active;
             if (any) {
                 t->xf_on = 1;
@@ -506,7 +509,7 @@ static void engine_block(track_t *t)
         } else if (t->xf) {
             return;                                     /* still fading (track_render counts down) */
         }
-        for (i = 0; i < NVOICE; i++) {                  /* faded to 0: gone */
+        for (i = 0; i < NVOICE_PART; i++) {                  /* faded to 0: gone */
             voice_t *v = &t->v[i];
             v->active = v->gate = 0;
             v->stage = 0;
@@ -703,7 +706,7 @@ static uint32_t track_render(track_t *t, int32_t *out, uint32_t n)
     esync_coef(t);                                      /* this block's envelope steps for env_tick (ENV SYNC) */
     if (e->block)                                       /* the engine's per-part work (WHEEL: bars, rotor) */
         e->block(t);
-    for (i = 0; i < NVOICE; i++) {
+    for (i = 0; i < NVOICE_PART; i++) {
         voice_t *v = &t->v[i];
         vmod_t m;
         int32_t env, pitch;
@@ -765,5 +768,7 @@ static uint32_t track_render(track_t *t, int32_t *out, uint32_t n)
             t->p[P_E0 + i] = pe_new[i];
         t->xf--;
     }
+    if (asl_audio_track_solo_muted(ti))
+        for (i = 0; i < n; ++i) out[i] = 0;
     return nr;
 }

@@ -639,7 +639,7 @@ int main(void)
         v5.size = sizeof v5;
         for (i = 0; i < G_COUNT; i++)
             v5.g[i] = GP[i].def;
-        for (i = 0; i < NTRK; i++) {
+        for (i = 0; i < NTRK_LEGACY; i++) {
             v5.t[i].engine = trk[i].engine;
             memcpy(v5.t[i].p, trk[i].p, sizeof v5.t[i].p);
         }
