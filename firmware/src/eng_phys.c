@@ -95,7 +95,7 @@ static void phys_legacy(int16_t *e)
 static phys_slot_t *phys_slot_of(track_t *t, voice_t *v)
 {
     uint32_t i;
-    if (t < &trk[0] || t >= &trk[NPART])
+    if (t < &trk[0] || t >= &trk[NTRK])
         return 0;
     i = (uint32_t)(v - t->v);
     return i < PHYS_POLY ? (phys_slot_t *)ENG_MEM(t - trk) + i : 0;
