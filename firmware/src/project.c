@@ -480,7 +480,7 @@ static int proj_unpack(project_t *q, const uint8_t *b, uint32_t size);
 static void proj_fm6_init(project_t *q)
 {
     uint32_t t;
-    for (t = 0; t < NTRK; t++)
+    for (t = 0; t < PROJ_LEGACY_TRACKS; t++)
         memcpy(q->fm6[t], FM6_INIT, FM6_PACKED);
     q->sum = proj_sum(q);
 }
