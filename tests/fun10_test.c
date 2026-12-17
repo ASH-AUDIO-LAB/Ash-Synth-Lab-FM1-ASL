@@ -515,8 +515,8 @@ static int formats(void)
             pi += 2u + NSTEP * 9u;
             po += 2u + NSTEP * 9u;
         }
-        memcpy(so.raw + po, st.raw + pi, sizeof(chain_config_t) + sizeof(motion_store_t));
-        m0 = po + sizeof(chain_config_t);
+        memcpy(so.raw + po, st.raw + pi, sizeof(proj_chain_v10_t) + sizeof(proj_motion_v10_t));
+        m0 = po + sizeof(proj_chain_v10_t);
         for (i = 0; i < so.raw[m0]; i++) {
             uint8_t *id = &so.raw[m0 + 4u + 3u * i + 1u];
             if ((*id & 0x7Fu) >= P_E0)
@@ -674,7 +674,7 @@ static int formats(void)
 static int midi_track_fmt(void)
 {
     int bad = 0, ok;
-    uint32_t i, end = 68u + NTRK * (P_COUNT + 2u + NSTEP * 9u) + sizeof(chain_config_t) + sizeof(motion_store_t);
+    uint32_t i, end = 68u + NTRK * (P_COUNT + 2u + NSTEP * 9u) + sizeof(proj_chain_v10_t) + sizeof(proj_motion_v10_t);
     project_t a, b;
     static project_store_t st, old;
     int16_t r;
