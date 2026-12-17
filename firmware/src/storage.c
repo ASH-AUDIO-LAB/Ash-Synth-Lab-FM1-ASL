@@ -205,7 +205,7 @@ static int st_save_to(uint32_t obj, const void *src, uint32_t len, int to)
         st_buf[off] = ((const uint8_t *)src)[off];    /* the driver wants RAM sources */
     if ((rc = st_erase(base)) != 0)
         return rc;
-    if (st_project(obj)) {
+    if (st_project(obj) && len > ST_PAYLOAD_MAX) {
         if ((rc = st_erase(st_project_ext_sector(obj, (uint32_t)to, 1u))) != 0 ||
             (rc = st_erase(st_project_ext_sector(obj, (uint32_t)to, 2u))) != 0)
             return rc;
