@@ -115,7 +115,7 @@ static int compact_project(void)
 }
 /* a project of 89 parameters (before the chord keys P_CHRD / P_VOIC; today's FUN9 frame): the engine's values at
  * 81..88, motion ids from 81 on for E0..E7 (m: its events as that firmware numbered them) */
-static void pack_fun7_89(project_store_t *out, const project_t *q, const motion_store_t *m)
+static void pack_fun7_89(project_store_t *out, const project_t *q, const proj_motion_v9_t *m)
 {
     uint8_t *b = out->raw; uint32_t pos = 68u, t, i, magic = PROJ_MAGIC, size = PROJ_STORE_SIZE, sum;
     memset(out, 0, sizeof *out); memcpy(b, &magic, 4); memcpy(b + 4, &size, 4);
@@ -137,7 +137,7 @@ static void pack_fun7_89(project_store_t *out, const project_t *q, const motion_
 static int fun7_89(void)
 {
     int bad = 0, ok; ui_power_on(); track_t *t = &trk[0];
-    project_t before, after; project_store_t old; motion_store_t m;
+    project_t before, after; project_store_t old; proj_motion_v9_t m;
     uint32_t i, k;
     for (k = 0; k < NTRK; k++)
         for (i = 0; i < 8u; i++) trk[k].p[P_E0 + i] = (int16_t)(ENGINES[trk[k].eng_req]->edit[i].min + (int16_t)(k + i) %
@@ -147,9 +147,9 @@ static int fun7_89(void)
     project_capture(&before);
     memset(&m, 0, sizeof m);                                       /* as the 89-parameter firmware numbered them */
     m.count = 3; m.on = 1;
-    m.event[0] = (motion_event_t){3, P_REV, 90};
-    m.event[1] = (motion_event_t){5, 81, 40};                      /* its P_E0 (81) */
-    m.event[2] = (motion_event_t){6, 61, 20};                      /* FM OP1 ATK: 61 then and now */
+    m.event[0] = (proj_motion_event_v9_t){3, P_REV, 90};
+    m.event[1] = (proj_motion_event_v9_t){5, 81, 40};                      /* its P_E0 (81) */
+    m.event[2] = (proj_motion_event_v9_t){6, 61, 20};                      /* FM OP1 ATK: 61 then and now */
     pack_fun7_89(&old, &before, &m);
     ok = proj_import(&after, &old, sizeof old);
     for (k = 0; ok && k < NTRK; k++) {
