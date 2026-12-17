@@ -46,6 +46,9 @@ typedef union {
     uint8_t raw[PROJ_GOLD_MAX_SIZE];
 } proj_gold_store_t;
 
+int proj_gold_pack(proj_gold_store_t *out, const proj_gold_project_t *q);
+int proj_gold_unpack(proj_gold_project_t *q, const uint8_t *b, uint32_t len);
+
 _Static_assert(sizeof(proj_gold_chain_t) == PROJ_GOLD_CHAIN_BYTES, "FUNB chain record");
 _Static_assert(PROJ_GOLD_MAX_SIZE <= ST_PROJECT_PAYLOAD_MAX, "FUNB fits expanded A/B flash storage");
 
@@ -165,7 +168,7 @@ int proj_gold_pack(proj_gold_store_t *out, const proj_gold_project_t *q)
             for (j = 0; j < 4u; j++)
                 b[pos++] = (uint8_t)((s->note[j] > 127u ? 127u : s->note[j]) | ((nd >> j & 1u) << 7));
             b[pos++] = (uint8_t)(s->n | s->time << 3 | (s->flags & 3u) << 5);
-            b[pos++] = (uint8_t)((s->vel & 127u) | (rat & 1u) << 7);
+            b[pos++] = (uint8_t)((s->vel > 127u ? 127u : s->vel) | (rat & 1u) << 7);
             b[pos++] = s->hit;
             b[pos++] = s->acc;
             b[pos++] = (uint8_t)(s->probability | (rat >> 1) << 7);
