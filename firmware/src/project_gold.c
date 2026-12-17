@@ -54,6 +54,7 @@ int proj_gold_from_runtime(proj_gold_project_t *dst, const project_t *src);
 _Static_assert(sizeof(proj_gold_chain_t) == PROJ_GOLD_CHAIN_BYTES, "FUNB chain record");
 _Static_assert(PROJ_GOLD_MAX_SIZE <= ST_PROJECT_PAYLOAD_MAX, "FUNB fits expanded A/B flash storage");
 
+#if NTRK == PROJ_GOLD_MAX_TRACKS
 /* FUNB and the runtime project have the same payload fields, except that
  * project_t adds magic/size before them and a checksum after them. Reuse one
  * aligned work area: no second full-project RAM allocation is needed. */
@@ -71,6 +72,8 @@ static union {
     proj_gold_project_t gold;
 } proj_work __attribute__((section(".pool")));
 static project_t *proj_scratch_ptr(void) { return &proj_work.runtime; }
+
+#endif
 
 static int proj_gold_import_runtime(project_t *dst, const uint8_t *b, uint32_t len)
 {
