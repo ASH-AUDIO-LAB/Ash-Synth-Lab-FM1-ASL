@@ -19,7 +19,7 @@ The stable `main` build and existing beta remain four-track and untouched. The G
 - The FUNB codec describes eleven tracks × 64 steps, eleven song-chain lanes, eleven MIDI channel selectors, eleven FM6 patches, names, CRC and up to 128 automation/lock events. Runtime conversion is gated to an eleven-track build and refuses truncation.
 - Old FUN1..FUN10 track arrays, FM6 offsets, MIDI metadata and chain records remain fixed at four tracks. Loading a legacy project initializes tracks 5–11 with safe defaults; legacy writing is refused when runtime NTRK is not four.
 - Project flash storage supports up to 12,032-byte payloads in power-safe three-sector A/B copies, using 0xE8000..0xF7FFF. Existing one-sector saves retain their old behavior.
-- The FUNB codec and runtime conversion are not yet wired into project save/load, autosave, rename/backup UI or the retained slot cache.
+- FUNB is now connected to project save/load, slot inspection, rename, song-chain source loading and autosave. Gold slots retain a compact marker in the legacy NOINIT slot table and are reloaded from flash into a shared project workspace on demand; the four legacy NOINIT caches are not expanded. FUNB backup/restore through the editor transfer protocol remains outstanding.
 
 ## Memory and DSP limits
 
@@ -34,7 +34,7 @@ The Gold linker map shifts the SRAM split to 108 KiB RAM / 324 KiB pool; stable 
 1. Successful eleven-track target build with the Gold linker map and required RAM/pool headroom.
 2. Host test of the two-large/nine-compact engine allocator, including refusal and reuse; FUNB round-trip through the eleven-track runtime, including track 11 / step 64 automation.
 3. Existing FUN7..FUN10 migration and storage regressions.
-4. FUNB save/load/autosave/backup integration with a cache design that does not expand the small retained four-slot cache beyond its memory budget.
+4. FUNB backup/restore through the editor transfer protocol, plus verification of save/load/autosave/rename and power-cycle behavior with the shared project workspace.
 5. Audio CPU worst-case and underrun tests on target; physical FM-1 save, power-cycle and reload.
 6. Only after those checks: a friend-testable GOLD firmware artifact. Do not replace the stable beta before then.
 
