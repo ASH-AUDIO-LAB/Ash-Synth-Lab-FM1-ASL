@@ -122,10 +122,13 @@ static uint32_t trk_vmode(const track_t *t)
 }
 
 /* ------------------------------------------------- the shared voice budget --- */
-static uint32_t voices_busy(void)                       /* sounding voices of all parts (not the fading ones) */
+/* NVOICE is one global sounding-voice cap across every audio track. Keep the
+ * allocator indexed by NTRK: a track added to the sequencer must participate
+ * in voice stealing immediately, not become an unaccounted audio island. */
+static uint32_t voices_busy(void)                       /* sounding voices of all tracks (not the fading ones) */
 {
     uint32_t p, i, n = 0;
-    for (p = 0; p < NPART; p++)
+    for (p = 0; p < NTRK; p++)
         for (i = 0; i < NVOICE; i++)
             n += trk[p].v[i].active && trk[p].v[i].stage != 4u;
     return n;
@@ -193,7 +196,7 @@ static int voice_room(track_t *t, int soft)
     k = voice_victim(t, soft, &vp);
     if (k == NVOICE)
         return !soft;                                   /* hard: over the budget (cannot happen: each of the
-                                                         * NPART < NVOICE parts protects one voice at most) */
+                                                         * NTRK tracks protect one voice at most) */
     voice_kill(&vp->v[k]);
     return 1;
 }
