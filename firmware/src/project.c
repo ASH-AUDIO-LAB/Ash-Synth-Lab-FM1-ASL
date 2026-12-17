@@ -145,7 +145,10 @@ typedef struct {
 } project_t;
 typedef struct { uint8_t slot[PROJ_LEGACY_TRACKS], repeat; } proj_chain_row_v10_t;
 typedef struct { uint8_t count, rsv[3]; proj_chain_row_v10_t row[CHAIN_ROWS]; } proj_chain_v10_t;
-_Static_assert(sizeof(proj_chain_v10_t) == 84u, "FUN10 chain layout is frozen at four tracks");
+typedef struct { uint8_t place, param; int8_t value; } proj_motion_event_v10_t;
+typedef struct { uint8_t count, on, rsv[2]; proj_motion_event_v10_t event[MOTION_MAX]; } proj_motion_v10_t;
+_Static_assert(sizeof(proj_chain_v10_t) == 84u && sizeof(proj_motion_v10_t) == 388u,
+               "FUN10 chain and motion layouts are frozen at four tracks");
 
 /* Historical FUN5/6 types are frozen, independent of today's P_COUNT/step_t. */
 typedef struct { uint8_t note[4], n, time, flags, vel, hit, acc; } step10_t;
@@ -684,7 +687,7 @@ static int proj_pack(project_store_t *out, const project_t *q)
             b[pos++] = (uint8_t)(s->probability | (r >> 1) << 7);
         }
     }
-    if (pos + sizeof(proj_chain_v10_t) + sizeof q->motion > PROJ_MIDI_OFF) return 0;
+    if (pos + sizeof(proj_chain_v10_t) + sizeof(proj_motion_v10_t) > PROJ_MIDI_OFF) return 0;
     {
         proj_chain_v10_t c10;
         memset(&c10, 0, sizeof c10);
@@ -695,7 +698,20 @@ static int proj_pack(project_store_t *out, const project_t *q)
         }
         memcpy(b + pos, &c10, sizeof c10); pos += sizeof c10;
     }
-    memcpy(b + pos, &q->motion, sizeof q->motion);
+    {
+        proj_motion_v10_t m10;
+        memset(&m10, 0, sizeof m10);
+        if (q->motion.count > MOTION_MAX || (q->motion.on & ~0x0Fu)) return 0;
+        m10.count = q->motion.count;
+        m10.on = (uint8_t)q->motion.on;
+        for (i = 0; i < m10.count; i++) {
+            if (q->motion.event[i].place >= PROJ_LEGACY_TRACKS * NSTEP) return 0;
+            m10.event[i].place = (uint8_t)q->motion.event[i].place;
+            m10.event[i].param = q->motion.event[i].param;
+            m10.event[i].value = q->motion.event[i].value;
+        }
+        memcpy(b + pos, &m10, sizeof m10);
+    }
     proj_midi_pack(b, q);
     memcpy(b + PROJ_FM6_OFF, q->fm6, sizeof q->fm6);
     {   /* the name (0-padded; stops at the first 0) */
@@ -748,7 +764,7 @@ static int proj_unpack(project_t *q, const uint8_t *b, uint32_t st)
 {
     uint32_t pos = 68u, t, i, magic, size, sum, np = b[66], v7 = st == PROJ_STORE_V7, v10 = st == PROJ_STORE_SIZE;
     uint32_t name_off = st - 4u - PROJ_NAME_LEN, end = v7 ? name_off : name_off - PROJ_LEGACY_TRACKS * FM6_PACKED;
-    uint32_t mot = v10 ? sizeof q->motion : PROJ_MOTION_V9, chn = v10 ? sizeof(proj_chain_v10_t) : sizeof(chain_v9_t);
+    uint32_t mot = v10 ? sizeof(proj_motion_v10_t) : PROJ_MOTION_V9, chn = v10 ? sizeof(proj_chain_v10_t) : sizeof(chain_v9_t);
     memcpy(&magic, b, 4); memcpy(&size, b + 4, 4); memcpy(&sum, b + st - 4u, 4);
     if (magic != (v7 ? PROJ_MAGIC_V7 : st == PROJ_STORE_V8 ? PROJ_MAGIC_V8 : st == PROJ_STORE_V9 ? PROJ_MAGIC_V9 : PROJ_MAGIC) ||
         size != st || sum != proj_hash(b, st - 4u) ||
@@ -804,9 +820,19 @@ static int proj_unpack(project_t *q, const uint8_t *b, uint32_t st)
                 q->chain.row[i].slot[t] = CHAIN_SILENT;
     }
     pos += chn;
-    if (v10)
-        memcpy(&q->motion, b + pos, sizeof q->motion);
-    else if (!proj_motion_v9(&q->motion, b + pos))
+    if (v10) {
+        proj_motion_v10_t m10;
+        memset(&q->motion, 0, sizeof q->motion);
+        memcpy(&m10, b + pos, sizeof m10);
+        if (m10.count > MOTION_MAX || (m10.on & ~0x0Fu)) return 0;
+        q->motion.count = m10.count;
+        q->motion.on = m10.on;
+        for (i = 0; i < m10.count; i++) {
+            q->motion.event[i].place = m10.event[i].place;
+            q->motion.event[i].param = m10.event[i].param;
+            q->motion.event[i].value = m10.event[i].value;
+        }
+    } else if (!proj_motion_v9(&q->motion, b + pos))
         return 0;
     if (!proj_motion_ids(&q->motion, np) || !chain_valid(&q->chain) || !motion_valid(&q->motion)) return 0;
     if (v10)
