@@ -13,15 +13,7 @@
  *   st_read(off, dst, n)   st_erase(off)   st_prog(off, src, n)
  */
 #define ST_MAGIC 0x554C4546u                   /* "FELU" */
-#define ST_SECTOR 4096u
-#define ST_PAYLOAD_OFF 256u
-#define ST_PAYLOAD_MAX (ST_SECTOR - ST_PAYLOAD_OFF)
-#define ST_PROJECT_EXT_BASE 0xE8000u
-#define ST_PROJECT_EXT_SECTORS 4u             /* two extra sectors per A/B copy, per project slot */
-#define ST_PROJECT_PAYLOAD_MAX (ST_PAYLOAD_MAX + 2u * ST_SECTOR)
-#define ST_BUFFER_MAX ST_PROJECT_PAYLOAD_MAX
-_Static_assert(ST_PROJECT_EXT_BASE + 4u * ST_PROJECT_EXT_SECTORS * ST_SECTOR == 0xF8000u,
-               "expanded project storage stays below the reserved settings area");
+#include "storage_layout.h"
 
 /* flash map (FL_DATA 0x97000..0xDFFFF, FL_GLOB 0xFC000.., FL_AUTO 0xE5000..0xE6FFF, FL_VBANK 0xE7000): settings 0xFC000, projects
  * 0x97000..0x9EFFF (first A/B sectors; expanded project payloads use 0xE8000..0xF7FFF), user sample slots 0xA0000..0xDBFFF
