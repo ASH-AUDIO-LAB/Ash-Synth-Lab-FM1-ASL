@@ -778,7 +778,8 @@ static int tracks_test(const char *dir)
         if (!pid) { int rc = tracks_eleven_test(); fflush(stdout); _exit(rc); }
         waitpid(pid, &st, 0);
         if (!WIFEXITED(st) || WEXITSTATUS(st)) fail++;
-    }\n    for (s = 0; s < 5u; s++) {
+    }
+    for (s = 0; s < 5u; s++) {
         pid_t pid;
         fflush(stdout);
         pid = fork();
