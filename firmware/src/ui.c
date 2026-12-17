@@ -1227,9 +1227,11 @@ static void undo_swap(void)
     undo.keep = 0;                                /* the next load copies the track as it is now */
     if (t == TSEL)
         sync_reload = 1;
-    b[1] = (char)('1' + trk_index(t));             /* (1.8: and what came back) */
-    str_cpy(b + 3, undo.what & UNDO_SOUND ? (undo.what & UNDO_PAT ? "SOUND+STEPS" : "SOUND") :
-            undo.what & UNDO_PAT ? "STEPS" : "AUTO", sizeof b - 3u);
+    b[0] = 'T';
+    fmt_int(b + 1, (int32_t)trk_index(t) + 1);
+    str_cpy(b + str_len(b), " ", sizeof b - str_len(b));
+    str_cpy(b + str_len(b), undo.what & UNDO_SOUND ? (undo.what & UNDO_PAT ? "SOUND+STEPS" : "SOUND") :
+            undo.what & UNDO_PAT ? "STEPS" : "AUTO", sizeof b - str_len(b));
     ui_say("UNDO/REDO ", b);
     ui.force = 1;
 }
