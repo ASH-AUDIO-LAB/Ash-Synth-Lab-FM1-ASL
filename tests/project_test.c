@@ -160,6 +160,7 @@ static int gold_codec_test(void)
 {
     static proj_gold_project_t a, b;
     static proj_gold_store_t wire;
+    static project_t runtime;
     uint32_t t, k;
     memset(&a, 0, sizeof a);
     for (k = 0; k < G_COUNT; k++) a.g[k] = GP[k].def;
@@ -191,13 +192,15 @@ static int gold_codec_test(void)
         memcmp(&a.motion, &b.motion, sizeof a.motion) || memcmp(a.fm6, b.fm6, sizeof a.fm6) ||
         memcmp(a.mch, b.mch, sizeof a.mch) || memcmp(a.name, b.name, sizeof a.name))
         return check("FUNB: eleven tracks, track 11 step 64, song chain, MIDI, FM6 and motion round-trip", 0);
+    if (NTRK != PROJ_GOLD_MAX_TRACKS && proj_gold_to_runtime(&runtime, &b))
+        return check("FUNB: four-track firmware refuses to truncate an eleven-track project", 0);
     wire.raw[PROJ_GOLD_MOTION_OFF + 4u] ^= 1u;
     if (proj_gold_unpack(&b, wire.raw, sizeof wire.raw))
         return check("FUNB: damaged motion payload rejected by checksum", 0);
     a.motion.event[0].place = PROJ_GOLD_MAX_TRACKS * NSTEP;
     if (proj_gold_pack(&wire, &a))
         return check("FUNB: out-of-range track 12 motion address refused", 0);
-    return check("FUNB: 11-track / 64-step round-trip, 11-bit motion mask and corruption checks", 1);
+    return check("FUNB: 11-track / 64-step round-trip, 11-bit motion, corruption and no-truncation checks", 1);
 }
 
 int main(void)
