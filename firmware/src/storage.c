@@ -132,6 +132,31 @@ static int st_payload_write(uint32_t obj, uint32_t copy, const void *src, uint32
     return off == len ? 0 : -1;
 }
 
+static int st_payload_crc(uint32_t obj, uint32_t copy, uint32_t len, uint32_t *crc)
+{
+    uint32_t off = 0, n, part, base, c = 0xFFFFFFFFu;
+    uint8_t page_buf[256];
+    while (off < len) {
+        if (off < ST_PAYLOAD_MAX) {
+            n = ST_PAYLOAD_MAX - off;
+            if (n > sizeof page_buf) n = sizeof page_buf;
+            base = st_sector(obj, copy) + ST_PAYLOAD_OFF + off;
+        } else {
+            uint32_t ext = off - ST_PAYLOAD_MAX;
+            part = ext / ST_SECTOR + 1u;
+            if (!st_extended(obj) || part > 2u) return -1;
+            base = st_ext_sector(obj, copy, part) + ext % ST_SECTOR;
+            n = ST_SECTOR - ext % ST_SECTOR;
+            if (n > sizeof page_buf) n = sizeof page_buf;
+        }
+        if (st_read(base, page_buf, n)) return -1;
+        c = st_crc32_add(c, page_buf, n);
+        off += n;
+    }
+    *crc = ~c;
+    return 0;
+}
+
 static int st_head(uint32_t obj, uint32_t copy, st_hdr_t *h)   /* commit record valid: 0 */
 {
     if (obj >= OBJ_COUNT || copy > 1u)
