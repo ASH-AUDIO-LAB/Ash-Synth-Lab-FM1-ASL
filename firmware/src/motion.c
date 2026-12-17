@@ -144,7 +144,7 @@ static void motion_end(void)
 static void motion_set_enabled(track_t *t, uint32_t on)
 {
     uint32_t f = motion_guard(), b = 1u << trk_index(t);
-    motion.on = (uint8_t)(on ? motion.on | b : motion.on & ~b);
+    motion.on = (uint16_t)(on ? motion.on | b : motion.on & ~b);
     if (!on) motion_restore(t);
     motion_unguard(f);
 }
@@ -156,7 +156,7 @@ static void motion_clear(track_t *t)
         if ((motion.event[i].place >> 6) != k) motion.event[n++] = motion.event[i];
     memset(motion.event + n, 0, (MOTION_MAX - n) * sizeof motion.event[0]);
     motion.count = (uint8_t)n;
-    motion.on &= (uint8_t)~(1u << k);
+    motion.on &= (uint16_t)~(1u << k);
     motion_rebase(t);
     motion_full = 0;
     motion_unguard(f);
@@ -176,12 +176,12 @@ static int motion_put(track_t *t, uint32_t step, uint32_t id, int16_t value, uin
     for (i = 0; i < motion.count; i++)
         if (motion.event[i].place == (k << 6 | step) && MOTION_ID(&motion.event[i]) == id) break;
     if (i == MOTION_MAX) { motion_full = 1; motion_unguard(f); return 2; }
-    motion.event[i].place = (uint8_t)(k << 6 | step);
+    motion.event[i].place = (uint16_t)(k << 6 | step);
     motion.event[i].param = (uint8_t)(id | kind);
     motion.event[i].value = (int8_t)value;
     RING_PUBLISH();
     if (i == motion.count) motion.count++;
-    motion.on |= (uint8_t)(1u << k);
+    motion.on |= (uint16_t)(1u << k);
     motion_unguard(f);
     return 0;
 }
@@ -291,7 +291,7 @@ static void motion_snapshot_track(track_t *t, motion_store_t *out)
 {
     uint32_t f = motion_guard(), k = trk_index(t), i;
     memset(out, 0, sizeof *out);
-    out->on = motion.on & (uint8_t)(1u << k);
+    out->on = motion.on & (uint16_t)(1u << k);
     for (i = 0; i < motion.count; i++)
         if ((motion.event[i].place >> 6) == k) out->event[out->count++] = motion.event[i];
     motion_unguard(f);
@@ -305,7 +305,7 @@ static int motion_replace_track(track_t *t, const motion_store_t *in)
     motion_clear(t);
     memcpy(motion.event + motion.count, in->event, in->count * sizeof in->event[0]);
     motion.count += in->count;
-    motion.on |= in->on & (uint8_t)(1u << k);
+    motion.on |= in->on & (uint16_t)(1u << k);
     motion_unguard(f);
     return 0;
 }
@@ -361,7 +361,7 @@ static int motion_move(track_t *t, uint32_t i, uint32_t step, uint32_t id, int16
     f = motion_guard();
     if (motion.event[i].place != (trk_index(t) << 6 | step) || MOTION_ID(&motion.event[i]) != id)
         motion_restore(t);                              /* (a value alone: what sounds stays) */
-    motion.event[i].place = (uint8_t)(trk_index(t) << 6 | step);
+    motion.event[i].place = (uint16_t)(trk_index(t) << 6 | step);
     motion.event[i].param = (uint8_t)((motion.event[i].param & MOTION_LOCK) | id);
     motion.event[i].value = (int8_t)param_fit(d, v);
     motion_unguard(f);
