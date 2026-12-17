@@ -276,9 +276,9 @@ static const engine_t *const ENGINES[NENGINES] = {
 /* a track's engine number as an index (the audio paths: a compare, cheaper than % NENGINES; a bad number: 0) */
 static inline uint32_t eng_idx(uint32_t e) { return e < NENGINES ? e : 0u; }
 
-/* part t's engine memory goes to its engine (t->engine; voice.c engine_block, once a block: on a switch, after
- * the old engine's fade, before any note on the new one): zeroed (its engine_t.mem bytes) when another
- * engine's state is in it. An engine without memory leaves it as it is: a switch back finds its state. */
+/* Track t's engine state is claimed at the block boundary after the old engine fades. A new owner is zeroed;
+ * in the compact Gold pool, an engine with no private state releases its block, and a failed large allocation
+ * leaves the old owner untouched so voice.c can refuse the engine change safely. */
 static int eng_mem_claim(const track_t *t)
 {
     uint32_t p = (uint32_t)(t - trk), e, k, n;
