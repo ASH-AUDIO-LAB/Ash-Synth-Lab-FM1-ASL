@@ -270,3 +270,72 @@ int proj_gold_unpack(proj_gold_project_t *q, const uint8_t *b, uint32_t len)
     }
     return 1;
 }
+
+
+/* Runtime bridges are compiled only in an eleven-track build. The current
+ * four-track beta can parse/test FUNB but must never truncate it into four. */
+int proj_gold_to_runtime(project_t *dst, const proj_gold_project_t *src)
+{
+#if NTRK == PROJ_GOLD_MAX_TRACKS
+    uint32_t i;
+    if (src->sel >= NTRK || src->parts != NTRK || src->phys > PROJ_PHYS ||
+        !proj_gold_chain_valid(&src->chain) || !proj_gold_motion_valid(&src->motion)) return 0;
+    memset(dst, 0, sizeof *dst);
+    dst->magic = PROJ_MAGIC; dst->size = sizeof *dst;
+    memcpy(dst->g, src->g, sizeof dst->g);
+    dst->sel = src->sel; dst->parts = src->parts; dst->phys = src->phys;
+    for (i = 0; i < NTRK; i++) {
+        memcpy(dst->t[i].p, src->t[i].p, sizeof dst->t[i].p);
+        dst->t[i].engine = src->t[i].engine;
+        dst->t[i].preset = src->t[i].preset;
+        memcpy(dst->t[i].step, src->t[i].step, sizeof dst->t[i].step);
+        memcpy(dst->fm6[i], src->fm6[i], FM6_PACKED);
+        dst->mch[i] = src->mch[i];
+    }
+    dst->chain.count = src->chain.count;
+    memcpy(dst->chain.rsv, src->chain.rsv, sizeof dst->chain.rsv);
+    for (i = 0; i < CHAIN_ROWS; i++) {
+        memcpy(dst->chain.row[i].slot, src->chain.row[i].slot, NTRK);
+        dst->chain.row[i].repeat = src->chain.row[i].repeat;
+    }
+    dst->motion = src->motion;
+    memcpy(dst->name, src->name, sizeof dst->name);
+    dst->sum = proj_sum(dst);
+    return 1;
+#else
+    (void)dst; (void)src;
+    return 0;
+#endif
+}
+
+int proj_gold_from_runtime(proj_gold_project_t *dst, const project_t *src)
+{
+#if NTRK == PROJ_GOLD_MAX_TRACKS
+    uint32_t i;
+    if (src->sel >= NTRK || src->parts != NTRK ||
+        !chain_valid(&src->chain) || !motion_valid(&src->motion)) return 0;
+    memset(dst, 0, sizeof *dst);
+    memcpy(dst->g, src->g, sizeof dst->g);
+    dst->sel = src->sel; dst->parts = src->parts; dst->phys = src->phys;
+    for (i = 0; i < NTRK; i++) {
+        memcpy(dst->t[i].p, src->t[i].p, sizeof dst->t[i].p);
+        dst->t[i].engine = src->t[i].engine;
+        dst->t[i].preset = src->t[i].preset;
+        memcpy(dst->t[i].step, src->t[i].step, sizeof dst->t[i].step);
+        memcpy(dst->fm6[i], src->fm6[i], FM6_PACKED);
+        dst->mch[i] = src->mch[i];
+    }
+    dst->chain.count = src->chain.count;
+    memcpy(dst->chain.rsv, src->chain.rsv, sizeof dst->chain.rsv);
+    for (i = 0; i < CHAIN_ROWS; i++) {
+        memcpy(dst->chain.row[i].slot, src->chain.row[i].slot, NTRK);
+        dst->chain.row[i].repeat = src->chain.row[i].repeat;
+    }
+    dst->motion = src->motion;
+    memcpy(dst->name, src->name, sizeof dst->name);
+    return 1;
+#else
+    (void)dst; (void)src;
+    return 0;
+#endif
+}
