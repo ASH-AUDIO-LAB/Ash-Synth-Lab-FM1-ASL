@@ -145,9 +145,11 @@ typedef struct {
 } project_t;
 typedef struct { uint8_t slot[PROJ_LEGACY_TRACKS], repeat; } proj_chain_row_v10_t;
 typedef struct { uint8_t count, rsv[3]; proj_chain_row_v10_t row[CHAIN_ROWS]; } proj_chain_v10_t;
+typedef struct { uint8_t place, param; int16_t value; } proj_motion_event_v9_t;
+typedef struct { uint8_t count, on, rsv[2]; proj_motion_event_v9_t event[64]; } proj_motion_v9_t;
 typedef struct { uint8_t place, param; int8_t value; } proj_motion_event_v10_t;
 typedef struct { uint8_t count, on, rsv[2]; proj_motion_event_v10_t event[MOTION_MAX]; } proj_motion_v10_t;
-_Static_assert(sizeof(proj_chain_v10_t) == 84u && sizeof(proj_motion_v10_t) == 388u,
+_Static_assert(sizeof(proj_chain_v10_t) == 84u && sizeof(proj_motion_v9_t) == 260u && sizeof(proj_motion_v10_t) == 388u,
                "FUN10 chain and motion layouts are frozen at four tracks");
 
 /* Historical FUN5/6 types are frozen, independent of today's P_COUNT/step_t. */
