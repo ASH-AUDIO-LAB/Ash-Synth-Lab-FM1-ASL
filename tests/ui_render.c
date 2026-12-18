@@ -428,6 +428,13 @@ static void finding(const char *what, const rbox_t *b, const rbox_t *o)
     fprintf(rep, "LINT %-22s %-32s '%s' (%d,%d)-(%d,%d)", cur_name, what, b->s, b->x0, b->y0, b->x1, b->y1);
     if (o) fprintf(rep, " / '%s' (%d,%d)-(%d,%d)", o->s, o->x0, o->y0, o->x1, o->y1);
     fputc('\n', rep);
+    /* Keep the first unique findings visible in CI logs as well as report.txt. */
+    if (nseen <= 100u) {
+        fprintf(stderr, "ui_render: LINT %-22s %-32s '%s' (%d,%d)-(%d,%d)",
+                cur_name, what, b->s, b->x0, b->y0, b->x1, b->y1);
+        if (o) fprintf(stderr, " / '%s' (%d,%d)-(%d,%d)", o->s, o->x0, o->y0, o->x1, o->y1);
+        fputc('\n', stderr);
+    }
 }
 /* a rectangle of the screen is drawn again: boxes inside it are gone, boxes it covers in part are hidden */
 static void cover(int32_t x0, int32_t y0, int32_t x1, int32_t y1)

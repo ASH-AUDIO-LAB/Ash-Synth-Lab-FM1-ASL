@@ -16,6 +16,13 @@
 #define UI_TEST_NO_MAIN 1
 #include "ui_test.c"
 
+#if NTRK == 11
+/* Gold project workspace overlay: ui_test.c includes project.c, but the 11-track
+ * scratch allocator lives in project_gold.c. Keep the host test link identical
+ * to the dedicated track11_test target. */
+#include "../firmware/src/project_gold.c"
+#endif
+
 /* track 1 alone, LEN 16 of 1/16, GATE 64, no swing; notes 60 + i on step i where on bit i; the rest REST */
 static track_t *melody(uint32_t on)
 {
@@ -710,9 +717,32 @@ static int test_double_half(void)
     return bad;
 }
 
+/* Real-time traversal of step 64, not just storage or DOUBLE's length field.
+ * Gold runs this on track 11 so the last lane is exercised end-to-end. */
+static int step64_playback(void)
+{
+    track_t *t = &trk[NTRK - 1u];
+    int ok;
+    ui_power_on();
+    song.sel = (uint8_t)(NTRK - 1u);
+    track_defaults_steps(t);
+    motion_clear(t);
+    t->p[P_SLEN] = 64;
+    t->p[P_SDIV] = 2;
+    t->p[P_SGATE] = 64;
+    t->p[P_SSWING] = 0;
+    t->p[P_VOICE] = V_POLY;
+    song.g[G_SWING] = 0;
+    song.g[G_BPM] = 120;
+    t->step[0] = (step_t){{60}, 1, ST_NOTE, 0, 0}; /* loop marker */
+    t->step[63] = (step_t){{84}, 1, ST_NOTE, 0, 0};
+    ok = heard(t, 3u, 84u) == 7u;
+    return check("64-step playback: step 64 sounds on every pass of the last track", ok);
+}
+
 int main(void)
 {
-    int bad = conditions() + cond_locks_rolls() + cond_song() + song_stale_nudge() + cond_nudge() + cond_ui() + fill_key() + cond_store() + test_euclid() + test_double_half();
+    int bad = step64_playback() + conditions() + cond_locks_rolls() + cond_song() + song_stale_nudge() + cond_nudge() + cond_ui() + fill_key() + cond_store() + test_euclid() + test_double_half();
     printf("%s\n", bad ? "SEQ 1.5.5 TEST FAILED" : "seq 1.5.5 tests passed");
     return bad != 0;
 }

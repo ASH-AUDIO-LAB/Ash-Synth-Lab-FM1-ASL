@@ -73,6 +73,7 @@ jobs:
         env:
           JIELI_TOOLCHAIN: ${{ github.workspace }}/../.jieli/toolchain
           AC79_SDK: ${{ runner.temp }}/fw-AC79_AIoT_SDK
+          FELUCCA_TRACKS: ${{ startsWith(github.head_ref, 'asl-gold-') && '11' || '4' }}
         run: |
           export JIELI_TOOLCHAIN="$HOME/.jieli/toolchain"
           export AC79_SDK="$HOME/fw-AC79_AIoT_SDK"
@@ -90,7 +91,7 @@ jobs:
       - name: Publish installable firmware
         uses: actions/upload-artifact@v4
         with:
-          name: Felucca-FM1-fwsc
+          name: ASH-SYNTH-LAB-FM1-development-fwsc
           path: build/felucca.fwsc
           if-no-files-found: error
           retention-days: 30

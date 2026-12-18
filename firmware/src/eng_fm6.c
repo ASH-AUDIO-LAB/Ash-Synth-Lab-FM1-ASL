@@ -58,6 +58,7 @@ static struct {                                  /* the patch through the macros
 static fm6_lfo_t fm6_lfo[NTRK];
 static int32_t fm6_lfo_v[NTRK], fm6_lfo_d[NTRK]; /* this block's LFO value and delay (Q24) */
 ENG_MEM_FITS("FM6", sizeof(fm6_note_t) * FM6_POLY);
+ENG_MEM_SMALL_FITS("FM6", sizeof(fm6_note_t) * FM6_POLY);
 /* the voice bank (fm6_vbank.c; in the pool, zeroed at boot: no bank without the store) */
 static uint32_t fm6_bank_used __attribute__((section(".pool")));   /* bit k: B k+1 holds a voice */
 static int (*fm6_bank_read)(uint32_t k, uint8_t *pk) __attribute__((section(".pool")));   /* voice k -> pk, 0 = read */
@@ -344,7 +345,7 @@ static void fm6_sync(const track_t *t)
 static fm6_note_t *fm6_note_of(track_t *t, voice_t *v)
 {
     uint32_t i;
-    if (t < &trk[0] || t >= &trk[NPART])
+    if (t < &trk[0] || t >= &trk[NTRK])
         return 0;
     i = (uint32_t)(v - t->v);
     return i < FM6_POLY ? (fm6_note_t *)ENG_MEM(t - trk) + i : 0;
