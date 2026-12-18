@@ -1914,6 +1914,8 @@ static void draw_home_tracks(void)
     }
     for (c = 0; c < rows; c++)
         home_track_row(first + c, c);
+    if (rows < 4u)                                  /* erase the unused fourth row on the T9..T11 window */
+        lcd_fill(3, Y_GRAPH + (int32_t)rows * TR_PITCH - 2, TR_W, H_GRAPH - rows * TR_PITCH + 2, T_BG);
 }
 /* oscilloscope of the output, triggered on a rising zero crossing: a RAISE centre line, the trace 2 px (in silence
  * a flat line on it; MENU > SCREEN OFF keeps it from staying on the panel for hours) */
