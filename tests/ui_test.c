@@ -8254,7 +8254,7 @@ static int test_bpm_lock(void)
         if (i == 0u)
             ok &= msg_is("BPM LOCKED");
         else
-            ok &= !msg_t;
+            ok &= !ui.msg_t;
         ui.msg_t = 0;
         turn(EN_SELECT, -4);
         ok &= song.g[G_BPM] == b0;
