@@ -5,7 +5,7 @@
 #include "../engines/src/dsp.c"   /* Felucca-Engines (MIT): the shared DSP blocks */
 
 /* Engine state is shared by the engine that currently owns a track. The four-track stable build keeps
- * the original fixed regions. ASL Gold uses three large blocks and eight compact blocks, assigned on
+ * the original fixed regions. ASL Gold uses two large blocks and nine compact blocks, assigned on
  * engine changes; this keeps 11 tracks without reserving the largest engine state eleven times.
  * State is zeroed on a new owner. WHEEL's wheels and GRAIN's random numbers remain outside. */
 #if FELUCCA_ADPCM
@@ -15,8 +15,8 @@
 #endif
 #define ENG_MEM_FITS(name, size) _Static_assert((size) <= ENG_MEM_PART, name " state over ENG_MEM_PART")
 #if NTRK > NPART
-/* Eleven tracks do not each reserve the largest possible engine state. Three large slots cover
- * PHYS / GRAIN / optional ADPCM; compact slots cover DRUM, FM6 and SLICE. A track owns one block
+/* Eleven tracks do not each reserve the largest possible engine state. Two large slots cover
+ * PHYS / GRAIN / optional ADPCM; nine compact slots cover DRUM, FM6 and SLICE. A track owns one block
  * for its current engine. If no suitable block is free, the engine change is refused at block
  * boundary and the track keeps its previous engine. */
 #define ENG_MEM_SMALL 2032u
