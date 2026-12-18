@@ -1325,7 +1325,7 @@ static void fm4_load_preset(track_t *t, uint32_t k)
     int16_t p[P_COUNT];
     uint32_t i;
     load_begin(t, UNDO_SOUND);
-    panic_req |= (uint8_t)(1u << trk_index(t));
+    panic_req |= (uint16_t)(1u << trk_index(t));
     t->user = 0;
     if (t == TSEL)
         sync_reload = 1;
