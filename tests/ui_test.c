@@ -8199,9 +8199,9 @@ static int test_usb_serial(void)
     return bad;
 }
 
-/* #58 MENU > BPM LOCK: OFF by default (and in every older setting): SELECT sets the tempo on every page. ON: SELECT
- * leaves it on the pages ("BPM LOCKED" once per turn burst); HOME > CLOCK's BPM knob, GLO + SELECT (a combo: the map
- * opens, no GLO page; OCT- puts it back) and GLO's F4 TAP still set it; the menu never takes SELECT as the tempo */
+/* #58 MENU > BPM LOCK: SELECT changes tempo on HOME only (or deliberately with GLO held); away from HOME it pages
+ * the current family, never changing BPM. BPM LOCK additionally blocks HOME tempo turns; HOME > CLOCK's BPM knob,
+ * GLO + SELECT (a combo: the map opens, no GLO page; OCT- puts it back) and GLO's F4 TAP still set it. */
 static int test_bpm_lock(void)
 {
     int bad = 0, ok;
@@ -8213,7 +8213,18 @@ static int test_bpm_lock(void)
     b0 = song.g[G_BPM];
     turn(EN_SELECT, 2);
     ok = song.g[G_BPM] == b0 + 2 && !msg_is("BPM LOCKED") && str_eq(menu_flag(MI_BPMLOCK)->name[0], "OFF");
-    bad += check("#58 BPM LOCK OFF (the default): SELECT sets the tempo as before", ok);
+    bad += check("#58 BPM LOCK OFF: SELECT changes tempo on HOME", ok);
+
+    go_title("ENV");
+    b0 = song.g[G_BPM];
+    turn(EN_SELECT, 1);
+    ok = song.g[G_BPM] == b0;
+    go_title("INSERT");
+    page = ui.page;
+    turn(EN_SELECT, 1);
+    ok &= song.g[G_BPM] == b0 && ui.page != page;
+    bad += check("ASL Gold: SELECT never changes tempo off HOME and pages the current FX family", ok);
+    go_home();
 
     hold(B_HOME);
     ui.menu_sel = MI_BPMLOCK;
@@ -8230,7 +8241,7 @@ static int test_bpm_lock(void)
     press(B_HOME);
     bad += check("#58 MENU > BPM LOCK: KNOB 1 right / OCT+ ON, left / OCT- OFF; SELECT in the menu is no tempo", ok && !ui.menu);
 
-    /* ON: no tempo from SELECT on HOME and the pages; "BPM LOCKED" once per burst */
+    /* ON: HOME's tempo is locked; pages remain navigable without touching BPM. */
     ok = 1;
     for (i = 0; i < 3u; i++) {
         if (i == 1u) go_title("ENV");
@@ -8239,16 +8250,19 @@ static int test_bpm_lock(void)
         ui.msg_t = 0; fm1_ms += 1200u;
         b0 = song.g[G_BPM];
         turn(EN_SELECT, 1);
-        ok &= song.g[G_BPM] == b0 && msg_is("BPM LOCKED") && !ui.bpm_t;
+        ok &= song.g[G_BPM] == b0 && !ui.bpm_t;
+        if (i == 0u)
+            ok &= msg_is("BPM LOCKED");
+        else
+            ok &= !msg_t;
         ui.msg_t = 0;
-        turn(EN_SELECT, -4);                                          /* (the same burst: said once) */
-        ok &= song.g[G_BPM] == b0 && !ui.msg_t;
+        turn(EN_SELECT, -4);
+        ok &= song.g[G_BPM] == b0;
     }
     fm1_ms += 1200u;
     turn(EN_SELECT, 1);
-    ok &= msg_is("BPM LOCKED");                                       /* (a new burst: said again) */
-    ok &= text_w(&AF_S, "BPM LOCKED") <= 236 - 106;                   /* (fits the header's message zone) */
-    bad += check("#58 BPM LOCK ON: SELECT leaves the tempo on HOME and the pages, \"BPM LOCKED\" once per turn burst", ok);
+    ok &= !msg_is("BPM LOCKED");
+    bad += check("#58 BPM LOCK ON: tempo locked on HOME; SELECT still pages elsewhere without changing BPM", ok);
 
     /* ON: HOME > CLOCK's BPM knob (up to 1.1.5 GLO > GLOBAL's) */
     go_home(); press(B_HOME); press(B_HOME); frame();   /* (HOME > MIXER > CLOCK) */
@@ -8298,7 +8312,7 @@ static int test_bpm_lock(void)
         b0 = song.g[G_BPM];
         go_home(); frame();
         turn(EN_SELECT, 1);
-        ok &= song.g[G_BPM] == b0 + 1;
+        ok &= song.g[G_BPM] == b0 && msg_is("BPM LOCKED");
         bad += check("#58 BPM LOCK saved with the settings; settings from before it: OFF (idempotent)", ok);
     }
     ui_prefs = 0;
