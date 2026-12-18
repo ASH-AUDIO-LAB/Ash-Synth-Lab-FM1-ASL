@@ -37,6 +37,19 @@ int main(void)
                                        ENGI_FM6, ENGI_SLICE, ENGI_DRUM};
     if (NTRK != 11u) return fail("wrong compile-time track count");
     host_tracks_init();
+    {
+        const uint16_t track11 = (uint16_t)(1u << 10);
+        song.rec = track11;
+        step_record_mask = track11;
+        panic_req = track11;
+        midi_seen = track11;
+        midi_ch[0].targets = track11;
+        chain.rec = track11;
+        if (song.rec != track11 || step_record_mask != track11 || panic_req != track11 ||
+            midi_seen != track11 || midi_ch[0].targets != track11 || chain.rec != track11)
+            return fail("per-track recording, panic or MIDI masks truncate track 11");
+        song.rec = step_record_mask = panic_req = midi_seen = midi_ch[0].targets = chain.rec = 0;
+    }
     eng_mem_reset();
 
     set_engine(0, ENGI_PHYS);

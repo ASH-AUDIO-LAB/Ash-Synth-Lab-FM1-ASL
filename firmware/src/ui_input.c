@@ -592,7 +592,7 @@ static uint32_t song_leds(void)
  * SEQ + REC explicitly selects cursor entry even while playing (step_rec_toggle). */
 static int rec_tap(void)                                /* 1: the arming changed */
 {
-    uint8_t bit = (uint8_t)(1u << song.sel);
+    uint16_t bit = (uint16_t)(1u << song.sel);
     uint32_t f;
     if (chain_busy()) {
         ui_message("STOP TO RECORD");
@@ -603,7 +603,7 @@ static int rec_tap(void)                                /* 1: the arming changed
         return 0;
     }
     f = motion_guard();
-    step_record_mask &= (uint8_t)~bit;
+    step_record_mask &= (uint16_t)~bit;
     song.rec ^= bit;
     TSEL->rh_n = TSEL->rskip_n = 0;
     ui.entry_open = 0;
@@ -639,8 +639,8 @@ static void step_rec_toggle(void)
     if (chain_busy()) { ui_message("STOP SONG FIRST"); return; }
     if (fm1_in.notes || t->nheld) { ui_message("RELEASE KEYS"); return; }
     f = motion_guard();
-    step_record_mask ^= (uint8_t)bit;
-    song.rec |= (uint8_t)bit;
+    step_record_mask ^= (uint16_t)bit;
+    song.rec |= (uint16_t)bit;
     t->rh_n = t->rskip_n = 0;
     ui.entry_open = 0;
     motion_unguard(f);
