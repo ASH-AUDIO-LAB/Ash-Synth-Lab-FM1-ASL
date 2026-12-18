@@ -1842,20 +1842,21 @@ static void ui_input(void)
         presets_turn(s);
     if (!lay && (s = panel_enc(EN_ALGO)) != 0)     /* ALGORITHM: the selected track, on every page */
         track_select((uint32_t)clamp((int32_t)song.sel + (s > 0 ? 1 : -1), 0, NTRK - 1));
-    if ((s = glo ? sel : panel_enc(EN_SELECT)) != 0) {   /* SELECT knob = global tempo; */
+    if ((s = glo ? sel : panel_enc(EN_SELECT)) != 0) {
         if (!glo && sel_mode() >= SEL_MODW) {         /* MENU > SELECT MODW / VEL (1.5.6, #84): it plays */
             sel_play(sel_mode(), s);
-        } else if (!glo && sel_mode() == SEL_PAGE) {   /* MENU > SELECT PAGE (1.5.5, #188): the pages, a detent
-                                                         * each (ui.c page_turn); the tempo is GLO + SELECT, CLOCK's
-                                                         * KNOB 1 and TAP. Not while a layer's button is down or
-                                                         * letting go, LFO is held (MOMENTARY) or steps are held */
+        } else if (!glo && (sel_mode() == SEL_PAGE || !ui.home)) {
+            /* Never change tempo accidentally away from HOME: SELECT pages the current family there.
+             * GLO + SELECT remains the deliberate global-tempo gesture on every screen. */
             for (k = (uint32_t)(s > 0 ? s : -s); k && !lay && !kq && !mom_down() && !lock_held(); k--)
                 page_turn(s);
-        } else if (glo || !(ui_prefs & PREF_BPM_LOCK)) {
+        } else if (glo || ui.home) {
             song.g[G_BPM] = (int16_t)clamp(song.g[G_BPM] + accel(EN_SELECT, s, 200), GP[G_BPM].min, GP[G_BPM].max);
-            ui.bpm_t = 40;                              /* the header's BPM lights up; no message over the header */
-        } else {                                        /* MENU > BPM LOCK ON (#58): only with GLO held (and on HOME >
-                                                         * CLOCK, GLO's F4 TAP); a turn burst says so once */
+            ui.bpm_t = 40;
+        } else if (!(ui_prefs & PREF_BPM_LOCK)) {
+            song.g[G_BPM] = (int16_t)clamp(song.g[G_BPM] + accel(EN_SELECT, s, 200), GP[G_BPM].min, GP[G_BPM].max);
+            ui.bpm_t = 40;
+        } else {
             if (!lock_ms || fm1_ms - lock_ms > 1000u)
                 ui_message("BPM LOCKED");
             lock_ms = fm1_ms | 1u;
