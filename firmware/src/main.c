@@ -63,15 +63,15 @@ static void felucca_init(void)
     for (i = 0; i < NTRK; i++) {
         track_t *t = &trk[i];
         track_defaults(t);
-        set_engine_of(t, TRK_DEF[i % NPART][0]);
-        apply_preset_to(t, TRK_DEF[i % NPART][1]);    /* with its sends */
+        set_engine_of(t, i < NPART ? TRK_DEF[i][0] : TRK_DEF[0][0]);
+        apply_preset_to(t, i < NPART ? TRK_DEF[i][1] : 0u);    /* with its sends */
         t->engine = t->eng_req;
         eng_mem_claim(t);                     /* (zeros already: no note can come before) */
         track_defaults_steps(t);              /* (a sound load never touches them) */
-        if (TRK_DEF[i % NPART][2])
-            load_pat16(t, PATTERNS[TRK_DEF[i % NPART][2] - 1u].note, PATTERNS[TRK_DEF[i % NPART][2] - 1u].flags);
+        if (i < NPART && TRK_DEF[i][2])
+            load_pat16(t, PATTERNS[TRK_DEF[i][2] - 1u].note, PATTERNS[TRK_DEF[i][2] - 1u].flags);
         pat_sig[i] = steps_sig(t);            /* a default pattern, not the user's */
-        pat_last[i] = TRK_DEF[i % NPART][2];
+        pat_last[i] = i < NPART ? TRK_DEF[i][2] : 0u;
     }
     undo_depth--;
     song.sel = 0;
