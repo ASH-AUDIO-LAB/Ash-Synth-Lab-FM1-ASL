@@ -344,7 +344,7 @@ int main(void)
     boot_keys();
 #endif
 #if NTRK == 11
-    dma();                                           /* Gold's voice budget is 11, not the stable 8-voice fixture */
+    dma();                                           /* Gold's 12-voice budget differs from the stable 8-voice fixture */
 #else
     overload(); dma();
 #endif

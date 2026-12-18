@@ -8,7 +8,7 @@
 #include <stdint.h>
 
 /* ------------------------------------------------------------ sizes --- */
-#define NVOICE 8                 /* voices per part, and the budget shared by all parts */
+#define NVOICE 8                 /* voice slots per track; NVOICE_BUDGET is the global sounding cap */
 #define NPART 4                  /* legacy four-part formats and power-on sound defaults */
 #ifndef FELUCCA_TRACKS
 #define FELUCCA_TRACKS NPART     /* stable default; ASL Gold target can select 11 after resource gates */
