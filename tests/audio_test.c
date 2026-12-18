@@ -306,7 +306,7 @@ static void eleven_track_audio(void)
     for (k = 0; k < NTRK; k++) {
         host_preset(&trk[k], 0, 0);
         trk[k].p[P_LEVEL] = 127;
-        trk[k].p[P_PAN] = (int16_t)(-64 + (int32_t)(128u * k / (NTRK - 1u)));
+        trk[k].p[P_PAN] = (int16_t)(-64 + (int32_t)(127u * k / (NTRK - 1u)));
         trk_note_on(&trk[k], 48u + k, 110);
     }
     audio_block(out, 64);
@@ -316,7 +316,7 @@ static void eleven_track_audio(void)
             ok = 0;
     }
     energy = block_rms(out, 64);
-    printf("audio11: simultaneous 11-track master RMS %.1f, active voices %u/%u %s\\n",
+    printf("audio11: simultaneous 11-track master RMS %.1f, active voices %u/%u %s\n",
            energy, voices_busy(), NTRK, ok && energy >= 1.0 ? "ok" : "FAIL");
     check("eleven tracks sound simultaneously and each retains its own voice", ok && energy >= 1.0);
 }
