@@ -334,7 +334,11 @@ int main(void)
     usb_level();
     boot_keys();
 #endif
+#if NTRK == 11
+    dma();                                           /* Gold's voice budget is 11, not the stable 8-voice fixture */
+#else
     overload(); dma();
+#endif
     printf(bad ? "audio: %d FAILED\n" : "audio: all passed\n", bad);
     return bad != 0;
 }

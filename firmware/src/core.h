@@ -14,6 +14,7 @@
 #define FELUCCA_TRACKS NPART     /* stable default; ASL Gold target can select 11 after resource gates */
 #endif
 #define NTRK FELUCCA_TRACKS      /* runtime audio tracks */
+#define NVOICE_BUDGET (NTRK > NPART ? NTRK : NVOICE) /* Gold: one simultaneous voice per audio track */
 _Static_assert(NTRK >= NPART && NTRK <= 11, "runtime tracks must be 4..11");
 #define NSTEP 64
 #define HALF_FRAMES 128          /* I2S half buffer: 2.9 ms at 44.1 kHz (a key waits 0..1 half, then plays 1 half later) */
