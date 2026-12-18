@@ -1775,8 +1775,9 @@ static void draw_tracks(void)
         cv_blit((uint32_t)CARD_X(c), Y_GRAPH);
     }
 }
-/* HOME > TRACKS (1.3, Discussions #112 / #134: MENU > DISPLAY > HOME TRACKS): the four tracks as rows in the panel, one
- * under the other (29 px, 2 apart), in place of the scope; the cards above stay HOME's four (the selected track's). A row:
+/* HOME > TRACKS (1.3, Discussions #112 / #134: MENU > DISPLAY > HOME TRACKS): four rows at a time in the panel,
+ * in place of the scope. The window follows the selected track (T1..T4, T5..T8, T9..T11); the cards above stay HOME's
+ * four (the selected track's). A row:
  * the track's cushion at the left; on its first line the engine's icon and the sound's name (MENU > LARGE: the name in M,
  * no icon), a MUTE badge at its right when muted; under it the 16 steps of the page of the track's pattern that plays
  * (stopped: the selected track's cursor page, the others' first): a note a bar (accented: taller, the accent), a TIE after

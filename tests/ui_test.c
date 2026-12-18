@@ -9363,7 +9363,7 @@ static int test_fm6_ops(void)
  * still edit the selected track, ALGORITHM moves the selection, HOME's tap still goes HOME > MIXER > CLOCK > HOME;
  * MENU > LARGE: the cards as on a list page, the rows in the panel */
 static uint16_t tr_px(int32_t x, int32_t y) { return swap16(host_screen[(uint32_t)y * 240u + (uint32_t)x]); }
-static int32_t tr_y(uint32_t c) { return Y_GRAPH + (int32_t)c * TR_PITCH; }
+static int32_t tr_y(uint32_t c) { return Y_GRAPH + (int32_t)(c - (song.sel / 4u) * 4u) * TR_PITCH; }
 static int32_t tr_x(uint32_t i) { return 3 + tr_bx(i) + TR_BW / 2; }   /* a step's bar, its middle column */
 /* 1.5 (#173): the FX map's columns light / dark in turn (ui_layer.c LS_ALT): an idle cell's fill, read inside its top
  * edge, the same in columns 1 and 3 and in 2 and 4 and different between them, every row, FLAT and LINE (LINE: the
@@ -9631,6 +9631,19 @@ static int test_home_tracks(void)
               tr_px(tr_x(4), y + TR_SB - 2) == T_ACCENT && tr_px(tr_x(1), y + TR_SB - 1) == T_RAISE;
     }
     bad += check("1.3 HOME > TRACKS: DRUM hits as pads (two for two hits or more), an accented hit the accent", ok);
+
+    /* Gold: the four-row viewport follows selection through all eleven tracks. */
+    song.sel = 10;
+    ui.force = 1;
+    frame();
+    ok = tr_px(3 + 22, tr_y(8) + 1) == T_SURF &&
+         tr_px(3 + 22, tr_y(9) + 1) == T_SURF &&
+         tr_px(3 + 22, tr_y(10) + 1) == T_THEME &&
+         tr_px(3 + 22, Y_GRAPH + 3 * TR_PITCH + 1) == T_BG;
+    bad += check("ASL Gold HOME TRACKS: selected track 11 scrolls the overview to T9..T11 and clears the unused row", ok);
+    song.sel = 1;
+    ui.force = 1;
+    frame();
 
     t = &trk[2];                                        /* T3 muted: the MUTE badge, its steps DIM, no meter */
     for (i = 0; i < NSTEP; i++) step_clear(&t->step[i]);
