@@ -64,7 +64,7 @@ static void felucca_init(void)
         track_t *t = &trk[i];
         track_defaults(t);
         set_engine_of(t, TRK_DEF[i % NPART][0]);
-        apply_preset_to(t, TRK_DEF[i][1]);    /* with its sends */
+        apply_preset_to(t, TRK_DEF[i % NPART][1]);    /* with its sends */
         t->engine = t->eng_req;
         eng_mem_claim(t);                     /* (zeros already: no note can come before) */
         track_defaults_steps(t);              /* (a sound load never touches them) */
