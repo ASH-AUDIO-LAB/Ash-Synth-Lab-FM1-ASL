@@ -195,14 +195,14 @@ static void ui_power_on(void)
     for (i = 0; i < NTRK; i++) {
         track_t *t = &trk[i];
         track_defaults(t);
-        set_engine_of(t, TRK_DEF[i % NPART][0]);
-        apply_preset_to(t, TRK_DEF[i % NPART][1]);
+        set_engine_of(t, i < NPART ? TRK_DEF[i][0] : TRK_DEF[0][0]);
+        apply_preset_to(t, i < NPART ? TRK_DEF[i][1] : 0u);
         t->engine = t->eng_req;
         track_defaults_steps(t);
-        if (TRK_DEF[i % NPART][2])
-            load_pat16(t, PATTERNS[TRK_DEF[i % NPART][2] - 1u].note, PATTERNS[TRK_DEF[i % NPART][2] - 1u].flags);
+        if (i < NPART && TRK_DEF[i][2])
+            load_pat16(t, PATTERNS[TRK_DEF[i][2] - 1u].note, PATTERNS[TRK_DEF[i][2] - 1u].flags);
         pat_sig[i] = steps_sig(t);
-        pat_last[i] = TRK_DEF[i % NPART][2];
+        pat_last[i] = i < NPART ? TRK_DEF[i][2] : 0u;
     }
     undo_depth--;
     song.sel = 0;
