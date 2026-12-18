@@ -303,6 +303,12 @@ static void eleven_track_audio(void)
     }
     check("all eleven independent track outputs reach the master bus", ok);
 
+    perf_solo = 1u << (NTRK - 1u);
+    audio_block(out, 64);
+    ok = (pf.act & PF_MUTE) == ((((1u << NTRK) - 1u) & ~(1u << (NTRK - 1u))) << PF_M1);
+    check("solo on track 11 mutes the other ten tracks", ok);
+    perf_solo = 0u;
+
     /* The requirement is eleven simultaneous internal audio tracks, not eleven tracks
      * tested one at a time. Give every track a distinct note and verify every renderer
      * contributes to the same master block without stealing another track's voice. */
