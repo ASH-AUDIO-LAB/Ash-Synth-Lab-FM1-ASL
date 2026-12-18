@@ -734,7 +734,7 @@ static int step64_playback(void)
     t->p[P_VOICE] = V_POLY;
     song.g[G_SWING] = 0;
     song.g[G_BPM] = 120;
-    t->step[0] = (step_t){{60}, 1, ST_NOTE, 0, 0};
+    t->step[0] = (step_t){{60}, 1, ST_NOTE, 0, 0}; /* loop marker */
     t->step[63] = (step_t){{84}, 1, ST_NOTE, 0, 0};
     ok = heard(t, 3u, 84u) == 7u;
     return check("64-step playback: step 64 sounds on every pass of the last track", ok);
