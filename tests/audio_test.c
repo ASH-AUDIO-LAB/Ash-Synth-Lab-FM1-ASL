@@ -297,6 +297,28 @@ static void eleven_track_audio(void)
         printf("audio11: track %2u -> master RMS %.1f %s\n", k + 1u, energy, energy >= 1.0 ? "ok" : "FAIL");
     }
     check("all eleven independent track outputs reach the master bus", ok);
+
+    /* The requirement is eleven simultaneous internal audio tracks, not eleven tracks
+     * tested one at a time. Give every track a distinct note and verify every renderer
+     * contributes to the same master block without stealing another track's voice. */
+    fresh();
+    song.master_q12 = 4096;
+    for (k = 0; k < NTRK; k++) {
+        host_preset(&trk[k], 0, 0);
+        trk[k].p[P_LEVEL] = 127;
+        trk[k].p[P_PAN] = (int16_t)(-64 + (int32_t)(128u * k / (NTRK - 1u)));
+        trk_note_on(&trk[k], 48u + k, 110);
+    }
+    audio_block(out, 64);
+    ok = voices_busy() == NTRK;
+    for (k = 0; k < NTRK; k++) {
+        if (!trk[k].peak || !held(&trk[k], 48u + k))
+            ok = 0;
+    }
+    energy = block_rms(out, 64);
+    printf("audio11: simultaneous 11-track master RMS %.1f, active voices %u/%u %s\\n",
+           energy, voices_busy(), NTRK, ok && energy >= 1.0 ? "ok" : "FAIL");
+    check("eleven tracks sound simultaneously and each retains its own voice", ok && energy >= 1.0);
 }
 #endif
 
