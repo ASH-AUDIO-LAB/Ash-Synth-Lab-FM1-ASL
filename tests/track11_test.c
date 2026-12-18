@@ -95,6 +95,12 @@ int main(void)
             a.chain.row[0].slot[t] = 0u;
             a.t[t].engine = 0u; a.t[t].preset = (uint8_t)t;
             for (k = 0; k < P_COUNT; k++) a.t[t].p[k] = param_desc_of(0, k)->def;
+            /* FUNB must retain per-track INSERT state, not just the legacy four-track FUN10 fields. */
+            a.t[t].p[P_ITYPE] = IT_FOLD;
+            a.t[t].p[P_IA] = (int16_t)(t * 7u);
+            a.t[t].p[P_IB] = (int16_t)(127u - t);
+            a.t[t].p[P_IC] = (int16_t)(40u + t);
+            a.t[t].p[P_IMIX] = (int16_t)(64u + t);
             for (k = 0; k < NSTEP; k++) a.t[t].step[k].time = ST_REST;
             memcpy(a.fm6[t], FM6_INIT, FM6_PACKED);
             a.mch[t] = 0u;
@@ -104,9 +110,15 @@ int main(void)
         a.motion.event[0] = (motion_event_t){703u, P_LEVEL, 88};
         memcpy(a.name, "ASH GOLD 11", 11u);
         if (!proj_gold_pack(&wa, &a) || !proj_gold_to_runtime(&runtime, &a) ||
-            !proj_gold_from_runtime(&b, &runtime) || !proj_gold_pack(&wb, &b) ||
-            memcmp(wa.raw, wb.raw, PROJ_GOLD_MAX_SIZE))
-            return fail("FUNB model/runtime bridge lost track 11, step 64 or automation");
+            !proj_gold_from_runtime(&b, &runtime))
+            return fail("FUNB model/runtime bridge rejected the eleven-track project");
+        for (t = 0; t < NTRK; t++)
+            if (b.t[t].p[P_ITYPE] != IT_FOLD || b.t[t].p[P_IA] != (int16_t)(t * 7u) ||
+                b.t[t].p[P_IB] != (int16_t)(127u - t) || b.t[t].p[P_IC] != (int16_t)(40u + t) ||
+                b.t[t].p[P_IMIX] != (int16_t)(64u + t))
+                return fail("FUNB lost an independent track INSERT parameter");
+        if (!proj_gold_pack(&wb, &b) || memcmp(wa.raw, wb.raw, PROJ_GOLD_MAX_SIZE))
+            return fail("FUNB round trip lost track 11, step 64, automation or per-track INSERT state");
         if (!proj_gold_import_runtime(proj_scratch_ptr(), wa.raw, PROJ_GOLD_MAX_SIZE) ||
             !proj_gold_export_runtime(wb.raw, proj_scratch_ptr()) ||
             memcmp(wa.raw, wb.raw, PROJ_GOLD_MAX_SIZE))
