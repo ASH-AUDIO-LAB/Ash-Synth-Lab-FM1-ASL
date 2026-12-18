@@ -369,8 +369,6 @@ static void test_motion(void)
 /* ------------------------------------------------------------------ 4 --- */
 static void test_stored(void)
 {
-    static project_t a, b;
-    static project_store_t st;
     up_rec_t r;
     int16_t v[P_COUNT], def[P_COUNT];
     uint32_t i, k;
@@ -381,6 +379,8 @@ static void test_stored(void)
     motion_set_event(&trk[1], 3, P_IMIX, 77);
     motion_set_lock(&trk[2], 5, P_IA, 9);
 #if NTRK == NPART
+    static project_t a, b;
+    static project_store_t st;
     /* FUN10 is a frozen four-track format. Gold uses FUNB and is round-tripped by track11_test.c. */
     project_capture(&a);
     ok = proj_pack(&st, &a) && st.raw[66] == P_COUNT && P_COUNT == 114u && proj_import(&b, &st, sizeof st) &&
