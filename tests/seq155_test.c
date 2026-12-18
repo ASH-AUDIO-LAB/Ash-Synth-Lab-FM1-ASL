@@ -16,6 +16,13 @@
 #define UI_TEST_NO_MAIN 1
 #include "ui_test.c"
 
+#if NTRK == 11
+/* Gold project workspace overlay: ui_test.c includes project.c, but the 11-track
+ * scratch allocator lives in project_gold.c. Keep the host test link identical
+ * to the dedicated track11_test target. */
+#include "../firmware/src/project_gold.c"
+#endif
+
 /* track 1 alone, LEN 16 of 1/16, GATE 64, no swing; notes 60 + i on step i where on bit i; the rest REST */
 static track_t *melody(uint32_t on)
 {
