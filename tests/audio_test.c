@@ -280,9 +280,9 @@ static void eleven_track_audio(void)
 {
     uint32_t k, i;
     int32_t out[2 * 64];
+    double energy;
     int ok = 1;
     for (k = 0; k < NTRK; k++) {
-        double energy;
         fresh();
         song.master_q12 = 2048;             /* mix_block applies the master gain */
         for (i = 0; i < NTRK; i++) {
