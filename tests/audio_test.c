@@ -316,6 +316,7 @@ static void eleven_track_audio(void)
     song.master_q12 = 4096;
     for (k = 0; k < NTRK; k++) {
         host_preset(&trk[k], 0, 0);
+        trk[k].p[P_VOICE] = V_POLY;     /* the extra Gold headroom is a real poly voice, not a MONO retrigger */
         trk[k].p[P_LEVEL] = 127;
         trk[k].p[P_PAN] = (int16_t)(-64 + (int32_t)(127u * k / (NTRK - 1u)));
         trk_note_on(&trk[k], 48u + k, 110);
