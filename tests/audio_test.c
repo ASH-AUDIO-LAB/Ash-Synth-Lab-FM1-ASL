@@ -319,6 +319,15 @@ static void eleven_track_audio(void)
     printf("audio11: simultaneous 11-track master RMS %.1f, active voices %u/%u %s\n",
            energy, voices_busy(), NTRK, ok && energy >= 1.0 ? "ok" : "FAIL");
     check("eleven tracks sound simultaneously and each retains its own voice", ok && energy >= 1.0);
+
+    /* One extra poly voice is available beyond the eleven protected track leads.
+     * A thirteenth note must reclaim that extra, never silence a track's only note. */
+    trk_note_on(&trk[0], 80, 110);
+    ok = voices_busy() == NVOICE_BUDGET && held(&trk[0], 80u) != 0;
+    trk_note_on(&trk[1], 81, 110);
+    ok &= voices_busy() == NVOICE_BUDGET && held(&trk[1], 81u) != 0 &&
+          held(&trk[0], 48u) != 0 && held(&trk[1], 49u) != 0;
+    check("voice stealing preserves every track's lead and reclaims extra poly notes at the Gold cap", ok);
 }
 #endif
 

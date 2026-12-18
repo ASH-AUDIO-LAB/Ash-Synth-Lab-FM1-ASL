@@ -123,7 +123,7 @@ static uint32_t trk_vmode(const track_t *t)
 
 /* ------------------------------------------------- the shared voice budget --- */
 /* NVOICE_BUDGET is the global sounding-voice cap. Gold raises it to at least
- * NTRK, so every independent audio track can hold one sounding voice. Per-track
+ * NTRK + 1, so every independent audio track can hold one voice plus one poly headroom. Per-track
  * slots remain NVOICE: this changes the global budget without multiplying track RAM. */
 static uint32_t voices_busy(void)                       /* sounding voices of all tracks (not the fading ones) */
 {
