@@ -185,8 +185,9 @@ static void upf_boot(void)                       /* up_boot, after the user pres
         return;
     upf_empty();
     if (flash_ok && st_current(OBJ_FM6BANK, &h) >= 0 && h.len == sizeof(fm6_bank_t) &&
+        st_load(OBJ_FM6BANK, st_buf, sizeof(fm6_bank_t)) == (int)sizeof(fm6_bank_t) &&
         fm6_bank_valid((const fm6_bank_t *)st_buf)) {
-        upf_migrate((const fm6_bank_t *)st_buf);   /* (st_buf holds the bank until upf_save) */
+        upf_migrate((const fm6_bank_t *)st_buf);
         upf_save();
     }
 #else
