@@ -120,7 +120,8 @@ static const int16_t PF_SVF[64][3] = {
 static struct {
     uint32_t ph, P, split;             /* samples since play; the 1/16; this block: where a 1/16 starts */
     uint32_t act, act0;                /* running after / before split */
-    uint8_t busy, sync, mute;          /* sync: a 1/16 starts with the next block; mute: tracks to ramp */
+    uint8_t busy, sync;
+    uint16_t mute;                     /* sync: a 1/16 starts with the next block; 11 track mute bits */
     /* the buffer */
     uint8_t mode, src, next, rev;      /* BM_*, the effect it plays (PF_N none), one waiting for the fade, REVERSE */
     uint8_t state, odd, xrev;          /* LOOP: 0 recording, 1 playing; the sample of a pair; the old loop's */
@@ -146,7 +147,12 @@ static struct {
     int32_t fw, pw;                    /* their shares, Q15 */
     uint32_t fwp, fn;                  /* FLANGER: the frame written next; frames written since it started */
     int32_t px[2][PH_ST], py[2][PH_ST], pfb[2];   /* PHASER: each stage's last input and output, L and R; the fed back */
-} pf = {.src = PF_N, .next = PF_N, .lc = PF_TOP, .mg = {32768, 32768, 32768, 32768}};
+} pf = {.src = PF_N, .next = PF_N, .lc = PF_TOP,
+       .mg = {32768, 32768, 32768, 32768
+#if NTRK == 11
+              ,32768, 32768, 32768, 32768, 32768, 32768, 32768
+#endif
+       }};
 
 static int16_t fl_buf[FL_LEN][2];      /* FLANGER's line: L R, at half the level (headroom) */
 
@@ -367,7 +373,7 @@ static __attribute__((noinline)) int perf_begin(uint32_t n)
     pf.mute = 0;
     for (k = 0; k < NTRK; k++)
         if (((held >> (PF_M1 + k)) & 1u) || pf.mg[k] != 32768)
-            pf.mute |= (uint8_t)(1u << k);
+            pf.mute |= (uint16_t)(1u << k);
     pf.busy = 1;
     return 1;
 }

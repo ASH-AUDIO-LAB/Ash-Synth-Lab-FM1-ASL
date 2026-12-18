@@ -282,6 +282,11 @@ static void eleven_track_audio(void)
     int32_t out[2 * 64];
     double energy;
     int ok = 1;
+    for (k = 0; k < NTRK; k++)
+        if (pf.mg[k] != 32768)
+            ok = 0;
+    check("all eleven track mute ramps initialise fully open", ok);
+    ok = 1;
     for (k = 0; k < NTRK; k++) {
         fresh();
         song.master_q12 = 2048;             /* mix_block applies the master gain */
