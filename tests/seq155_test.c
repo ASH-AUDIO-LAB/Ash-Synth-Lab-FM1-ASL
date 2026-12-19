@@ -742,7 +742,20 @@ static int step64_playback(void)
 
 int main(void)
 {
-    int bad = step64_playback() + conditions() + cond_locks_rolls() + cond_song() + song_stale_nudge() + cond_nudge() + cond_ui() + fill_key() + cond_store() + test_euclid() + test_double_half();
-    printf("%s\n", bad ? "SEQ 1.5.5 TEST FAILED" : "seq 1.5.5 tests passed");
+    int bad = 0;
+#define GOLD_TEST(fn) do { fprintf(stderr, "SEQ155 BEGIN %s NTRK=%u\\n", #fn, (unsigned)NTRK); bad += fn(); fprintf(stderr, "SEQ155 END %s bad=%d\\n", #fn, bad); } while (0)
+    GOLD_TEST(step64_playback);
+    GOLD_TEST(conditions);
+    GOLD_TEST(cond_locks_rolls);
+    GOLD_TEST(cond_song);
+    GOLD_TEST(song_stale_nudge);
+    GOLD_TEST(cond_nudge);
+    GOLD_TEST(cond_ui);
+    GOLD_TEST(fill_key);
+    GOLD_TEST(cond_store);
+    GOLD_TEST(test_euclid);
+    GOLD_TEST(test_double_half);
+#undef GOLD_TEST
+    printf("%s\\n", bad ? "SEQ 1.5.5 TEST FAILED" : "seq 1.5.5 tests passed");
     return bad != 0;
 }
