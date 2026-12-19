@@ -18,10 +18,24 @@ jobs:
   build:
     runs-on: ubuntu-24.04
     steps:
-      - name: Check out source and pinned submodules
+      - name: Check out source
         uses: actions/checkout@v4
-        with:
-          submodules: recursive
+
+      - name: Fetch pinned submodules (retry transient network failures)
+        shell: bash
+        run: |
+          set -euo pipefail
+          for attempt in 1 2 3 4; do
+            echo "Fetching pinned firmware submodules (attempt $attempt/4)"
+            if git -c http.lowSpeedLimit=1000 -c http.lowSpeedTime=90 submodule update --init --force --depth=1 --recursive; then
+              break
+            fi
+            if [ "$attempt" -eq 4 ]; then
+              echo "::error::Could not fetch the pinned firmware submodules after 4 attempts."
+              exit 1
+            fi
+            sleep "$((attempt * 15))"
+          done
 
       - name: Set up Python
         uses: actions/setup-python@v5
