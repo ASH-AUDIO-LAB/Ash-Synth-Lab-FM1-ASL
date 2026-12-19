@@ -186,6 +186,9 @@ static void ui_power_on(void)
     memset(&undo, 0, sizeof undo);
     fop_op = fop_stg = 0;                         /* (FM6's operator pages: OP 1, stage 1, as at power-on) */
     memset(pat_last, 0, sizeof pat_last);
+#if NTRK > NPART
+    eng_mem_reset();                              /* mirror production's Gold engine pool setup */
+#endif
     memset(pat_from, 0, sizeof pat_from);                /* (the header's slot letter: none) */
     memset(proj_slot, 0, sizeof proj_slot);
     memset(up_bank, 0, sizeof up_bank);
@@ -198,6 +201,10 @@ static void ui_power_on(void)
         set_engine_of(t, i < NPART ? TRK_DEF[i][0] : TRK_DEF[0][0]);
         apply_preset_to(t, i < NPART ? TRK_DEF[i][1] : 0u);
         t->engine = t->eng_req;
+#if NTRK > NPART
+        if (!eng_mem_claim(t))
+            abort();                              /* every Gold track must own its compact engine state */
+#endif
         track_defaults_steps(t);
         if (i < NPART && TRK_DEF[i][2])
             load_pat16(t, PATTERNS[TRK_DEF[i][2] - 1u].note, PATTERNS[TRK_DEF[i][2] - 1u].flags);
