@@ -289,7 +289,7 @@ static void scr_wake_now(void)                         /* main.c: the crash scre
     scrn.st = SCR_ON;
     scrn.idle = fm1_ms;
 }
-static uint8_t mf_seen;          /* 1.5.5 (#208): the MIDI IN notes of this pass (seq.c midi_seen, taken at every pass's
+static uint16_t mf_seen;          /* 1.5.5 (#208): the MIDI IN notes of this pass (seq.c midi_seen, taken at every pass's
                                   * start: ui_input.c midi_take), bit per track; AUTO SELECT's (midi_follow) */
 /* ui_input, every pass: 1 = the pass is swallowed (the screen dark or waking, or the wake gesture going on) */
 static int scr_input(uint32_t pressed, uint32_t notes)
@@ -1102,7 +1102,7 @@ static void undo_swap(void)
     fm1_irq_off();                                /* the audio ISR must not see half a sound */
     if (undo.what & UNDO_SOUND) {
         uint8_t e = t->eng_req, pr = t->preset, u = t->user;
-        panic_req |= (uint8_t)(1u << trk_index(t));
+        panic_req |= (uint16_t)(1u << trk_index(t));
         t->eng_req = undo.eng;
         t->preset = undo.preset;
         t->user = undo.user;
@@ -1325,7 +1325,7 @@ static void fm4_load_preset(track_t *t, uint32_t k)
     int16_t p[P_COUNT];
     uint32_t i;
     load_begin(t, UNDO_SOUND);
-    panic_req |= (uint8_t)(1u << trk_index(t));
+    panic_req |= (uint16_t)(1u << trk_index(t));
     t->user = 0;
     if (t == TSEL)
         sync_reload = 1;
@@ -1356,7 +1356,7 @@ static void apply_preset_to(track_t *t, uint32_t pi)
         return;                                       /* (core.h drum_from_perc) */
     }
     load_begin(t, UNDO_SOUND);
-    panic_req |= (uint8_t)(1u << trk_index(t));       /* MONO/POLY may change: release what sounds */
+    panic_req |= (uint16_t)(1u << trk_index(t));       /* MONO/POLY may change: release what sounds */
     t->user = 0;
     if (t == TSEL)
         sync_reload = 1;

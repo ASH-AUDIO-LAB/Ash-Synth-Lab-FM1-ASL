@@ -50,7 +50,7 @@ static void fresh(void)
     memset(&song, 0, sizeof song);
     memset(&chain, 0, sizeof chain);
     host_tracks_init();
-    for (p = 0; p < NPART; p++) host_preset(&trk[p], 0, 0);
+    for (p = 0; p < NTRK; p++) host_preset(&trk[p], 0, 0);
     memset(&felucca_dbg, 0, sizeof felucca_dbg);
     audio_cpu_rem = audio_halves = audio_max_us = 0;
     shed_req = 0; shed_count = 0; shed_over = 0;
@@ -275,12 +275,91 @@ static void boot_keys(void)
           ref > 100.0 && fabs(quiet - ref) < 1e-9 && silent == 0.0);
 }
 
+#if NTRK == 11
+static void eleven_track_audio(void)
+{
+    uint32_t k, i;
+    int32_t out[2 * 64];
+    double energy;
+    int ok = 1;
+    for (k = 0; k < NTRK; k++)
+        if (pf.mg[k] != 32768)
+            ok = 0;
+    check("all eleven track mute ramps initialise fully open", ok);
+    ok = 1;
+    for (k = 0; k < NTRK; k++) {
+        fresh();
+        song.master_q12 = 2048;             /* mix_block applies the master gain */
+        for (i = 0; i < NTRK; i++) {
+            host_preset(&trk[i], 0, 0);
+            trk[i].p[P_LEVEL] = 127;
+            trk[i].p[P_PAN] = 64;
+        }
+        trk_note_on(&trk[k], 60u + (k % 12u), 110);
+        audio_block(out, 64);
+        energy = block_rms(out, 64);
+        if (energy < 1.0) ok = 0;
+        printf("audio11: track %2u -> master RMS %.1f %s\n", k + 1u, energy, energy >= 1.0 ? "ok" : "FAIL");
+    }
+    check("all eleven independent track outputs reach the master bus", ok);
+
+    perf_solo = 1u << (NTRK - 1u);
+    audio_block(out, 64);
+    ok = (pf.act & PF_MUTE) == ((((1u << NTRK) - 1u) & ~(1u << (NTRK - 1u))) << PF_M1);
+    check("solo on track 11 mutes the other ten tracks", ok);
+    perf_solo = 0u;
+
+    /* The requirement is eleven simultaneous internal audio tracks, not eleven tracks
+     * tested one at a time. Give every track a distinct note and verify every renderer
+     * contributes to the same master block without stealing another track's voice. */
+    fresh();
+    song.master_q12 = 4096;
+    for (k = 0; k < NTRK; k++) {
+        host_preset(&trk[k], 0, 0);
+        trk[k].p[P_VOICE] = V_POLY;     /* the extra Gold headroom is a real poly voice, not a MONO retrigger */
+        trk[k].p[P_LEVEL] = 127;
+        trk[k].p[P_PAN] = (int16_t)(-64 + (int32_t)(127u * k / (NTRK - 1u)));
+        trk_note_on(&trk[k], 48u + k, 110);
+    }
+    audio_block(out, 64);
+    ok = voices_busy() == NTRK;
+    for (k = 0; k < NTRK; k++) {
+        if (!trk[k].peak || !held(&trk[k], 48u + k))
+            ok = 0;
+    }
+    energy = block_rms(out, 64);
+    printf("audio11: simultaneous 11-track master RMS %.1f, active voices %u/%u %s\n",
+           energy, voices_busy(), NTRK, ok && energy >= 1.0 ? "ok" : "FAIL");
+    check("eleven tracks sound simultaneously and each retains its own voice", ok && energy >= 1.0);
+
+    /* One extra poly voice is available beyond the eleven protected track leads.
+     * A thirteenth note must reclaim that extra, never silence a track's only note. */
+    trk_note_on(&trk[0], 80, 110);
+    ok = voices_busy() == NVOICE_BUDGET && held(&trk[0], 80u) != 0;
+    trk_note_on(&trk[1], 81, 110);
+    ok &= voices_busy() == NVOICE_BUDGET && held(&trk[1], 81u) != 0 &&
+          held(&trk[0], 48u) != 0 && held(&trk[1], 49u) != 0;
+    check("voice stealing preserves every track's lead and reclaims extra poly notes at the Gold cap", ok);
+}
+#endif
+
 int main(void)
 {
     setvbuf(stdout, NULL, _IONBF, 0);
+#if NTRK == 11
+    /* The USB and boot-pot assertions below are four-track baseline fixtures:
+     * their simulated keyboard and mix assumptions are intentionally unchanged.
+     * Gold's dedicated check verifies each of its eleven audio paths separately. */
+    eleven_track_audio();
+#else
     usb_level();
     boot_keys();
+#endif
+#if NTRK == 11
+    dma();                                           /* Gold's 12-voice budget differs from the stable 8-voice fixture */
+#else
     overload(); dma();
+#endif
     printf(bad ? "audio: %d FAILED\n" : "audio: all passed\n", bad);
     return bad != 0;
 }

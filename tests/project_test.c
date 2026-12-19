@@ -22,6 +22,7 @@
 #undef main
 #define PROJ_HOST 1                             /* (trk_def_engine: engines.c, through hostsim.c) */
 #include "../firmware/src/project.c"
+#include "../firmware/src/project_gold.c"
 #include "old_pack.h"                         /* (FUN9 / FUN8 / FUN7 as firmware before 1.2 wrote them) */
 
 static int check(const char *what, int ok)
@@ -155,6 +156,53 @@ static int track_v3_ok(const proj_trk_t *n, const proj_trk_v3_t *o, uint32_t t)
     return ok;
 }
 
+static int gold_codec_test(void)
+{
+    static proj_gold_project_t a, b;
+    static proj_gold_store_t wire;
+    static project_t runtime;
+    uint32_t t, k;
+    memset(&a, 0, sizeof a);
+    for (k = 0; k < G_COUNT; k++) a.g[k] = GP[k].def;
+    a.sel = 10u; a.parts = PROJ_GOLD_MAX_TRACKS; a.phys = PROJ_PHYS;
+    a.chain.count = 1u;
+    a.chain.row[0].repeat = 2u;
+    for (t = 0; t < PROJ_GOLD_MAX_TRACKS; t++) {
+        uint8_t e = (uint8_t)(t % 8u);
+        a.chain.row[0].slot[t] = (uint8_t)(t % 4u);
+        a.t[t].engine = e;
+        a.t[t].preset = (uint8_t)t;
+        for (k = 0; k < P_COUNT; k++) a.t[t].p[k] = param_desc_of(e, k)->def;
+        for (k = 0; k < NSTEP; k++) a.t[t].step[k].time = ST_REST;
+        memcpy(a.fm6[t], FM6_INIT, FM6_PACKED);
+        a.mch[t] = (uint8_t)t;
+    }
+    a.t[10].step[63] = (step_t){{72, 0, 0, 0}, 1, ST_NOTE, SF_ACCENT, 111, 0, 0};
+    step_set_ratchet(&a.t[10].step[63], 3u);
+    step_set_nudge(&a.t[10].step[63], -4);
+    a.motion.count = 2u;
+    a.motion.on = (uint16_t)((1u << 0) | (1u << 10));
+    a.motion.event[0] = (proj_gold_motion_event_t){703u, P_LEVEL, 88};
+    a.motion.event[1] = (proj_gold_motion_event_t){0u, P_REV, 32};
+    memcpy(a.name, "ASH GOLD", 8u);
+    if (!proj_gold_pack(&wire, &a) || !proj_gold_unpack(&b, wire.raw, sizeof wire.raw))
+        return check("FUNB: eleven tracks pack and unpack", 0);
+    if (memcmp(a.g, b.g, sizeof a.g) || a.sel != b.sel || a.parts != b.parts ||
+        memcmp(a.t, b.t, sizeof a.t) || memcmp(&a.chain, &b.chain, sizeof a.chain) ||
+        memcmp(&a.motion, &b.motion, sizeof a.motion) || memcmp(a.fm6, b.fm6, sizeof a.fm6) ||
+        memcmp(a.mch, b.mch, sizeof a.mch) || memcmp(a.name, b.name, sizeof a.name))
+        return check("FUNB: eleven tracks, track 11 step 64, song chain, MIDI, FM6 and motion round-trip", 0);
+    if (NTRK != PROJ_GOLD_MAX_TRACKS && proj_gold_to_runtime(&runtime, &b))
+        return check("FUNB: four-track firmware refuses to truncate an eleven-track project", 0);
+    wire.raw[PROJ_GOLD_MOTION_OFF + 4u] ^= 1u;
+    if (proj_gold_unpack(&b, wire.raw, sizeof wire.raw))
+        return check("FUNB: damaged motion payload rejected by checksum", 0);
+    a.motion.event[0].place = PROJ_GOLD_MAX_TRACKS * NSTEP;
+    if (proj_gold_pack(&wire, &a))
+        return check("FUNB: out-of-range track 12 motion address refused", 0);
+    return check("FUNB: 11-track / 64-step round-trip, 11-bit motion, corruption and no-truncation checks", 1);
+}
+
 int main(void)
 {
     static project_v4_t v4;
@@ -179,6 +227,9 @@ int main(void)
                  P_COUNT == PROJ_NP_V3 + 57u && PROJ_NP_V3 == PROJ_NP_V2 + 4u);
     bad += check("FUN10 fits one flash object, the retained cache in NOINIT", sizeof(project_store_t) <= 4096u - 256u &&
                  sizeof(project_store_t) == 3840u && 0xC8u + 4u * sizeof(project_store_t) <= 0x3D50u);
+    bad += check("FUNB: eleven-track payload fits the expanded A/B flash allocation",
+                 PROJ_GOLD_MAX_SIZE <= ST_PROJECT_PAYLOAD_MAX && PROJ_GOLD_MAX_SIZE == PROJ_GOLD_SUM_OFF + 4u);
+    bad += gold_codec_test();
 
     /* format 2, as written before the SLICER */
     memset(&v2, 0, sizeof v2);
@@ -420,7 +471,7 @@ int main(void)
         uint32_t i, zero = 1;
         bad += check("FUN10 name at the end of the reserved tail, the FM6 patches before it, after the data (4 spare)",
                      PROJ_NAME_OFF == 3824u && PROJ_FM6_OFF == 3312u && 68u + NTRK * (P_COUNT + 2u + NSTEP * 9u) +
-                     sizeof(chain_config_t) + sizeof(motion_store_t) + 4u == PROJ_FM6_OFF);
+                     sizeof(proj_chain_v10_t) + sizeof(proj_motion_v10_t) + 4u == PROJ_FM6_OFF);
         memset(&a, 0, sizeof a);
         a.magic = PROJ_MAGIC; a.size = sizeof a; a.parts = NPART; a.phys = PROJ_PHYS;
         chain_defaults(&a.chain);

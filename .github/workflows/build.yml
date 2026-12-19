@@ -18,10 +18,24 @@ jobs:
   build:
     runs-on: ubuntu-24.04
     steps:
-      - name: Check out source and pinned submodules
+      - name: Check out source
         uses: actions/checkout@v4
-        with:
-          submodules: recursive
+
+      - name: Fetch pinned submodules (retry transient network failures)
+        shell: bash
+        run: |
+          set -euo pipefail
+          for attempt in 1 2 3 4; do
+            echo "Fetching pinned firmware submodules (attempt $attempt/4)"
+            if git -c http.lowSpeedLimit=1000 -c http.lowSpeedTime=90 submodule update --init --force --depth=1 --recursive; then
+              break
+            fi
+            if [ "$attempt" -eq 4 ]; then
+              echo "::error::Could not fetch the pinned firmware submodules after 4 attempts."
+              exit 1
+            fi
+            sleep "$((attempt * 15))"
+          done
 
       - name: Set up Python
         uses: actions/setup-python@v5
@@ -73,6 +87,7 @@ jobs:
         env:
           JIELI_TOOLCHAIN: ${{ github.workspace }}/../.jieli/toolchain
           AC79_SDK: ${{ runner.temp }}/fw-AC79_AIoT_SDK
+          FELUCCA_TRACKS: ${{ startsWith(github.head_ref, 'asl-gold-') && '11' || '4' }}
         run: |
           export JIELI_TOOLCHAIN="$HOME/.jieli/toolchain"
           export AC79_SDK="$HOME/fw-AC79_AIoT_SDK"
@@ -90,7 +105,7 @@ jobs:
       - name: Publish installable firmware
         uses: actions/upload-artifact@v4
         with:
-          name: Felucca-FM1-fwsc
+          name: ASH-SYNTH-LAB-FM1-development-fwsc
           path: build/felucca.fwsc
           if-no-files-found: error
           retention-days: 30

@@ -3,8 +3,8 @@
 /* Voice allocation, envelopes, LFO and per-track rendering.
  * Runs in the audio ISR.
  *
- * Each synth part has its own NVOICE voices (so MONO / LEGATO / UNISON keep using
- * v[0..]), but only NVOICE of all the parts' voices sound at once: a part that starts
+ * Each synth part has its own NVOICE voice slots (so MONO / LEGATO / UNISON keep using
+ * v[0..]); NVOICE_BUDGET voices across all tracks may sound at once: a part that starts
  * a voice while the budget is full takes one from any part (voice_victim): the oldest
  * released voice, else the oldest extra UNISON voice, else the oldest held voice of a
  * POLY part that is not its lowest note. A voice taken from another part fades out
@@ -122,10 +122,13 @@ static uint32_t trk_vmode(const track_t *t)
 }
 
 /* ------------------------------------------------- the shared voice budget --- */
-static uint32_t voices_busy(void)                       /* sounding voices of all parts (not the fading ones) */
+/* NVOICE_BUDGET is the global sounding-voice cap. Gold raises it to at least
+ * NTRK + 1, so every independent audio track can hold one voice plus one poly headroom. Per-track
+ * slots remain NVOICE: this changes the global budget without multiplying track RAM. */
+static uint32_t voices_busy(void)                       /* sounding voices of all tracks (not the fading ones) */
 {
     uint32_t p, i, n = 0;
-    for (p = 0; p < NPART; p++)
+    for (p = 0; p < NTRK; p++)
         for (i = 0; i < NVOICE; i++)
             n += trk[p].v[i].active && trk[p].v[i].stage != 4u;
     return n;
@@ -146,7 +149,7 @@ static uint32_t lowest_held(const track_t *t)           /* index of the lowest h
 static uint32_t voice_victim(const track_t *self, int soft, track_t **pp)
 {
     uint32_t p, i, best = NVOICE, cat = 4;
-    for (p = 0; p < NPART; p++) {
+    for (p = 0; p < NTRK; p++) {
         track_t *t = &trk[p];
         uint32_t mode = trk_vmode(t);
         uint32_t low = mode == V_POLY ? lowest_held(t) : NVOICE;
@@ -188,12 +191,12 @@ static int voice_room(track_t *t, int soft)
 {
     track_t *vp = 0;
     uint32_t k;
-    if (voices_busy() < NVOICE)
+    if (voices_busy() < NVOICE_BUDGET)
         return 1;
     k = voice_victim(t, soft, &vp);
     if (k == NVOICE)
         return !soft;                                   /* hard: over the budget (cannot happen: each of the
-                                                         * NPART < NVOICE parts protects one voice at most) */
+                                                         * NTRK tracks protect one voice at most) */
     voice_kill(&vp->v[k]);
     return 1;
 }
@@ -227,7 +230,7 @@ static voice_t *voice_alloc(track_t *t, uint32_t note)
             return voice_reuse(t, &t->v[i]);
         nfree += !t->v[i].active;
     }
-    if (nfree && voices_busy() >= NVOICE) {
+    if (nfree && voices_busy() >= NVOICE_BUDGET) {
         track_t *vp = 0;
         uint32_t k = voice_victim(t, 0, &vp);
         if (k < np && vp == t)
@@ -512,8 +515,19 @@ static void engine_block(track_t *t)
             v->stage = 0;
             v->env = v->env_out = 0;
         }
-        t->engine = eng_idx(t->eng_req);
-        eng_mem_claim(t);                               /* its state region, before the waiting notes */
+        {
+            uint32_t old_engine = t->engine;
+            t->engine = eng_idx(t->eng_req);
+            if (!eng_mem_claim(t)) {                    /* no compact/big state block: refuse this engine change */
+                t->engine = old_engine;
+                t->eng_req = (uint8_t)old_engine;
+                t->xf_on = 0;
+                t->nmono = 0;
+                t->mono_note = 0;
+                t->xp_n = 0;
+                return;
+            }
+        }
         t->xf_on = 0;
         t->nmono = 0;
         t->mono_note = 0;
@@ -524,7 +538,11 @@ static void engine_block(track_t *t)
                 trk_note_on(t, t->xp_note[i], t->xp_vel[i]);
         }
     }
-    eng_mem_claim(t);                                   /* (an engine set directly: power-on, a test) */
+    if (!eng_mem_claim(t)) {                            /* a direct engine set without room: safe ANALOG fallback */
+        t->engine = 0;
+        t->eng_req = 0;
+        (void)eng_mem_claim(t);
+    }
     if (t->engine != ENGI_FM6)                          /* the audio-owned effective patch expires outside FM6 */
         fm6_eff_drop(t);
     for (i = 0; i < 8u; i++)                            /* the engine's own values, for a later fade */

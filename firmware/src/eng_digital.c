@@ -8,8 +8,8 @@
 static const uint16_t RATIO_Q8[15] = {128, 256, 512, 768, 1024, 1280, 1536, 1792, 2048, 2304, 2560, 2816,
                                       3072, 3584, 4096};
 
-static int32_t digital_env[NPART][NVOICE][4];
-static uint8_t digital_stage[NPART][NVOICE][4];
+static int32_t digital_env[NTRK][NVOICE][4];
+static uint8_t digital_stage[NTRK][NVOICE][4];
 
 static void digital_note_on(track_t *t, voice_t *v)
 {

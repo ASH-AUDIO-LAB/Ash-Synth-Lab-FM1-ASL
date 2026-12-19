@@ -422,6 +422,39 @@ static int autosave_test(void)
     return bad;
 }
 
+static int extended_project_storage_test(void)
+{
+    static uint8_t src[ST_PROJECT_PAYLOAD_MAX], dst[ST_PROJECT_PAYLOAD_MAX];
+    uint32_t i;
+    int ok = 1;
+    reset();
+    for (i = 0; i < sizeof src; i++)
+        src[i] = (uint8_t)(i * 37u + (i >> 5));
+    ok &= st_save(OBJ_PROJECT0 + 2u, src, sizeof src) == 0;
+    ok &= st_load(OBJ_PROJECT0 + 2u, dst, sizeof dst) == (int)sizeof src && !memcmp(src, dst, sizeof src);
+    ok &= ((st_hdr_t *)(nor + st_sector(OBJ_PROJECT0 + 2u, 0u)))->len == sizeof src;
+    ok &= st_project_ext_sector(OBJ_PROJECT0 + 2u, 0u, 1u) == 0xF0000u;
+    ok &= st_project_ext_sector(OBJ_PROJECT0 + 2u, 0u, 2u) == 0xF1000u;
+    for (i = 0; i < sizeof src; i++)
+        src[i] ^= 0xA5u;
+    fail_after = 4;
+    ok &= st_save(OBJ_PROJECT0 + 2u, src, sizeof src) != 0;
+    fail_after = -1;
+    ok &= st_load(OBJ_PROJECT0 + 2u, dst, sizeof dst) == (int)sizeof dst;
+    for (i = 0; i < sizeof dst; i++)
+        if (dst[i] != (uint8_t)(i * 37u + (i >> 5))) { ok = 0; break; }
+    reset();
+    for (i = 0; i < sizeof src; i++)
+        src[i] = (uint8_t)(i * 19u + (i >> 3));
+    ok &= st_save(OBJ_AUTOSAVE, src, sizeof src) == 0;
+    ok &= st_load(OBJ_AUTOSAVE, dst, sizeof dst) == (int)sizeof src && !memcmp(src, dst, sizeof src);
+    ok &= st_ext_sector(OBJ_AUTOSAVE, 0u, 1u) == 0xF8000u &&
+          st_ext_sector(OBJ_AUTOSAVE, 0u, 2u) == 0xF9000u &&
+          st_ext_sector(OBJ_AUTOSAVE, 1u, 1u) == 0xFA000u &&
+          st_ext_sector(OBJ_AUTOSAVE, 1u, 2u) == 0xFB000u;
+    return check("expanded project and autosave payloads use separate three-sector A/B copies", ok);
+}
+
 int main(void)
 {
     int bad = 0, ok;
@@ -431,6 +464,8 @@ int main(void)
     project_v5_t v5;
     up_bank_t bank;
     up_rec_t r;
+    reset();
+    bad += extended_project_storage_test();
     reset();
     settings_init();
     {

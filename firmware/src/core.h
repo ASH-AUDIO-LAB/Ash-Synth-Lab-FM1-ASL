@@ -1,16 +1,21 @@
 /* SPDX-License-Identifier: GPL-3.0-only
  * Copyright (C) 2026 Leo Kuroshita (@kurogedelic), Hügelton Instruments */
 /* FELUCCA core types: tracks, voices, engines, parameters.
- * Four tracks, each a synth part: its own engine, preset, parameters, voices and 64-step
- * pattern. The parts share one budget of NVOICE sounding voices (voice.c). Drums are the DRUM
- * engine (General MIDI map) on any part; the SAMPLE engine's PERC set is retired (drum_from_perc).
+ * Runtime track count is FELUCCA_TRACKS (four in the stable build, eleven in ASL Gold); each track
+ * owns an engine, preset, parameters and 64-step pattern. All tracks share one NVOICE sounding-voice budget.
+ * Drums are the DRUM engine (General MIDI map) on any track; the SAMPLE engine's PERC set is retired.
  * Sections: sizes, parameters, voices and engines, tracks and the song, system. */
 #include <stdint.h>
 
 /* ------------------------------------------------------------ sizes --- */
-#define NVOICE 8                 /* voices per part, and the budget shared by all parts */
-#define NPART 4                  /* synth parts: tracks 1..4 */
-#define NTRK NPART               /* tracks (the formats and the protocol count these): every track is a part */
+#define NVOICE 8                 /* voice slots per track; NVOICE_BUDGET is the global sounding cap */
+#define NPART 4                  /* legacy four-part formats and power-on sound defaults */
+#ifndef FELUCCA_TRACKS
+#define FELUCCA_TRACKS NPART     /* stable default; ASL Gold target can select 11 after resource gates */
+#endif
+#define NTRK FELUCCA_TRACKS      /* runtime audio tracks */
+#define NVOICE_BUDGET (NTRK > NPART ? NTRK + 1u : NVOICE) /* Gold: one per track plus one poly headroom */
+_Static_assert(NTRK >= NPART && NTRK <= 11, "runtime tracks must be 4..11");
 #define NSTEP 64
 #define HALF_FRAMES 128          /* I2S half buffer: 2.9 ms at 44.1 kHz (a key waits 0..1 half, then plays 1 half later) */
 #ifndef FELUCCA_SLICE
@@ -24,7 +29,7 @@
 #define FELUCCA_CPU2 1           /* the second core (src/felucca.c): 1 = built in, MENU > 2ND CORE ON lets it render
                                   * some parts; 0 = none of it */
 #endif
-#define C1_NP (FELUCCA_CPU2 ? NPART : 1)   /* the copies of the state a part's render writes that parts shared before the
+#define C1_NP (FELUCCA_CPU2 ? NTRK : 1)   /* the copies of the state a track's render writes that tracks shared before the
                                             * second core (mod.c, voice.c SPREAD, eng_formant.c): one each with two cores,
                                             * one for all with one, as up to 1.6 */
 #define C1_PI(t) ((uint32_t)((t) - trk) % C1_NP)   /* a part's copy */
@@ -116,8 +121,10 @@ static void params_by_count(int16_t *out, const int16_t *in, uint32_t np, const 
 }
 
 /* engine indices the stores name (engines.c ENGINES[]: append-only) */
+#define ENGI_GRAIN 8u
 #define ENGI_PHYS 9u
 #define ENGI_DRUM 10u
+#define ENGI_SLICE 13u
 /* PHYS MODEL DRUM (MODEL 4, before 1.0) -> the DRUM engine, its E values in place: {MODEL, TUNE, TONE, DECY,
  * SNAP, ACC, KICK 0..127, PERC 0..127} -> {KIT, TUNE, TONE, DECY, SNAP, ACC, KICK 0..1, DRV 0}. 1 = it was one
  * (its engine is ENGI_DRUM now); projects (project.c) and user presets (upreset.c) */
@@ -230,18 +237,18 @@ static void step_set_nudge(step_t *s, int32_t v)
     s->flags = (uint8_t)((s->flags & ~SF_NUDGE) | (u & 7u) << 5 | (u >> 1 & 4u));
 }
 #define MOTION_MAX 128u          /* 1.2 (FUN10): 64 before */
-/* Four tracks x64 steps fit one byte. Values retain their signed parameter range (-64..127: an int8_t, 1.2).
+/* FUNB uses a 16-bit place (11 tracks x 64 steps) and an 11-bit track mask. Values retain their signed parameter range (-64..127: an int8_t).
  * param: the P_* id (< 128: P_COUNT is at most 127, project.c), bit 7 (MOTION_LOCK, 1.1) a parameter lock: the value
  * sounds on that step only and goes back after it (motion.c motion_step); without it an automation event, the
  * value holds until another one changes it. One record per (track, step, id), of either kind */
 #define MOTION_LOCK 0x80u
 #define MOTION_ID(e) ((uint32_t)(e)->param & 0x7Fu)
-typedef struct { uint8_t place, param; int8_t value; } motion_event_t;
-typedef struct { uint8_t count, on, rsv[2]; motion_event_t event[MOTION_MAX]; } motion_store_t;
-_Static_assert(sizeof(motion_store_t) == 388u, "motion disk layout (FUN10)");
+typedef struct { uint16_t place; uint8_t param; int8_t value; } motion_event_t; /* 11 tracks x 64 steps */
+typedef struct { uint8_t count, rsv; uint16_t on; motion_event_t event[MOTION_MAX]; } motion_store_t;
+_Static_assert(sizeof(motion_event_t) == 4u && sizeof(motion_store_t) == 516u, "runtime motion layout (FUNB)");
 #define CHAIN_ROWS 16u
 /* A song section (1.2, FUN10): the PROJECT slot each track plays (0..3, A..D; CHAIN_SILENT "-": that track plays
- * nothing there) and its repeats (1..16). Up to 1.1 a row was {slot, repeat}, all four tracks on that slot
+ * nothing there) and its repeats (1..16). FUNB rows cover eleven tracks; FUN10 freezes four. Up to 1.1 a row was {slot, repeat}, all four tracks on that slot
  * (chain_v9_t, FUN6..FUN9): it loads as a section with the four on it (song_chain.c chain_from_v9) */
 #define CHAIN_SILENT 4u
 typedef struct { uint8_t slot[NTRK], repeat; } chain_row_t;
@@ -254,7 +261,7 @@ typedef struct {
     uint8_t count, rsv[3];
     chain_row_v9_t row[CHAIN_ROWS];
 } chain_v9_t;
-_Static_assert(sizeof(chain_config_t) == 84u && sizeof(chain_v9_t) == 36u, "song chain layouts (FUN10 / FUN6..FUN9)");
+_Static_assert(sizeof(chain_config_t) == 4u + CHAIN_ROWS * (NTRK + 1u) && sizeof(chain_v9_t) == 36u, "runtime and legacy song chain layouts");
 
 typedef struct track {
     int16_t p[P_COUNT];
@@ -347,7 +354,7 @@ typedef struct {
     uint8_t playing, seq_mode;
     uint8_t grid;                /* 1: the keys are the DRUM grid (ui.c grid_on): only the lane keys play (seq.c);
                                   * 2: NAME (ui_name.c): no key plays; 3: SONG, A..D are its (seq.c song_key) */
-    uint8_t rec;                 /* live recording armed: bit per track */
+    uint16_t rec;                /* live recording armed: bit per track (11 in Gold) */
     uint8_t sel;                 /* selected track 0..NTRK-1: keys, pages, editor */
     int8_t octave;
     uint32_t tick;               /* sub-blocks since play */
@@ -356,9 +363,9 @@ typedef struct {
     int32_t batt_raw;            /* smoothed ADC ch3 (battery divider), 0 = not read yet */
     uint8_t mch[NTRK];           /* 1.5.5 (#202): MIDI IN TRACK (G_ROUTE ROUTE_TRACK), each track's channel as stored: 0..15
                                   * the channel's distance up from the track's own (track i: channel (i + v) % 16, so 0, the
-                                  * zeroed default, is T1..T4 on channels 1..4), MCH_OMNI (any channel no track has), MCH_OFF
+                                  * zeroed default, is each track on its own channel), MCH_OMNI (any channel no track has), MCH_OFF
                                   * (none); mch_get / mch_set. The project's, in FUN10's spare bytes (project.c PROJ_MIDI_OFF);
-                                  * MENU > MIDI > T1..T4 CHANNEL */
+                                  * MENU > MIDI > TRACK CHANNELS */
 } song_t;
 #define ROUTE_SEL 1
 #define ROUTE_TRACK 5                /* G_ROUTE: TRACK, each track on its own channel (song.mch) */

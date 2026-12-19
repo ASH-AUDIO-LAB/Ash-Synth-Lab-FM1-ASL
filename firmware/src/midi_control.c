@@ -7,7 +7,8 @@
  * share it (last controller wins). Drum hits ignore bend and sustain. CC1 keeps the existing matrix routing. */
 typedef struct {
     int16_t bend;                           /* signed 14-bit value, zero = centre */
-    uint8_t wheel, pedal, targets;
+    uint8_t wheel, pedal;
+    uint16_t targets;                 /* one bit per track (up to 11 in Gold) */
     uint8_t owned[NTRK];                    /* held/pedal notes per track, at most 128 per channel */
     uint8_t ready, semis, cents;
     uint8_t rpn_msb, rpn_lsb;
@@ -46,7 +47,7 @@ static void midi_expression(track_t *t, const midi_channel_t *c)
 static void midi_expression_channel(uint32_t ch)
 {
     uint32_t i, mask = midi_targets(ch);
-    for (i = 0; i < NPART; i++)
+    for (i = 0; i < NTRK; i++)
         if (mask & (1u << i))
             midi_expression(&trk[i], midi_channel(ch));
 }
@@ -80,7 +81,7 @@ static void midi_release(uint32_t ch, uint32_t note)
     if (id) {
         midi_owners[id - 1u]--;
         if (!--midi_ch[ch].owned[id - 1u])
-            midi_ch[ch].targets &= (uint8_t)~(1u << (id - 1u));
+            midi_ch[ch].targets &= (uint16_t)~(1u << (id - 1u));
     }
     if (id) {
         mchord_t *m = mchord_of(ch, note, id);
@@ -138,8 +139,8 @@ static void midi_note_event(uint32_t ch, uint32_t note, uint32_t vel)
         midi_expression(t, c);
         if (t != TSEL)
             midi_hint = (uint8_t)(trk_index(t) + 1u);
-        midi_seen |= (uint8_t)(1u << trk_index(t));   /* (1.5.5: only noted; the UI does the rest) */
-        c->targets |= (uint8_t)(1u << trk_index(t));
+        midi_seen |= (uint16_t)(1u << trk_index(t));   /* (1.5.5: only noted; the UI does the rest) */
+        c->targets |= (uint16_t)(1u << trk_index(t));
         midi_play(t, ch, note, vel);
         midi_notes[ch][note] = (uint8_t)(trk_index(t) + 1u);
         midi_owners[trk_index(t)]++;
@@ -172,7 +173,7 @@ static void __attribute__((noinline)) midi_forget_track(uint32_t track)
         for (note = 0; note < 128u; note++)
             if ((midi_notes[ch][note] & 0x7Fu) == track + 1u)
                 midi_notes[ch][note] = 0;
-        midi_ch[ch].targets &= (uint8_t)~(1u << track);
+        midi_ch[ch].targets &= (uint16_t)~(1u << track);
         midi_ch[ch].owned[track] = 0;
     }
     midi_owners[track] = 0;
