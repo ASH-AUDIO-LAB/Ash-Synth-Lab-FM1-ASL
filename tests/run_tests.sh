@@ -218,6 +218,8 @@ run() {
     fi
 }
 
+run "ASH preset-bank audit: ten 24-preset families, 19 SAMPLE profiles and 18 drum kits" python3 tests/ash_sound_audit.py
+
 run "package flash boundaries (synthetic SDK)" python3 tests/fm1pkg_test.py
 run "package flash boundaries (Python -O, synthetic SDK)" python3 -O tests/fm1pkg_test.py
 
