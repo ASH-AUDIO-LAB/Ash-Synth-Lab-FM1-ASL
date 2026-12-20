@@ -71,19 +71,51 @@ static int fvb_prog(uint32_t off, const void *src, uint32_t n)
     return 0;
 }
 
+/* Stream the bank CRC: the shared storage buffer is intentionally small on the four-track firmware. */
+static int fvb_payload_crc(uint32_t base, uint32_t *out)
+{
+    uint8_t b[256];
+    uint32_t off = 0, n, crc = 0xFFFFFFFFu;
+    while (off < FVB_LEN) {
+        n = FVB_LEN - off;
+        if (n > sizeof b) n = sizeof b;
+        if (st_read(base + FVB_INFO + off, b, n)) return -1;
+        crc = st_crc32_add(crc, b, n);
+        off += n;
+    }
+    *out = ~crc;
+    return 0;
+}
+
+/* Copy a staged payload to the home sector without borrowing the project buffer. */
+static int fvb_copy_payload(uint32_t src, uint32_t dst)
+{
+    uint8_t b[256];
+    uint32_t off = 0, n;
+    while (off < FVB_LEN) {
+        n = FVB_LEN - off;
+        if (n > sizeof b) n = sizeof b;
+        if (st_read(src + FVB_INFO + off, b, n) || fvb_prog(dst + FVB_INFO + off, b, n))
+            return -1;
+        off += n;
+    }
+    return 0;
+}
+
 /* a whole bank at base: its commit record (of slot `slot`: 0 at FVB_HOME, 1 staged) and payload valid; 0, with *h
- * its commit record and st_buf its payload */
+ * its commit record and st_buf holding only the bank header */
 static int fvb_valid(uint32_t base, uint32_t slot, st_hdr_t *h)
 {
     const fvb_info_t *in = (const fvb_info_t *)st_buf;
+    uint32_t crc;
     if (st_read(base, h, sizeof *h) || h->magic != ST_MAGIC || h->type != OBJ_FM6VB || h->slot != slot ||
-        h->len != FVB_LEN || h->hcrc != st_crc32(h, sizeof *h - 4u) || st_read(base + FVB_INFO, st_buf, FVB_LEN) ||
-        st_crc32(st_buf, FVB_LEN) != h->crc)
+        h->len != FVB_LEN || h->hcrc != st_crc32(h, sizeof *h - 4u) ||
+        st_read(base + FVB_INFO, st_buf, sizeof *in) || fvb_payload_crc(base, &crc) || crc != h->crc)
         return -1;
     return in->magic == FVB_MAGIC && in->ver == 1u && in->n == FM6_NBANK ? 0 : -1;
 }
 
-/* the commit record of the payload in st_buf, at base (written last) */
+/* the commit record for the payload already written at base (written last) */
 static int fvb_commit(uint32_t base, uint32_t slot, uint32_t seq)
 {
     st_hdr_t h;
@@ -92,7 +124,7 @@ static int fvb_commit(uint32_t base, uint32_t slot, uint32_t seq)
     h.slot = (uint16_t)slot;
     h.seq = seq;
     h.len = FVB_LEN;
-    h.crc = st_crc32(st_buf, FVB_LEN);
+    if (fvb_payload_crc(base, &h.crc)) return -1;
     h.rsv[0] = h.rsv[1] = 0xFFFFFFFFu;
     h.hcrc = st_crc32(&h, sizeof h - 4u);
     return st_prog(base, &h, sizeof h);
@@ -127,7 +159,7 @@ static void fvb_boot(void)
             best = c;
         }
     if (best < 2u && !fvb_valid(st_sector(OBJ_AUTOSAVE, best), 1, &s) && !st_erase(FVB_HOME) &&
-        !fvb_prog(FVB_HOME + FVB_INFO, st_buf, FVB_LEN))
+        !fvb_copy_payload(st_sector(OBJ_AUTOSAVE, best), FVB_HOME))
         fvb_commit(FVB_HOME, 0, s.seq);
     if (!fvb_valid(FVB_HOME, 0, &h))
         fm6_bank_used = ((const fvb_info_t *)st_buf)->used;
@@ -205,8 +237,6 @@ static uint32_t fvb_end(const uint8_t *name, uint32_t crc)
         if (!fvb_valid(st_sector(OBJ_AUTOSAVE, k), 1, &h) && h.seq - seq < 0x80000000u)
             seq = h.seq;
     seq++;
-    if (st_read(base + FVB_INFO, st_buf, FVB_LEN))           /* the voices as written, the header still erased */
-        return 4;
     memset(in, 0, sizeof *in);
     in->magic = FVB_MAGIC;
     in->ver = 1;

@@ -186,6 +186,9 @@ static void ui_power_on(void)
     memset(&undo, 0, sizeof undo);
     fop_op = fop_stg = 0;                         /* (FM6's operator pages: OP 1, stage 1, as at power-on) */
     memset(pat_last, 0, sizeof pat_last);
+#if NTRK > NPART
+    eng_mem_reset();                              /* mirror production's Gold engine pool setup */
+#endif
     memset(pat_from, 0, sizeof pat_from);                /* (the header's slot letter: none) */
     memset(proj_slot, 0, sizeof proj_slot);
     memset(up_bank, 0, sizeof up_bank);
@@ -195,14 +198,18 @@ static void ui_power_on(void)
     for (i = 0; i < NTRK; i++) {
         track_t *t = &trk[i];
         track_defaults(t);
-        set_engine_of(t, TRK_DEF[i][0]);
-        apply_preset_to(t, TRK_DEF[i][1]);
+        set_engine_of(t, i < NPART ? TRK_DEF[i][0] : TRK_DEF[0][0]);
+        apply_preset_to(t, i < NPART ? TRK_DEF[i][1] : 0u);
         t->engine = t->eng_req;
+#if NTRK > NPART
+        if (!eng_mem_claim(t))
+            abort();                              /* every Gold track must own its compact engine state */
+#endif
         track_defaults_steps(t);
-        if (TRK_DEF[i][2])
+        if (i < NPART && TRK_DEF[i][2])
             load_pat16(t, PATTERNS[TRK_DEF[i][2] - 1u].note, PATTERNS[TRK_DEF[i][2] - 1u].flags);
         pat_sig[i] = steps_sig(t);
-        pat_last[i] = TRK_DEF[i][2];
+        pat_last[i] = i < NPART ? TRK_DEF[i][2] : 0u;
     }
     undo_depth--;
     song.sel = 0;
@@ -8199,9 +8206,9 @@ static int test_usb_serial(void)
     return bad;
 }
 
-/* #58 MENU > BPM LOCK: OFF by default (and in every older setting): SELECT sets the tempo on every page. ON: SELECT
- * leaves it on the pages ("BPM LOCKED" once per turn burst); HOME > CLOCK's BPM knob, GLO + SELECT (a combo: the map
- * opens, no GLO page; OCT- puts it back) and GLO's F4 TAP still set it; the menu never takes SELECT as the tempo */
+/* #58 MENU > BPM LOCK: SELECT changes tempo on HOME only (or deliberately with GLO held); away from HOME it pages
+ * the current family, never changing BPM. BPM LOCK additionally blocks HOME tempo turns; HOME > CLOCK's BPM knob,
+ * GLO + SELECT (a combo: the map opens, no GLO page; OCT- puts it back) and GLO's F4 TAP still set it. */
 static int test_bpm_lock(void)
 {
     int bad = 0, ok;
@@ -8213,7 +8220,18 @@ static int test_bpm_lock(void)
     b0 = song.g[G_BPM];
     turn(EN_SELECT, 2);
     ok = song.g[G_BPM] == b0 + 2 && !msg_is("BPM LOCKED") && str_eq(menu_flag(MI_BPMLOCK)->name[0], "OFF");
-    bad += check("#58 BPM LOCK OFF (the default): SELECT sets the tempo as before", ok);
+    bad += check("#58 BPM LOCK OFF: SELECT changes tempo on HOME", ok);
+
+    go_title("ENV");
+    b0 = song.g[G_BPM];
+    turn(EN_SELECT, 1);
+    ok = song.g[G_BPM] == b0;
+    go_title("INSERT");
+    page = ui.page;
+    turn(EN_SELECT, 1);
+    ok &= song.g[G_BPM] == b0 && ui.page != page;
+    bad += check("ASL Gold: SELECT never changes tempo off HOME and pages the current FX family", ok);
+    go_home();
 
     hold(B_HOME);
     ui.menu_sel = MI_BPMLOCK;
@@ -8230,7 +8248,7 @@ static int test_bpm_lock(void)
     press(B_HOME);
     bad += check("#58 MENU > BPM LOCK: KNOB 1 right / OCT+ ON, left / OCT- OFF; SELECT in the menu is no tempo", ok && !ui.menu);
 
-    /* ON: no tempo from SELECT on HOME and the pages; "BPM LOCKED" once per burst */
+    /* ON: HOME's tempo is locked; pages remain navigable without touching BPM. */
     ok = 1;
     for (i = 0; i < 3u; i++) {
         if (i == 1u) go_title("ENV");
@@ -8239,16 +8257,19 @@ static int test_bpm_lock(void)
         ui.msg_t = 0; fm1_ms += 1200u;
         b0 = song.g[G_BPM];
         turn(EN_SELECT, 1);
-        ok &= song.g[G_BPM] == b0 && msg_is("BPM LOCKED") && !ui.bpm_t;
+        ok &= song.g[G_BPM] == b0 && !ui.bpm_t;
+        if (i == 0u)
+            ok &= msg_is("BPM LOCKED");
+        else
+            ok &= !ui.msg_t;
         ui.msg_t = 0;
-        turn(EN_SELECT, -4);                                          /* (the same burst: said once) */
-        ok &= song.g[G_BPM] == b0 && !ui.msg_t;
+        turn(EN_SELECT, -4);
+        ok &= song.g[G_BPM] == b0;
     }
     fm1_ms += 1200u;
     turn(EN_SELECT, 1);
-    ok &= msg_is("BPM LOCKED");                                       /* (a new burst: said again) */
-    ok &= text_w(&AF_S, "BPM LOCKED") <= 236 - 106;                   /* (fits the header's message zone) */
-    bad += check("#58 BPM LOCK ON: SELECT leaves the tempo on HOME and the pages, \"BPM LOCKED\" once per turn burst", ok);
+    ok &= !msg_is("BPM LOCKED");
+    bad += check("#58 BPM LOCK ON: tempo locked on HOME; SELECT still pages elsewhere without changing BPM", ok);
 
     /* ON: HOME > CLOCK's BPM knob (up to 1.1.5 GLO > GLOBAL's) */
     go_home(); press(B_HOME); press(B_HOME); frame();   /* (HOME > MIXER > CLOCK) */
@@ -8298,7 +8319,7 @@ static int test_bpm_lock(void)
         b0 = song.g[G_BPM];
         go_home(); frame();
         turn(EN_SELECT, 1);
-        ok &= song.g[G_BPM] == b0 + 1;
+        ok &= song.g[G_BPM] == b0 && msg_is("BPM LOCKED");
         bad += check("#58 BPM LOCK saved with the settings; settings from before it: OFF (idempotent)", ok);
     }
     ui_prefs = 0;
@@ -9363,7 +9384,7 @@ static int test_fm6_ops(void)
  * still edit the selected track, ALGORITHM moves the selection, HOME's tap still goes HOME > MIXER > CLOCK > HOME;
  * MENU > LARGE: the cards as on a list page, the rows in the panel */
 static uint16_t tr_px(int32_t x, int32_t y) { return swap16(host_screen[(uint32_t)y * 240u + (uint32_t)x]); }
-static int32_t tr_y(uint32_t c) { return Y_GRAPH + (int32_t)c * TR_PITCH; }
+static int32_t tr_y(uint32_t c) { return Y_GRAPH + (int32_t)(c - (song.sel / 4u) * 4u) * TR_PITCH; }
 static int32_t tr_x(uint32_t i) { return 3 + tr_bx(i) + TR_BW / 2; }   /* a step's bar, its middle column */
 /* 1.5 (#173): the FX map's columns light / dark in turn (ui_layer.c LS_ALT): an idle cell's fill, read inside its top
  * edge, the same in columns 1 and 3 and in 2 and 4 and different between them, every row, FLAT and LINE (LINE: the
@@ -9631,6 +9652,19 @@ static int test_home_tracks(void)
               tr_px(tr_x(4), y + TR_SB - 2) == T_ACCENT && tr_px(tr_x(1), y + TR_SB - 1) == T_RAISE;
     }
     bad += check("1.3 HOME > TRACKS: DRUM hits as pads (two for two hits or more), an accented hit the accent", ok);
+
+    /* Gold: the four-row viewport follows selection through all eleven tracks. */
+    song.sel = 10;
+    ui.force = 1;
+    frame();
+    ok = tr_px(3 + 22, tr_y(8) + 1) == T_SURF &&
+         tr_px(3 + 22, tr_y(9) + 1) == T_SURF &&
+         tr_px(3 + 22, tr_y(10) + 1) == T_THEME &&
+         tr_px(3 + 22, Y_GRAPH + 3 * TR_PITCH + 1) == T_BG;
+    bad += check("ASL Gold HOME TRACKS: selected track 11 scrolls the overview to T9..T11 and clears the unused row", ok);
+    song.sel = 1;
+    ui.force = 1;
+    frame();
 
     t = &trk[2];                                        /* T3 muted: the MUTE badge, its steps DIM, no meter */
     for (i = 0; i < NSTEP; i++) step_clear(&t->step[i]);

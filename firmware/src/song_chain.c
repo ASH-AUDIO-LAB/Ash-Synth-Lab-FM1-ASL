@@ -29,7 +29,7 @@ static struct {
     volatile uint8_t armed, running, row, remaining;
     uint8_t lane[NTRK];                      /* the slot each track plays in this section, CHAIN_SILENT none */
     uint8_t clk;                             /* the track whose loop counts the section (chain_clock) */
-    uint8_t rec;
+    uint16_t rec;                     /* live-record arm mask: one bit per audio track */
     uint32_t carry;
 } chain;
 /* a silent lane: its steps (empty: nothing plays) and its timing (a 4/4 bar of 1/16: the section's length when every
