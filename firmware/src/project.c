@@ -239,6 +239,14 @@ _Static_assert(sizeof(project_v2_t) == 2552u && sizeof(project_v1_t) == 688u && 
                sizeof(project_v4_t) == 2680u, "formats 1 / 2 / 3 / 4 as they were stored");
 project_store_t proj_slot[4] __attribute__((section(".noinit")));
 
+/* Host-only 11-track regression builds have no NOR flash. Keep the Gold wire
+ * records in a separate RAM backing store so SONG and project tests exercise
+ * the same FUNB codec and slot semantics as the target firmware. The stable
+ * four-track cache and the on-device flash layout are unchanged. */
+#if NTRK == 11 && !FELUCCA_FLASH
+static uint8_t proj_gold_ram[4][PROJ_GOLD_MAX_SIZE];
+#endif
+
 static uint32_t proj_hash(const void *p, uint32_t n)   /* FNV-1a over n bytes */
 {
     const uint8_t *b = (const uint8_t *)p;
@@ -977,19 +985,27 @@ static void proj_fetch(uint32_t slot)
 
 static int proj_slot_load_runtime(project_t *dst, uint32_t slot)
 {
-#if NTRK == 11 && FELUCCA_FLASH
+#if NTRK == 11
     uint32_t tag;
-    int n;
     memcpy(&tag, proj_slot[slot & 3u].raw, sizeof tag);
-    if (tag == PROJ_GOLD_TAG || tag == PROJ_LEGACY_FLASH_TAG) {
-        n = st_load(OBJ_PROJECT0 + (slot & 3u), st_buf, ST_PROJECT_PAYLOAD_MAX);
-        if (n <= 0) return 0;
-        if (tag == PROJ_GOLD_TAG) {
-            if (!proj_gold_import_runtime(dst, st_buf, (uint32_t)n)) return 0;
-        } else if (!proj_import(dst, st_buf, n)) return 0;
+    if (tag == PROJ_GOLD_TAG) {
+#if FELUCCA_FLASH
+        int n = st_load(OBJ_PROJECT0 + (slot & 3u), st_buf, ST_PROJECT_PAYLOAD_MAX);
+        if (n <= 0 || !proj_gold_import_runtime(dst, st_buf, (uint32_t)n)) return 0;
+#else
+        if (!proj_gold_import_runtime(dst, proj_gold_ram[slot & 3u], PROJ_GOLD_MAX_SIZE)) return 0;
+#endif
         proj_bound(dst);
         return 1;
     }
+#if FELUCCA_FLASH
+    if (tag == PROJ_LEGACY_FLASH_TAG) {
+        int n = st_load(OBJ_PROJECT0 + (slot & 3u), st_buf, ST_PROJECT_PAYLOAD_MAX);
+        if (n <= 0 || !proj_import(dst, st_buf, n)) return 0;
+        proj_bound(dst);
+        return 1;
+    }
+#endif
 #endif
     return proj_import(dst, &proj_slot[slot & 3u], sizeof(project_store_t));
 }
@@ -1053,8 +1069,17 @@ static int project_save_as(uint32_t slot, const char *name)
     ui_message("SAVED");
     return 0;
 #else
-    ui_message("FLASH REQUIRED");
-    return 2;
+    if (!proj_gold_export_runtime(proj_gold_ram[slot & 3u], p)) {
+        ui_message("SAVE FORMAT ERROR");
+        return 2;
+    }
+    memcpy(proj_slot[slot & 3u].raw, &((uint32_t){PROJ_GOLD_TAG}), 4u);
+    proj_name_get(proj_name, (const uint8_t *)p->name);
+    proj_cur = (uint8_t)(slot & 3u);
+    pat_from_set((slot & 3u) + 1u);
+    proj_kept_now();
+    ui_message("SAVED (RAM)");
+    return 0;
 #endif
 #else
     if (!proj_pack(&proj_wire, p)) { ui_message("SAVE FORMAT ERROR"); return 2; }
