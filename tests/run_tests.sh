@@ -1,7 +1,7 @@
 #!/bin/sh
 # SPDX-License-Identifier: GPL-3.0-only
 # Copyright (C) 2026 Leo Kuroshita (@kurogedelic), Hügelton Instruments
-# Host tests of the Felucca sources (no hardware). Run from the repo root after ./build.sh:
+# Host tests of the legacy factory sources (no hardware). Run from the repo root after ./build.sh:
 #   tests/run_tests.sh
 #
 # Regression suite (tests/regress.c, tests/target_budget.py; details at the top of regress.c):
@@ -164,7 +164,7 @@
 #                   the heaviest factory preset, demos in build/phys_demo/; tests/phys_ref.cpp compares the
 #                   fixed-point models with DaisySP's float originals when DaisySP is there (DAISYSP=path).
 # DRUM (tests/drum_test.c): the drum voices (src/drum_voice.c): pitch, decay, centroid and level against
-#                   Felucca's targets, the controls' directions, no clipping, DC, retriggers, the hat choke, the
+#                   legacy factory's targets, the controls' directions, no clipping, DC, retriggers, the hat choke, the
 #                   kick on a small speaker; the DRUM engine (src/eng_drum.c): its key map, the 8 lanes together,
 #                   one hit per lane, the choke between lanes; the cost per voice; demos in build/drum_demo/.
 # NOISE (tests/noise_test.c): the engine (engines/src/eng_noise.c): COLR's slope (white, pink, brown), the filter and the
@@ -462,14 +462,14 @@ if [ -f build/gen/felucca_tables.h ]; then
         run "second core under ThreadSanitizer: 4 parts of every preset, mixes" \
             env TSAN_OPTIONS=halt_on_error=1 "$OUT/dualcore_tsan"
     fi
-    # Felucca-Engines (firmware/engines, MIT): its own test, then its standalone host built with Felucca's generated
+    # legacy factory-Engines (firmware/engines, MIT): its own test, then its standalone host built with legacy factory's generated
     # tables against its golden renders (the same hashes: build/gen/felucca_tables.h has the engines' tables)
-    run "Felucca-Engines: its own tables, host and golden renders" sh firmware/engines/tests/run.sh
+    run "legacy factory-Engines: its own tables, host and golden renders" sh firmware/engines/tests/run.sh
     $CC -O2 -w '-DFE_TABLES_H="felucca_tables.h"' -Ibuild/gen -o "$OUT/fe_host" firmware/engines/tests/fe_host.c
     if "$OUT/fe_host" > "$OUT/fe_renders.txt"; then :; else
         rc=$?; echo "!! HOST TEST COMMAND FAILED (exit $rc): fe_host"; fail=1
     fi
-    run "Felucca-Engines with Felucca's tables: the engines' golden renders" diff -u firmware/engines/tests/golden.txt "$OUT/fe_renders.txt"
+    run "legacy factory-Engines with legacy factory's tables: the engines' golden renders" diff -u firmware/engines/tests/golden.txt "$OUT/fe_renders.txt"
     $CC -O2 -w -Ibuild/gen -Ifirmware/src -o "$OUT/union_test" tests/union_test.c -lm
     run "engine memory (1.5): every switch between the engines with per-part state sounds as in 1.4 (720 sequences)" \
         "$OUT/union_test" tests/union_golden.txt
