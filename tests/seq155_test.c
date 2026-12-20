@@ -723,8 +723,11 @@ static int step64_playback(void)
 {
     track_t *t = &trk[NTRK - 1u];
     int ok;
+    fprintf(stderr, "SEQ64 init\n");
     ui_power_on();
+    fprintf(stderr, "SEQ64 initialized\n");
     song.sel = (uint8_t)(NTRK - 1u);
+    fprintf(stderr, "SEQ64 track=%p engine=%u\n", (void *)t, (unsigned)t->engine);
     track_defaults_steps(t);
     motion_clear(t);
     t->p[P_SLEN] = 64;
@@ -736,7 +739,9 @@ static int step64_playback(void)
     song.g[G_BPM] = 120;
     t->step[0] = (step_t){{60}, 1, ST_NOTE, 0, 0}; /* loop marker */
     t->step[63] = (step_t){{84}, 1, ST_NOTE, 0, 0};
+    fprintf(stderr, "SEQ64 before heard\n");
     ok = heard(t, 3u, 84u) == 7u;
+    fprintf(stderr, "SEQ64 after heard ok=%d\n", ok);
     return check("64-step playback: step 64 sounds on every pass of the last track", ok);
 }
 
