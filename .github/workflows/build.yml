@@ -90,7 +90,7 @@ jobs:
       - name: Publish installable firmware
         uses: actions/upload-artifact@v4
         with:
-          name: Felucca-FM1-fwsc
+          name: ASH-SYNTH-LAB-FM1-fwsc
           path: build/felucca.fwsc
           if-no-files-found: error
           retention-days: 30
