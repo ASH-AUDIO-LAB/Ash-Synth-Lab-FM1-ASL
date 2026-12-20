@@ -2,7 +2,7 @@
  * Copyright (C) 2026 Leo Kuroshita (@kurogedelic), Hügelton Instruments */
 /* Engine table (order = PRESETS browsing order and the engine numbers of the editor protocol), the
  * factory patterns (SAVE > PHRASES) and the parts' sounds at power-on. */
-#include "../engines/src/dsp.c"   /* Felucca-Engines (MIT): the shared DSP blocks */
+#include "../engines/src/dsp.c"   /* legacy factory-Engines (MIT): the shared DSP blocks */
 
 /* Engine state is shared by the engine that currently owns a track. The four-track stable build keeps
  * the original fixed regions. ASL Gold uses two large blocks and nine compact blocks, assigned on
@@ -80,8 +80,8 @@ static uint8_t eng_mem_owner[NTRK];
 #define ENG_MEM_SMALL_FITS(name, size) _Static_assert((size) <= ENG_MEM_PART, name " state over ENG_MEM_PART")
 #endif
 
-#include "../engines/src/eng_analog.c"   /* Felucca-Engines (MIT): ANALOG LOFI TRIO WHEEL NOISE */
-#include "../engines/src/eng_phase.c"   /* Felucca-Engines (MIT): PHASE */
+#include "../engines/src/eng_analog.c"   /* legacy factory-Engines (MIT): ANALOG LOFI TRIO WHEEL NOISE */
+#include "../engines/src/eng_phase.c"   /* legacy factory-Engines (MIT): PHASE */
 #include "../engines/src/eng_lofi.c"
 #include "eng_sample.c"
 #include "eng_formant.c"
@@ -104,11 +104,15 @@ static uint8_t eng_mem_owner[NTRK];
 #endif
 
 
-/* ASH Volca-Killer: keep Felucca's original analogue presets and add a first bank
+/* ASH Volca-Killer: keep legacy factory's original analogue presets and add a first bank
  * of dark/hypnotic/acid profiles. This is a preset-only wrapper around the existing
  * ANALOG DSP: no new oscillator code, memory layout or flash format is introduced. */
+/* ASH original sound libraries: the sound-design palette takes inspiration from the
+ * dark, hypnotic, tribal and hardgroove production traits of René Wise, Chlär,
+ * Setaoc Mas, Yanamaste, Future.666, Mython, Marcal, Zisko, Ignez, Lara and JKS.
+ * These are original ASH parameter designs, not copied artist presets, stems or samples. */
 static const preset_t ASH_ANALOG_PRESETS[] = {
-    /* Original Felucca factory presets (kept in their original order). */
+    /* Original legacy factory factory presets (kept in their original order). */
     {"SAW LEAD", {0, 12, 64, 0, 90, 30, 10, 64}, {4, 70, 100, 50}, 20, 1, FX(0, 10, 45, 30), PAT(4)},
     {"SOFT PAD", {0, 20, 64, 4, 60, 10, 0, 32}, {80, 90, 110, 95}, 10, 0, FX(0, 60, 20, 70), PAT(5)},
     {"SQR BASS", {1, 0, 0, 0, 50, 70, 40, 64}, {0, 60, 40, 30}, 30, 1, FX(5, 0, 10, 10), PAT(2)},
@@ -136,7 +140,7 @@ static const preset_t ASH_ANALOG_PRESETS[] = {
     {"IRON VEIL", {1, 5, 64, 0, 22, 76, 36, 44}, {0, 42, 28, 18}, 28, 1, FX(14, 2, 22, 12), PAT(3)},
 };
 
-/* Same ANALOG synthesis engine and controls, with the combined Felucca + ASH preset list. */
+/* Same ANALOG synthesis engine and controls, with the combined legacy factory + ASH preset list. */
 static const engine_t ASH_ANALOG = {
     .name = "ANALOG",
     .page_title = {"OSC", "FLT"},
@@ -558,7 +562,7 @@ static const engine_t ASH_GRAIN = {
 };
 
 static const engine_t *const ENGINES[NENGINES] = {
-    &ASH_ANALOG,                 /* 0: Felucca + ASH preset bank */
+    &ASH_ANALOG,                 /* 0: legacy factory + ASH preset bank */
 #if FELUCCA_FM4
     &ENG_DIGITAL,                /* 1 (ENGI_DIGITAL) */
 #else
