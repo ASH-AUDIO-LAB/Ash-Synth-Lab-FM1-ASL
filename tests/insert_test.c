@@ -383,13 +383,20 @@ static void test_stored(void)
     static project_store_t st;
     /* FUN10 is a frozen four-track format. Gold uses FUNB and is round-tripped by track11_test.c. */
     project_capture(&a);
-    ok = proj_pack(&st, &a) && st.raw[66] == P_COUNT && P_COUNT == 114u && proj_import(&b, &st, sizeof st) &&
-         !memcmp(&a, &b, sizeof a);
+    {
+        int packed = proj_pack(&st, &a);
+        int imported = packed && proj_import(&b, &st, sizeof st);
+        ok = packed && imported && st.raw[66] == P_COUNT && P_COUNT == 114u && !memcmp(&a, &b, sizeof a);
+    }
     for (k = 0; k < NTRK; k++)
         ok &= b.t[k].p[P_ITYPE] == (int16_t)(k * 2u + 1u) && b.t[k].p[P_IMIX] == (int16_t)(100 + k) &&
               b.t[k].p[P_IC] == (int16_t)(30 + k);
-    ok &= 68u + NTRK * (P_COUNT + 2u + NSTEP * 9u) + sizeof(chain_config_t) + sizeof(motion_store_t) + 4u == PROJ_FM6_OFF;
     ck("project: legacy FUN10 INSERT round trip (four-track schema)", ok);
+    /* FUN10's wire motion record is 128 x 3 bytes, not the larger in-RAM
+     * motion_store_t (128 x 4); assert the actual serialized layout. */
+    ck("project: FUN10 INSERT and 128-event motion fit before the FM6 patch bank",
+       68u + NTRK * (P_COUNT + 2u + NSTEP * 9u) + sizeof(proj_chain_v10_t) + sizeof(proj_motion_v10_t) + 4u ==
+       PROJ_FM6_OFF);
 #endif
     /* user presets: a record of 111 keeps them; one of 104 (1.2 .. 1.4) gets the INSERT OFF */
     memset(&r, 0, sizeof r);
