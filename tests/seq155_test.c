@@ -275,8 +275,13 @@ static uint32_t song_nudge_transition(uint32_t scene, uint8_t *nt, uint32_t *blk
     chain_config.row[2] = (chain_row_t){{1, 1, 1, 1}, 1};
     *sec = 0xFFFFFFFFu;
     *pending = 0;
-    if (chain_prepare())
-        return 0xFFFFu;
+    {
+        uint32_t rc = chain_prepare();
+        if (rc) {
+            *pending = rc;             /* preserve the refusal reason for the caller's diagnostic */
+            return 0xFFFFu;
+        }
+    }
     while (n < nmax && b++ < 40000u && (chain.running || chain.armed)) {
         uint32_t row = chain.row;
         uint32_t old = scene == 0u ? u->nd_fired : scene == 2u ? u->nd_early : u->nd_late;
@@ -315,6 +320,11 @@ static int song_stale_nudge(void)
          * 73 on its last, each once, nothing else of the new lane early or twice */
         uint32_t i, new70 = 0, new73 = 0, other = 0, ok;
         char label[160];
+        if (n == 0xFFFFu) {
+            snprintf(label, sizeof label, "SONG section replaces lanes: %s: prepare refused (rc=%u)", name[scene], pending);
+            bad += check(label, 0);       /* never inspect the uninitialized note/block buffers */
+            continue;
+        }
         for (i = 0; i < n; i++) {
             if (blk[i] < sec)
                 continue;
