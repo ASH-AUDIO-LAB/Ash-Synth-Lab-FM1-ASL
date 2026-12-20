@@ -2,7 +2,10 @@ name: Build FM-1 firmware
 
 on:
   push:
-    branches: [main]
+    branches:
+      - main
+      - 'asl-gold-*'
+      - 'ash-synth-lab/**'
   pull_request:
     branches: [main]
   workflow_dispatch:
@@ -17,6 +20,9 @@ concurrency:
 jobs:
   build:
     runs-on: ubuntu-24.04
+    env:
+      # Gold branches must compile and test the 11-track configuration on pushes as well as PRs.
+      FELUCCA_TRACKS: ${{ (startsWith(github.head_ref, 'asl-gold-') || startsWith(github.ref_name, 'asl-gold-') || startsWith(github.head_ref, 'ash-synth-lab/') || startsWith(github.ref_name, 'ash-synth-lab/')) && '11' || '4' }}
     steps:
       - name: Check out source
         uses: actions/checkout@v4
@@ -87,7 +93,6 @@ jobs:
         env:
           JIELI_TOOLCHAIN: ${{ github.workspace }}/../.jieli/toolchain
           AC79_SDK: ${{ runner.temp }}/fw-AC79_AIoT_SDK
-          FELUCCA_TRACKS: ${{ startsWith(github.head_ref, 'asl-gold-') && '11' || '4' }}
         run: |
           export JIELI_TOOLCHAIN="$HOME/.jieli/toolchain"
           export AC79_SDK="$HOME/fw-AC79_AIoT_SDK"
