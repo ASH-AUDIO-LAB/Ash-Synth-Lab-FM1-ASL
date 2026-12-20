@@ -68,9 +68,13 @@ static uint32_t heard(track_t *t, uint32_t loops, uint32_t x)
 {
     uint8_t nt[512];
     uint32_t n, i, L = 0, m = 0;
+    fprintf(stderr, "HEARD start loops=%u len=%d track=%ld\\n", (unsigned)loops, (int)t->p[P_SLEN], (long)(t-trk));
     seq_start();
+    fprintf(stderr, "HEARD seq_start ok\\n");
     n = ons(t, loops * loop_blocks(t) + 2u, nt, sizeof nt);
+    fprintf(stderr, "HEARD ons ok n=%u\\n", (unsigned)n);
     seq_stop();
+    fprintf(stderr, "HEARD stop ok\\n");
     for (i = 0; i < n; i++) {
         if (nt[i] == 60u && i)
             L++;
