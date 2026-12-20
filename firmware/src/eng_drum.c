@@ -323,13 +323,22 @@ static const preset_t DRUM_PRESETS[] = {
     {"DEEP KIT", {DK_DEEP, 64, 64, 64, 64, 100, 0, 0}, {0, 100, 127, 100}, 0, 0, FX(0, 0, 0, 28), PAT(12)},
     {"TIGHT KIT", {DK_TIGHT, 64, 64, 56, 64, 100, 0, 16}, {0, 100, 127, 100}, 0, 0, FX(0, 0, 0, 8), PAT(12)},
     {"PERC KIT", {DK_PERC, 64, 64, 64, 64, 100, 0, 0}, {0, 100, 127, 100}, 0, 0, FX(0, 0, 0, 24), PAT(12)},
-    /* ASH original 808/909-inspired performance presets. These use the existing
-     * modeled voices (no copied or sampled Roland ROM); KIT 80 supplies the deep
-     * sine kick and classic metal hats, while KIT 55 supplies the brighter cluster. */
-    {"ASH 808", {DK_80, 58, 60, 82, 54, 112, 0, 12}, {0, 100, 127, 100}, 0, 0, FX(0, 0, 0, 18), PAT(12)},
-    {"ASH 808 SUB", {DK_80, 48, 48, 110, 42, 120, 0, 8}, {0, 100, 127, 100}, 0, 0, FX(0, 0, 0, 12), PAT(12)},
-    {"ASH 909", {DK_55, 70, 88, 62, 92, 116, 0, 28}, {0, 100, 127, 100}, 0, 0, FX(0, 0, 0, 22), PAT(12)},
-    {"ASH 909 HARD", {DK_55, 76, 104, 48, 118, 127, 0, 44}, {0, 100, 127, 100}, 0, 0, FX(0, 0, 0, 30), PAT(12)},
+    /* ASH original model-kit starting points: 808/909-inspired, not sampled or trademark presets. */
+    {"ASH 808", {DK_DEEP, 64, 52, 64, 34, 112, 1, 8}, {0, 100, 127, 100}, 0, 0, FX(0, 0, 0, 18), PAT(12)},
+    {"ASH 909", {DK_TIGHT, 64, 86, 62, 92, 112, 0, 22}, {0, 100, 127, 100}, 0, 0, FX(0, 0, 0, 12), PAT(12)},
+    {"ASH TRIBE", {DK_PERC, 72, 72, 76, 48, 116, 0, 14}, {0, 100, 127, 100}, 0, 0, FX(0, 0, 0, 26), PAT(12)},
+    {"ASH IND", {DK_TIGHT, 58, 112, 78, 110, 120, 0, 48}, {0, 100, 127, 100}, 0, 0, FX(18, 0, 0, 18), PAT(12)},
+    {"ASH GROOVE", {DK_TIGHT, 64, 104, 78, 104, 118, 0, 32}, {0, 100, 127, 100}, 0, 0, FX(0, 0, 0, 10), PAT(12)},
+    {"ASH MINIMAL", {DK_DEEP, 64, 48, 34, 52, 96, 0, 4}, {0, 100, 127, 100}, 0, 0, FX(0, 0, 0, 14), PAT(12)},
+    /* ASH 808 / 909 library: original parameter profiles using the modeled kit voices above. */
+    {"808 CLASSIC", {DK_80, 64, 64, 64, 64, 100, 0, 0}, {0, 100, 127, 100}, 0, 0, FX(0, 0, 0, 12), PAT(12)},
+    {"808 DEEP", {DK_80, 52, 58, 88, 42, 112, 0, 12}, {0, 100, 127, 100}, 0, 0, FX(0, 0, 0, 24), PAT(12)},
+    {"808 DUB", {DK_80, 48, 46, 96, 30, 108, 0, 8}, {0, 100, 127, 100}, 0, 0, FX(0, 0, 0, 36), PAT(12)},
+    {"808 INDUSTRIAL", {DK_80, 58, 108, 54, 110, 118, 0, 42}, {0, 100, 127, 100}, 0, 0, FX(18, 0, 0, 20), PAT(12)},
+    {"909 CLASSIC", {DK_TIGHT, 64, 64, 64, 64, 100, 0, 16}, {0, 100, 127, 100}, 0, 0, FX(0, 0, 0, 12), PAT(12)},
+    {"909 HARD", {DK_TIGHT, 56, 100, 70, 104, 120, 0, 42}, {0, 100, 127, 100}, 0, 0, FX(12, 0, 0, 16), PAT(12)},
+    {"909 DRY", {DK_55, 64, 88, 38, 72, 108, 0, 8}, {0, 100, 127, 100}, 0, 0, FX(0, 0, 0, 4), PAT(12)},
+    {"909 HYPNO", {DK_TIGHT, 60, 76, 82, 88, 114, 0, 22}, {0, 100, 127, 100}, 0, 0, FX(0, 0, 0, 18), PAT(12)},
 };
 
 static const engine_t ENG_DRUM = {
