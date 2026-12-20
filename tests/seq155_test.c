@@ -195,7 +195,7 @@ static int cond_song(void)
 {
     int bad = 0, ok;
     uint8_t nt[256];
-    uint32_t n = 0, i, c1 = 0, c4 = 0;
+    uint32_t n = 0, i = 0, c1 = 0, c4 = 0;
     track_t *t = melody(1u | 1u << 4 | 1u << 8);
     set_cond(&t->step[4], 3);                          /* 1:3 */
     set_cond(&t->step[8], 9);                          /* 4:4 */
