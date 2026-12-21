@@ -282,6 +282,38 @@ def main():
         if len(sample_refs) != 1:
             errors.append(f"ENG_SAMPLE: expected exactly one registry entry, found {len(sample_refs)}")
 
+    # Artist-reference libraries: every ASH bank exposes the same twelve
+    # browseable collections without changing preset payloads or engine storage.
+    category_source = Path("firmware/src/category.c").read_text(encoding="utf-8")
+    code_match = re.search(r'static const char L\\[\\] = "([^"]*)";', category_source)
+    artist_codes = "rSCYMfmazilq"
+    artist_names = ("SETAOC MAS", "CHLAR", "YANAMASTE", "MULERO", "RENE WISE",
+                    "FUTURE.666", "MYTHON", "MARCAL", "ZISKO", "IGNEZ", "LARA", "JKS")
+    if code_match is None or len(code_match.group(1)) != 31 or len(set(code_match.group(1))) != 31:
+        errors.append("LIBRARIES: category code table must have 31 unique entries")
+    if len(set(artist_codes)) != 12:
+        errors.append("LIBRARIES: artist category codes are not unique")
+    names_match = re.search(r"CAT_NAME\\[CAT_N\\] = \\{([\\s\\S]*?)\\};", category_source)
+    if names_match is None:
+        errors.append("LIBRARIES: category name table missing")
+    else:
+        category_names = re.findall(r'"([^"]*)"', names_match.group(1))
+        for name in artist_names:
+            if name not in category_names:
+                errors.append(f"LIBRARIES: browser category {name} missing")
+    maps_match = re.search(r"PRESET_CAT\\[16\\] = \\{([\\s\\S]*?)\\n\\};", category_source)
+    if maps_match is None:
+        errors.append("LIBRARIES: factory preset category map missing")
+    else:
+        category_maps = re.findall(r'"([^"]*)"', maps_match.group(1))
+        for engine_index in (0, 2, 3, 4, 5, 6, 7, 8, 9, 11, 12):
+            if engine_index >= len(category_maps):
+                errors.append(f"LIBRARIES: engine {engine_index} category map missing")
+                continue
+            mapping = category_maps[engine_index]
+            if len(mapping) != 24 or any(mapping[-12:].count(code) != 1 for code in artist_codes):
+                errors.append(f"LIBRARIES: engine {engine_index} must expose each of the twelve artist collections once")
+
     if errors:
         print("ASH SOUND AUDIT FAILED:", file=sys.stderr)
         for error in errors:
