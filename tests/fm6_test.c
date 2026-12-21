@@ -677,6 +677,27 @@ static void ams(void)
     check("#304 AMS 3, AMD 50: lower again, not silent", r[2] < r[1] && r[2] > r[0] * 0.1);
 }
 
+#if NTRK > 8u
+/* Track-indexed FM6 OWN state is a 16-bit mask on Gold. Clearing one high
+ * track must not erase the OWN-patch state of its neighbours. */
+static void own_mask_tracks(void)
+{
+    uint32_t tr;
+    host_tracks_init();
+    for (tr = 0; tr < NTRK; tr++) {
+        trk[tr].eng_req = ENGI_FM6;
+        trk[tr].p[P_E7] = 0;
+    }
+    for (tr = 8u; tr < NTRK; tr++) {
+        uint16_t expected;
+        fm6_own_ok = (uint16_t)((1u << NTRK) - 1u);
+        expected = (uint16_t)(fm6_own_ok & (uint16_t)~(1u << tr));
+        fm6_track_loaded(&trk[tr]);
+        check("SLOT load on T9-T11 clears only its own bit", fm6_own_ok == expected);
+    }
+}
+#endif
+
 int main(int argc, char **argv)
 {
     uint32_t pi;
@@ -687,6 +708,9 @@ int main(int argc, char **argv)
     macros();
     formats();
     voices();
+#if NTRK > 8u
+    own_mask_tracks();
+#endif
     ams();
     if (!getenv("NOCOST"))
         cost();
