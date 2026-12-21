@@ -164,6 +164,34 @@ def audit_fm6_factory(source, errors):
     print(f"FM6 factory: {len(names)} original six-operator voices")
 
 
+def audit_fm6_preset_browser(errors):
+    """Ensure every generated FM6 factory voice is reachable from the preset browser."""
+    source = Path("firmware/src/eng_fm6.c").read_text(encoding="utf-8")
+    match = re.search(r"static const preset_t FM6_PRESETS\\[\\] = \\{([\\s\\S]*?)\\n\\};", source)
+    if match is None:
+        errors.append("FM6: browser preset table missing")
+        return
+    entries = re.findall(r'^\\s*\\{"([^"]+)",\\s*\\{([^}]*)\\}', match.group(1), re.M)
+    if len(entries) != 16:
+        errors.append(f"FM6: expected 16 browser presets for F1..F16, found {len(entries)}")
+    labels = [name for name, _ in entries]
+    if len(set(labels)) != len(labels):
+        errors.append("FM6: duplicate browser preset label")
+    slots = []
+    for name, params in entries:
+        values = split(params)
+        if len(values) != 8:
+            errors.append(f"FM6/{name}: expected eight engine parameters")
+            continue
+        try:
+            slots.append(int(values[7]))
+        except ValueError:
+            errors.append(f"FM6/{name}: SLOT must be a literal factory index")
+    if slots != list(range(16)):
+        errors.append(f"FM6: browser SLOT values must map in order to F1..F16, got {slots}")
+    print(f"FM6 browser: {len(entries)} presets mapped to {len(set(slots))} factory slots")
+
+
 def main():
     source = Path("firmware/src/engines.c").read_text(encoding="utf-8")
     sample_source = Path("tools/gen_samples.py").read_text(encoding="utf-8")
@@ -171,6 +199,7 @@ def main():
     audit_sample_generator(sample_source, errors)
     fm6_source = Path("tools/gen_fm6_patches.py").read_text(encoding="utf-8")
     audit_fm6_factory(fm6_source, errors)
+    audit_fm6_preset_browser(errors)
     audit_drum_bank(errors)
     for match in ARRAY.finditer(source):
         bank, body = match.groups()
