@@ -9658,11 +9658,18 @@ static int test_home_tracks(void)
     /* Gold: the four-row viewport follows selection through all eleven tracks. */
     song.sel = 10;
     ui.force = 1;
-    frame();
-    ok = tr_px(3 + 22, tr_y(8) + 1) == T_SURF &&
-         tr_px(3 + 22, tr_y(9) + 1) == T_SURF &&
-         tr_px(3 + 22, tr_y(10) + 1) == T_THEME &&
-         tr_px(3 + 22, Y_GRAPH + 3 * TR_PITCH + 1) == T_BG;
+    ui_draw();                                      /* draw-only: no MIDI/input polling may change the selected row */
+    {
+        uint16_t p8 = tr_px(3 + 22, tr_y(8) + 1);
+        uint16_t p9 = tr_px(3 + 22, tr_y(9) + 1);
+        uint16_t p10 = tr_px(3 + 22, tr_y(10) + 1);
+        uint16_t p4 = tr_px(3 + 22, Y_GRAPH + 3 * TR_PITCH + 1);
+        ok = song.sel == 10u && ui.home && home_tracks() &&
+             p8 == T_SURF && p9 == T_SURF && p10 == T_THEME && p4 == T_BG;
+        if (!ok)
+            printf("  HOME TRACKS T11: sel=%u home=%u view=%u pixels=%04x/%04x/%04x/unused=%04x expected=%04x/%04x/%04x/%04x\\n",
+                   song.sel, ui.home, ui_home_view, p8, p9, p10, p4, T_SURF, T_SURF, T_THEME, T_BG);
+    }
     bad += check("ASL Gold HOME TRACKS: selected track 11 scrolls the overview to T9..T11 and clears the unused row", ok);
     song.sel = 1;
     ui.force = 1;
