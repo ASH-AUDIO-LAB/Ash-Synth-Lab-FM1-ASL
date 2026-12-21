@@ -620,7 +620,6 @@ static void demo(const char *dir, uint32_t pi)
         return;
     wav_hdr(w, 0);
     memset(trk, 0, sizeof trk);
-    memset(eng_mem, 0, sizeof eng_mem);
     host_tracks_init();
     host_preset(&trk[0], ENGI_FM6, pi);
     for (s = 0; s < 48u; s++) {                       /* three times through the pattern's 16 steps, 120 BPM 1/16 */
