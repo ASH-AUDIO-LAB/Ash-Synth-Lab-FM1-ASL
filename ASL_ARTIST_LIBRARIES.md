@@ -29,9 +29,9 @@ The FM6 six-operator engine now defines sixteen original factory voices (up from
 - **RITUAL FM** — dark, syncopated metallic tone with slow movement.
 - **IRON STAB** — short, hard-edged industrial chord stab.
 - **DARK GLASS** — tuned, glassy metallic layer for hypnotic accents.
-- **GROOVE TICK** — short percussive FM tick for offbeat detail.
-- **LOW MACHINE** — weighty low-register sequence voice.
-- **HAUNTED AIR** — evolving atmospheric pad.
+- **GROOVE TK** — short percussive FM tick for offbeat detail.
+- **LOW MACH** — weighty low-register sequence voice.
+- **HAUNT AIR** — evolving atmospheric pad.
 - **TAPE PERC** — dry, transient-focused synthetic percussion.
 
 These are newly authored parameter definitions in the repository's FM6 voice format, not recordings or artist presets. Their generated 128-byte patch records are included in the firmware build; actual audibility, gain staging and CPU headroom still need target and hardware verification.
