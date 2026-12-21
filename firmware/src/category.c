@@ -45,7 +45,7 @@ static const char *const PRESET_CAT[16] = {
 };
 static uint32_t preset_cat(uint32_t e, uint32_t k)    /* factory preset k of engine e */
 {
-    static const char L[] = "?BLPUKDFOSCYMabcdefghirfjmazilq";               /* (a letter's index is its CAT_*) */
+    static const char L[] = "?BLPUKDFOSCYM123456789rfjmazilq";               /* (a letter's index is its CAT_*) */
     const char *s = e < NELEM(PRESET_CAT) && PRESET_CAT[e] ? PRESET_CAT[e] : "";
     uint32_t i, c;
     for (i = 0; i < k && s[i]; i++)
