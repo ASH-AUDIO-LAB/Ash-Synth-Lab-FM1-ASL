@@ -167,11 +167,11 @@ def audit_fm6_factory(source, errors):
 def audit_fm6_preset_browser(errors):
     """Ensure every generated FM6 factory voice is reachable from the preset browser."""
     source = Path("firmware/src/eng_fm6.c").read_text(encoding="utf-8")
-    match = re.search(r"static const preset_t FM6_PRESETS\\[\\] = \\{([\\s\\S]*?)\\n\\};", source)
+    match = re.search(r"static const preset_t FM6_PRESETS\[\] = \{([\s\S]*?)\n\};", source)
     if match is None:
         errors.append("FM6: browser preset table missing")
         return
-    entries = re.findall(r'^\\s*\\{"([^"]+)",\\s*\\{([^}]*)\\}', match.group(1), re.M)
+    entries = re.findall(r'^\s*\{"([^"]+)",\s*\{([^}]*)\}', match.group(1), re.M)
     if len(entries) != 16:
         errors.append(f"FM6: expected 16 browser presets for F1..F16, found {len(entries)}")
     labels = [name for name, _ in entries]
