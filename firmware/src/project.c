@@ -130,6 +130,8 @@ typedef struct {
     motion_store_t motion;
     uint8_t fm6[NTRK][FM6_PACKED];             /* each track's FM6 patch, packed (eng_fm6.c) */
     uint8_t mch[NTRK];                         /* 1.5.5: MIDI IN TRACK's channels, as song.mch (PROJ_MIDI_OFF) */
+    int8_t eq_track[NTRK][4];                  /* ASL sidecar v2: project-specific four-band EQ per track */
+    int8_t eq_master[4];                       /* ASL sidecar v2: project-specific master EQ */
     char name[PROJ_NAME_LEN];                  /* the project's name: upper-case ASCII 32..126, 0-padded; "" = none */
     uint32_t sum;
 } project_t;
@@ -860,7 +862,7 @@ static uint32_t proj_tracks_pack(const project_t *q, uint8_t *b, uint32_t cap)
     if (!q || !b || cap < 12u || !chain_valid(&q->chain) || P_COUNT > 255u) return 0u;
     memset(b, 0, 12u);
     memcpy(b, &(uint32_t){PROJ_EXT_MAGIC}, 4u);
-    b[4] = 1u; b[5] = NTRK - NTRK_LEGACY; b[6] = q->chain.count; b[7] = (uint8_t)P_COUNT;
+    b[4] = 2u; b[5] = NTRK - NTRK_LEGACY; b[6] = q->chain.count; b[7] = (uint8_t)P_COUNT;
     for (t = NTRK_LEGACY; t < NTRK; ++t) {
         if (pos + 3u + P_COUNT + NSTEP * 9u + FM6_PACKED > cap ||
             q->t[t].engine >= NENGINES || q->mch[t] > 17u) return 0u;
@@ -897,16 +899,29 @@ static uint32_t proj_tracks_pack(const project_t *q, uint8_t *b, uint32_t cap)
             if (q->chain.row[i].slot[t] > CHAIN_SILENT) return 0u;
             b[pos++] = q->chain.row[i].slot[t];
         }
+    if (pos + NTRK * 4u + 4u > cap) return 0u;
+    for (t = 0; t < NTRK; ++t)
+        for (i = 0; i < 4u; ++i) {
+            int32_t gain = q->eq_track[t][i];
+            if (gain < -12 || gain > 12) return 0u;
+            b[pos++] = (uint8_t)(gain + 12);
+        }
+    for (i = 0; i < 4u; ++i) {
+        int32_t gain = q->eq_master[i];
+        if (gain < -12 || gain > 12) return 0u;
+        b[pos++] = (uint8_t)(gain + 12);
+    }
     return pos;
 }
 
 static int proj_tracks_unpack(project_t *q, const uint8_t *b, uint32_t len)
 {
-    uint32_t pos = 12u, t, i, j, magic;
+    uint32_t pos = 12u, t, i, j, magic, version;
     if (!q || !b || len < 12u) return 0;
     memcpy(&magic, b, 4u);
-    if (magic != PROJ_EXT_MAGIC || b[4] != 1u || b[5] != NTRK - NTRK_LEGACY ||
-        b[6] != q->chain.count || b[7] != P_COUNT) return 0;
+    version = b[4];
+    if (magic != PROJ_EXT_MAGIC || (version != 1u && version != 2u) ||
+        b[5] != NTRK - NTRK_LEGACY || b[6] != q->chain.count || b[7] != P_COUNT) return 0;
     for (t = NTRK_LEGACY; t < NTRK; ++t) {
         if (pos + 3u + P_COUNT + NSTEP * 9u + FM6_PACKED > len) return 0;
         q->t[t].engine = b[pos++];
@@ -939,12 +954,26 @@ static int proj_tracks_unpack(project_t *q, const uint8_t *b, uint32_t len)
             q->fm6[t][i] = b[pos++];
         }
     }
-    if (pos + (uint32_t)q->chain.count * (NTRK - NTRK_LEGACY) != len) return 0;
+    if (pos + (uint32_t)q->chain.count * (NTRK - NTRK_LEGACY) +
+        (version == 2u ? NTRK * 4u + 4u : 0u) != len) return 0;
     for (i = 0; i < q->chain.count; ++i)
         for (t = NTRK_LEGACY; t < NTRK; ++t) {
             q->chain.row[i].slot[t] = b[pos++];
             if (q->chain.row[i].slot[t] > CHAIN_SILENT) return 0;
         }
+    memset(q->eq_track, 0, sizeof q->eq_track);
+    memset(q->eq_master, 0, sizeof q->eq_master);
+    if (version == 2u) {
+        for (t = 0; t < NTRK; ++t)
+            for (i = 0; i < 4u; ++i) {
+                if (b[pos] > 24u) return 0;
+                q->eq_track[t][i] = (int8_t)((int32_t)b[pos++] - 12);
+            }
+        for (i = 0; i < 4u; ++i) {
+            if (b[pos] > 24u) return 0;
+            q->eq_master[i] = (int8_t)((int32_t)b[pos++] - 12);
+        }
+    }
     if (!chain_valid(&q->chain) || !motion_valid(&q->motion)) return 0;
 #ifndef PROJ_HOST
     proj_bound(q);
@@ -1041,7 +1070,11 @@ static void proj_bound(project_t *q)
             const param_desc_t *d = param_desc_of(q->t[t].engine % NENGINES, i);
             q->t[t].p[i] = (int16_t)param_fit(d, q->t[t].p[i]);   /* (a retired KIT: the kit it plays) */
         }
+        for (i = 0; i < 4u; ++i)
+            q->eq_track[t][i] = (int8_t)clamp(q->eq_track[t][i], -12, 12);
     }
+    for (i = 0; i < 4u; ++i)
+        q->eq_master[i] = (int8_t)clamp(q->eq_master[i], -12, 12);
     q->sum = proj_sum(q);
 }
 
@@ -1088,6 +1121,8 @@ static void project_capture(project_t *p)
     }
     p->motion = motion;
     memcpy(p->mch, song.mch, sizeof p->mch);
+    memcpy(p->eq_track, ash_eq_track, sizeof p->eq_track);
+    memcpy(p->eq_master, ash_eq_master, sizeof p->eq_master);
     motion_unguard(f);
     memcpy(p->name, proj_name, str_len(proj_name));
     p->sum = proj_sum(p);
@@ -1320,8 +1355,13 @@ static int project_restore_runtime(const project_t *input)
     for (i = 0; i < G_COUNT; i++)
         if (i != G_SLOT && i != G_LOAD && i != G_SAVE)
             song.g[i] = (int16_t)clamp(p->g[i], GP[i].min, GP[i].max);
-    for (k = 0; k < NTRK; k++)                          /* MIDI IN TRACK's channels (1.5.5; 0, channels 1..4, before) */
+    for (k = 0; k < NTRK; k++) {                        /* MIDI IN TRACK's channels (1.5.5; 0, channels 1..4, before) */
         song.mch[k] = (uint8_t)(p->mch[k] < MCH_N ? p->mch[k] : 0u);
+        for (i = 0; i < 4u; ++i)
+            ash_eq_track[k][i] = (int8_t)clamp(p->eq_track[k][i], -12, 12);
+    }
+    for (i = 0; i < 4u; ++i)
+        ash_eq_master[i] = (int8_t)clamp(p->eq_master[i], -12, 12);
     midi_route = MIDI_ROUTE_AGAIN;                      /* (events_block: what the channels no longer hear let go) */
     for (k = 0; k < NTRK; k++) {
         track_t *t = &trk[k];
