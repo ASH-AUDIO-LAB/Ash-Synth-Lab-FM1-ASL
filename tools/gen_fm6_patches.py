@@ -158,7 +158,7 @@ PATCHES = [
         op(r=(99, 65, 42, 76), l=(99, 80, 60, 0), ol=82, det=7),
         op(r=(99, 78, 55, 82), l=(99, 78, 58, 0), ol=70, fc=2),
         op(ol=0), op(ol=0)], fb=1, lpms=0)),
-    ("HAUNTED AIR", voice("HAUNTED AIR", 5, [
+    ("HAUNT AIR", voice("HAUNT AIR", 5, [
         op(r=(32, 24, 35, 38), l=(99, 95, 88, 0), ol=90, det=5),
         op(r=(28, 22, 32, 35), l=(90, 92, 85, 0), ol=58, fc=4, det=10),
         op(r=(35, 25, 38, 40), l=(99, 94, 90, 0), ol=82, det=12),
