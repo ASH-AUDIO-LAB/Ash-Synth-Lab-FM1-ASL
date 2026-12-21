@@ -1364,6 +1364,7 @@ static int project_restore_runtime(const project_t *input)
     }
     for (i = 0; i < 4u; ++i)
         ash_eq_master[i] = (int8_t)clamp(p->eq_master[i], -12, 12);
+    ash_eq_reset();                              /* clear filter history from the previous project */
     midi_route = MIDI_ROUTE_AGAIN;                      /* (events_block: what the channels no longer hear let go) */
     for (k = 0; k < NTRK; k++) {
         track_t *t = &trk[k];
