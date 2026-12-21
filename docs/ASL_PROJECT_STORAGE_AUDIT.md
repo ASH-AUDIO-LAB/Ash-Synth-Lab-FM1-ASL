@@ -1,55 +1,61 @@
 # ASH SYNTH LAB — Project storage and flash-capacity audit
 
-Status: the eleven-track MIDI sidecar allocation and project/autosave integration are implemented in the firmware branch. Legacy FUN1–FUN10 project records remain unchanged.
+Status: the firmware keeps the legacy FUN1–FUN10 project records byte-for-byte compatible and stores tracks 5–11 in a separate, CRC-linked ASL2 sidecar. Sidecar v2 also persists the four-band EQ for all eleven tracks and the master EQ.
 
 ## Existing storage contract
 
 - SPI NOR erase sector: 4,096 bytes.
-- Object header: 32 bytes; payload starts at offset 256.
-- Existing object payload maximum: 3,840 bytes.
-- Every stored object uses an A/B sector pair. Save writes the non-current copy, commits the header last, and verifies the result. A torn write must leave the previous copy loadable.
-- FUN10 project serialization remains exactly 3,840 bytes. It is not enlarged or rewritten.
+- Standard object payload: 3,840 bytes after the 256-byte header area.
+- ASL logical sidecars use two sectors per A/B copy: 7,424 payload bytes maximum. The first sector preserves the update-loader reserved tail; the second carries the overflow.
+- Every save uses copy-on-write. The commit header is programmed last and the payload is read back and verified.
+- FUN10 remains exactly 3,840 bytes. Its four-track wire layout is not enlarged or rewritten.
 - Four project slots: 0x97000..0x9EFFF.
 - User samples: 0xA0000..0xDBFFF; user presets: 0xDC000..0xDFFFF.
 - OTA staging: 0xE0000..0xE4FFF; autosave: 0xE5000 and 0xE6000.
 - FM6 voice bank: 0xE7000.
+- ASL sidecars use the firmware-owned XDATA1 region 0xE8000..0xFBFFF: four project sidecar pairs and one autosave pair, each A/B copy occupying two sectors.
 - Settings: 0xFC000 and 0xFD000; FM6 user patch bank: 0x9F000 and 0xFE000.
 
-## Verified firmware-owned XDATA allocation
+## Eleven-track project layout
 
-The pinned FM-1 BSP (hugelton/felucca-bsp, fm1_flash.h) defines firmware-owned XDATA1 as 0xE7000..0xFBFFF, separate from the stock store and OTA window. The update loader only writes below 0x93000. It also reserves bytes 0xF00..0xF07 within every 4 KiB sector for its update-record scan; those bytes must remain erased or must not resemble a valid record.
+The base project record retains the established four-track FUN10 format. A separate versioned sidecar, tagged with the CRC-32 of that exact base record, carries the remaining seven full audio tracks (T5–T11):
 
-ASH SYNTH LAB uses only 0xE8000..0xF1FFF for five A/B sidecar pairs:
+- Engine and preset identity, MIDI channel and all P_COUNT track parameters.
+- All 64 steps, including note/chord data, velocity, drum hits/accents, probability/conditions, ratchets and microtiming.
+- The track's packed FM6 patch.
+- The seven additional song-chain lane selections for every chain row.
 
-| Sidecar | Copy A | Copy B |
-|---|---:|---:|
-| Project A | 0xE8000 | 0xE9000 |
-| Project B | 0xEA000 | 0xEB000 |
-| Project C | 0xEC000 | 0xED000 |
-| Project D | 0xEE000 | 0xEF000 |
-| Autosave | 0xF0000 | 0xF1000 |
+The sidecar is not a MIDI-only placeholder. It is the extension codec for the seven additional audio tracks. The current codec uses ASL2 magic and a version byte.
 
-Each sidecar has a 3,584-byte maximum payload. It starts at sector offset 0x100 and ends before offset 0xF00, leaving the loader-reserved tail erased. storage_hw.c permits erase/program only in this exact sidecar region in addition to the pre-existing storage windows.
+## Sidecar v2 — project EQ
 
-## Eleven-track sidecar format
+Sidecar version 2 appends 48 signed EQ gains after the track and chain data:
 
-- The old project payload stays byte-for-byte at its existing 3,840-byte size.
-- A separate versioned sidecar stores logical MIDI tracks 5–11: 64 steps each, independent MIDI channel, pattern length, division, gate, flags, level/pan/EQ metadata, engine/preset identifiers.
-- Each step is packed into seven bytes: four 7-bit notes, note count, step time, flags, velocity, and probability/condition. Drum hit/acc lanes are not used by these pitched MIDI tracks.
-- Payload size is 3,256 bytes: 8-byte header + seven 16-byte track metadata records + 7×64×7-byte steps.
-- The storage commit header tags the sidecar with the CRC-32 of the corresponding project record and the sidecar schema.
-- Save writes the sidecar first, preserving the previous project's matching A/B copy, then commits the normal project record. If the project commit fails, loading searches both sidecar copies for the CRC matching the still-current project.
-- Project rename refreshes the sidecar's project-CRC tag without losing its contents.
-- Autosave has its own fifth sidecar pair and follows the same copy-on-write and CRC matching rules.
-- If no matching sidecar exists (older project, empty slot, damaged sidecar), the logical tracks are initialized safely. FUN1–FUN10 importers remain unchanged.
+- Four independent EQ gains for each of the eleven tracks (44 values).
+- Four independent master EQ gains.
+- Every value is validated to -12..+12 dB before writing and while reading.
+- Project capture copies the live DSP EQ state into the project snapshot; project restore applies it while the audio interrupt is paused.
+- Missing, corrupt or incompatible sidecars initialise extra tracks and all project EQ values safely to defaults.
+- Sidecar v1 remains readable. Since it predates project EQ, it loads with all track and master EQ gains flat.
+
+The encoded sidecar length is bounded by the two-sector 7,424-byte payload capacity. The codec checks capacity and requires an exact length on decode; it never silently truncates the final track, chain or EQ values.
+
+## Atomic save and rollback
+
+- The sidecar is committed first and tagged with the CRC of the new base project record.
+- The normal project record is committed second.
+- When replacing a project, the storage writer preserves the previous project's matching sidecar copy until the new base record commits. If the project commit fails, loading can still find the sidecar matching the old project CRC.
+- The autosave uses its own fifth sidecar pair and the same CRC matching.
+- A missing or corrupt matching sidecar does not prevent legacy project import; tracks 5–11 and EQ fall back to safe defaults.
 
 ## Validation requirements
 
-- Storage host test verifies all five A/B pairs, address boundaries, CRC matching, rollback to the previous project's sidecar, size rejection, and the erased loader-reserved sector tail.
-- Host simulator round-trip verifies all seven 64-step patterns, four-note chords, step flags, velocity, probability/conditions, channel and pattern length.
-- Full firmware regression must pass before producing a GOLD installer.
-- Hardware validation must confirm the FM-1's JEDEC flash ID is one of the supported 1 MiB parts and that save/load survives power interruption. Do not test by flashing an unverified candidate.
+- Host round-trip for every field in tracks 5–11, all 64 steps, FM6 patches, MIDI channels and song-chain lanes.
+- Host round-trip for all 44 EQ values, including negative, zero and +12/-12 boundaries.
+- Backward compatibility for v1 sidecars (flat EQ) and FUN1–FUN10 project records.
+- Corrupt EQ byte, truncated payload, CRC mismatch, power-cut and previous-copy rollback tests.
+- Full firmware regression, target memory report and physical FM-1 save/load/power-cycle validation before release.
 
-## Remaining separation of concerns
+## Hardware boundary
 
-The sidecar persists the seven additional MIDI sequencers. It does not magically create seven additional internal audio engines: the four resident audio render parts and shared eight-voice sounding budget remain separate hardware/runtime limits. The next audio-engine stage must use bounded engine-state allocation and a fair shared voice scheduler; NPART must not simply be raised to eleven.
+The project sidecar solves persistence; it does not by itself prove the runtime can render eleven fully polyphonic tracks. Musical track count, active engine/runtime state and the shared sounding-voice budget remain separate resource limits. Report and test those independently on the FM-1.
