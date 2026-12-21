@@ -1805,6 +1805,18 @@ static void tr_meter(int32_t x, int32_t y, uint32_t c, uint16_t slot, uint16_t f
     if (m)
         cv_rrect(x, y + TR_MH - m, 4, m, m >= 4 ? 2 : 0, fill, slot);
 }
+/* Stable per-track hues for HOME > TRACKS / LEVELS. Grey and monochrome palettes
+ * deliberately stay neutral; the colour strip and every step/meter tint share this map. */
+static uint16_t track_color(uint32_t track)
+{
+    static const uint16_t hue[11] = {
+        0xE35Bu, 0xE58Au, 0xD7B8u, 0x8CBFu, 0x4CAF u,
+        0x37B3u, 0x45A9u, 0x557Fu, 0x8069u, 0xB15Cu, 0xD45Fu
+    };
+    if (settings.palette == UI_GREY_INDEX || settings.palette == UI_BW_INDEX)
+        return T_THEME;
+    return hue[track % 11u];
+}
 static void home_track_row(uint32_t c, uint32_t row)
 {
     track_t *t = &trk[c];
@@ -1812,10 +1824,11 @@ static void home_track_row(uint32_t c, uint32_t row)
     uint32_t sel = c == song.sel, mute = t->p[P_MUTE] != 0, large = (ui_prefs & PREF_LARGE) != 0u, lit = (uint32_t)midi_lit(c);
     uint32_t len = (uint32_t)clamp(t->p[P_SLEN], 1, NSTEP), np = (len + 15u) / 16u, pg, p0, ph, i, sig, carry = 0;
     int32_t y = Y_GRAPH + (int32_t)row * TR_PITCH, m, x, xr = 222, ch = large ? AF_M_CAP_H : AF_S_CAP_H;
+    uint16_t tc = track_color(c);
     uint16_t bg = sel ? T_THEME : T_SURF, half = ux_mix(T_THEME, T_INK, 35);
-    uint16_t cn = sel ? (mute ? ux_mix(T_THEME, T_INK, 55) : T_INK) : mute ? T_DIM : T_THEME;   /* a note */
-    uint16_t ca = sel || mute ? cn : T_ACCENT, cs = sel ? half : T_RAISE;   /* accented; a stub */
-    uint16_t cp = sel ? ux_mix(T_THEME, T_INK, 20) : T_RAISE, cpl = sel ? T_INK : mute ? T_MID : T_TEXT;   /* playing */
+    uint16_t cn = sel ? (mute ? ux_mix(T_THEME, T_INK, 55) : T_INK) : mute ? T_DIM : tc;   /* a note */
+    uint16_t ca = sel || mute ? cn : ux_mix(tc, T_ACCENT, 35), cs = sel ? half : ux_mix(tc, T_BG, 42);
+    uint16_t cp = sel ? ux_mix(T_THEME, T_INK, 20) : ux_mix(tc, T_BG, 22), cpl = sel ? T_INK : mute ? T_MID : tc;
     char b[16];
     pg = song.playing ? t->seq_idx / 16u : sel ? ui.cursor / 16u : 0u;
     if (pg >= np)
@@ -1842,7 +1855,8 @@ static void home_track_row(uint32_t c, uint32_t row)
     ts.meter[c] = (uint8_t)m;
     cv_begin(TR_W, TR_H, T_BG);
     cv_rrect(0, 0, TR_W, TR_H, 5, bg, T_BG);
-    cv_icon_mid(4, TR_H / 2, 16, trk_icon(c, 1), lit ? (sel ? half : T_ACCENT) : sel ? T_INK : mute ? T_DIM : T_MID, bg);
+    cv_rrect(0, 0, 3, TR_H, 1, tc, bg);             /* the track's persistent colour marker */
+    cv_icon_mid(4, TR_H / 2, 16, trk_icon(c, 1), lit ? (sel ? half : T_ACCENT) : sel ? T_INK : mute ? T_DIM : tc, bg);
     if (mute) {                                      /* MUTE: its badge at the name line's end */
         xr -= kc_w(KC_MUTE);
         GFX_HOOK_ALIGN(0, TR_NY(large), 0, TR_NY(large) + ch, AL_V, "tracks row badge on the name's line");
@@ -1891,7 +1905,7 @@ static void home_track_row(uint32_t c, uint32_t row)
     if (np > 1u)                                     /* LEN > 16: the pages, top to bottom */
         for (i = 0; i < np; i++)
             cv_rect(TR_PX, TR_SB - 3 * (int32_t)(np - i) + 1, 3, 2, i == pg ? (sel ? T_INK : T_THEME) : cs);
-    tr_meter(TR_MX, TR_MY, c, cs, sel ? T_INK : T_MID, bg);
+    tr_meter(TR_MX, TR_MY, c, cs, sel ? T_INK : tc, bg);
     cv_blit(3, (uint32_t)y);
 }
 static void draw_home_tracks(void)
