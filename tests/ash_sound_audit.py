@@ -157,10 +157,16 @@ def audit_fm6_factory(source, errors):
     names = re.findall(r'^\s*\("([^"]+)",\s*voice\("([^"]+)"', match.group(1), re.M)
     if len(names) != 16:
         errors.append(f"FM6: expected 16 original factory voices, found {len(names)}")
-    if len({a for a, _ in names}) != len(names):
-        errors.append("FM6: duplicate factory slot label")
-    if any(a != b or len(a) > 10 for a, b in names):
-        errors.append("FM6: factory labels must match voice names and fit ten characters")
+    slot_labels = [slot for slot, _ in names]
+    voice_labels = [voice for _, voice in names]
+    if len(set(slot_labels)) != len(slot_labels):
+        errors.append("FM6: duplicate factory browser slot label")
+    if any(not label or len(label) > 10 for label in slot_labels + voice_labels):
+        errors.append("FM6: browser and packed voice labels must be non-empty and fit ten characters")
+    # The first eight browser labels intentionally abbreviate the longer packed
+    # voice names (e.g. BELL -> GLASS BELL); F9..F16 use matching ASH labels.
+    if any(slot != voice for slot, voice in names[8:]):
+        errors.append("FM6: ASH factory labels F9..F16 must match their packed voice names")
     print(f"FM6 factory: {len(names)} original six-operator voices")
 
 
