@@ -148,11 +148,29 @@ def audit_drum_bank(errors):
 
 
 
+def audit_fm6_factory(source, errors):
+    """Check original FM6 voice definitions and their ten-character device labels."""
+    match = re.search(r"^PATCHES = \[([\s\S]*?)^\]\s*$", source, re.M)
+    if match is None:
+        errors.append("FM6: factory patch table missing")
+        return
+    names = re.findall(r'^\s*\("([^"]+)",\s*voice\("([^"]+)"', match.group(1), re.M)
+    if len(names) != 16:
+        errors.append(f"FM6: expected 16 original factory voices, found {len(names)}")
+    if len({a for a, _ in names}) != len(names):
+        errors.append("FM6: duplicate factory slot label")
+    if any(a != b or len(a) > 10 for a, b in names):
+        errors.append("FM6: factory labels must match voice names and fit ten characters")
+    print(f"FM6 factory: {len(names)} original six-operator voices")
+
+
 def main():
     source = Path("firmware/src/engines.c").read_text(encoding="utf-8")
     sample_source = Path("tools/gen_samples.py").read_text(encoding="utf-8")
     found, errors = {}, []
     audit_sample_generator(sample_source, errors)
+    fm6_source = Path("tools/gen_fm6_patches.py").read_text(encoding="utf-8")
+    audit_fm6_factory(fm6_source, errors)
     audit_drum_bank(errors)
     for match in ARRAY.finditer(source):
         bank, body = match.groups()
