@@ -1040,6 +1040,8 @@ static void proj_tracks_load(project_t *q, uint32_t slot, uint32_t project_crc)
     if (n <= 0 || !proj_tracks_unpack(q, proj_wire_u.raw, (uint32_t)n)) {
         uint32_t t, r;
         proj_extra_track_defaults(q);
+        memset(q->eq_track, 0, sizeof q->eq_track);
+        memset(q->eq_master, 0, sizeof q->eq_master);
         for (t = NTRK_LEGACY; t < NTRK; ++t) q->mch[t] = (uint8_t)(t & 15u);
         for (r = 0; r < q->chain.count && r < CHAIN_ROWS; ++r)
             for (t = NTRK_LEGACY; t < NTRK; ++t)
