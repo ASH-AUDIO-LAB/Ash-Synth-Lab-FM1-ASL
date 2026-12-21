@@ -415,6 +415,24 @@ static int route_track_test(void)
         bad += check(r ? "TRACK, the default channels: channels 1..4 play tracks 1..4, 5..16 nothing (as CH1-4)" :
                          "CH1-4 (for the comparison): channels 1..4 play tracks 1..4, 5..16 nothing", ok);
     }
+    /* ASH: TRACK routing must cover every resident audio part, not just the four
+     * legacy menu entries. Configure all eleven channels directly here so this
+     * test covers the routing core independently of the still-limited menu UI. */
+    midi_test_reset(); song.g[G_ROUTE] = ROUTE_TRACK; song.sel = 0;
+    for (i = 0; i < NTRK; i++) {
+        mch_set(i, i);
+        trk[i].p[P_VOICE] = V_POLY;
+    }
+    events_block(CTL);
+    ok = 1;
+    for (ch = 0; ch < 16u; ch++) {
+        uint32_t note = 48u + ch;
+        queued(0x90u | ch, note, 100, 1);
+        for (i = 0; i < NTRK; i++)
+            ok &= gate_note(&trk[i], note) == (ch < NTRK && i == ch);
+        ok &= midi_slot(ch) == (ch < NTRK ? (int32_t)ch : -1);
+    }
+    bad += check("ASH 11-track MIDI: channels 1..11 address tracks 1..11 independently; 12..16 are ignored", ok);
     /* drums on 10, bass on 2, OMNI, OFF */
     midi_test_reset(); song.sel = 3; song.g[G_ROUTE] = ROUTE_TRACK; trk[0].p[P_VOICE] = trk[2].p[P_VOICE] = V_POLY;
     events_block(CTL);
