@@ -1,12 +1,12 @@
 # ASH SYNTH LAB — BETA GOLD scene and crossfader storage design
 
 **Status:** engineering design only; A/B scenes and manual scene morph are not yet implemented or release-verified. The M-VAVE FM-1 has no physical crossfader.
-**Target:** the four-track / eight-shared-voice M-VAVE FM-1 architecture.
+**Target:** the eleven-track / eleven-shared-voice M-VAVE FM-1 architecture.
 **Do not change:** the existing project format, flash map, or audio ISR path until the storage and CPU gates below are satisfied.
 
 ## 1. Verified constraints from the current source
 
-- Exactly four simultaneous parts: `NPART = NTRK = 4`.
+- Exactly eleven simultaneous parts in the current Gold source: `NPART = NTRK = 11`; `NVOICE_BUDGET = 11` is a shared global sounding-voice budget, not eleven voices per track.
 - Current parameter bank is bounded below 128 IDs; user-preset storage currently reserves 114 parameter positions.
 - Existing project format FUN11 uses the 3,840-byte storage payload ceiling (`ST_PAYLOAD_MAX = 4096 - 256`). The earlier FUN10 comment documents the packed project layout reaching that 3,840-byte limit.
 - Existing flash map is already allocated:
@@ -23,7 +23,7 @@
 
 ## 2. Scene content contract
 
-Each scene A/B should capture only performance-morphable state for the four existing tracks:
+Each scene A/B should capture only performance-morphable state for the eleven existing tracks:
 
 - Continuous sound parameters that are safe to interpolate.
 - Per-track four-band EQ and master four-band EQ.
@@ -40,12 +40,12 @@ Scene A and B must be independently editable and recallable. Scene morph is a lo
 
 ## 3. Storage design gate
 
-Do not append two full copies of all four tracks to FUN11: the project payload is already at its storage ceiling.
+Do not append two full copies of all eleven tracks to FUN11: the project payload is already at its storage ceiling.
 
 Before implementation, select and prove one of these approaches:
 
 1. **Versioned scene sidecar object:** one independently committed object associated with each project slot, using an explicitly reserved flash region confirmed against the complete FM-1 flash map and sample-slot allocator. Use the existing A/B sector commit pattern, sequence number and CRC. A project without a sidecar loads with scenes A/B initialized from its current track state.
-2. **Sparse bounded scene delta:** store only values that differ from the project baseline, with fixed maximum entry counts, strict overflow reporting, and a versioned schema. Prove worst-case size for all four tracks and both scenes; never silently truncate a scene.
+2. **Sparse bounded scene delta:** store only values that differ from the project baseline, with fixed maximum entry counts, strict overflow reporting, and a versioned schema. Prove worst-case size for all eleven tracks and both scenes; never silently truncate a scene.
 3. **Hybrid:** a compact sidecar stores scene metadata and sparse deltas; the existing project remains the base state. This is the preferred direction only if the flash map and worst-case encoded size prove it.
 
 No scene storage may overlap user sample slots, user presets, OTA staging, autosave, FM6 banks, or settings. No flash address may be assumed free because it appears unused by one source file.
@@ -65,7 +65,7 @@ No scene storage may overlap user sample slots, user presets, OTA staging, autos
 
 ## 5. Acceptance tests required before calling scenes complete
 
-- Save/load A and B independently for all four tracks.
+- Save/load A and B independently for all eleven tracks.
 - Scene sidecar CRC and A/B fallback after simulated power cuts.
 - Backward compatibility: old projects with no scene object still load unchanged.
 - Round-trip all captured parameter classes with negative, zero and maximum values.
@@ -129,9 +129,9 @@ A new flash sidecar is blocked because the current map has no free sectors. A mo
 
 - Current persist_t fields are approximately 592 bytes: 16 bytes of scalar header fields, 32-byte panel_t, 4-byte bold, 520-byte favorites block, and 20 bytes of track/master EQ.
 - The storage payload ceiling is 3,840 bytes, leaving approximately 3,248 bytes before extension.
-- Four project slots × two scenes × four tracks × 80 one-byte morphable parameter values = 2,560 bytes.
-- Per-scene four-track EQ plus master EQ adds 20 bytes × two scenes × four project slots = 160 bytes.
-- This leaves approximately 528 bytes for scene validity/version/metadata and a small set of approved global values, subject to exact compiler sizeof/static-assert validation.
+- Four project slots × two scenes × eleven tracks × 80 one-byte morphable parameter values = 7,040 bytes.
+- Per-scene eleven-track EQ plus master EQ adds 48 bytes × two scenes × four project slots = 384 bytes.
+- This exceeds the 3,840-byte storage payload ceiling by at least 3,584 bytes before metadata. The earlier 528-byte headroom estimate was based on a four-track assumption and is invalid for the current eleven-track source.
 
 Parameter values can use the existing signed -64..127 one-byte representation only after each allowlisted parameter's actual range is verified. Do not serialize engine IDs, preset/sample identities, transport, sequence data, or unsafe discrete values as interpolated values.
 
@@ -150,3 +150,35 @@ This candidate avoids claiming a free flash sector and avoids changing FUN11's 3
 ## 12. SAVE gesture ordering correction — source verified
 
 `firmware/src/ui_input.c` calls `btn_hold(&ui.save_t0, B_SAVE, now, ...)` before the normal encoder scan. The helper emits `BT_HOLD` after 700 ms and `undo_swap()` is executed later in the same pass. Thus a naive SAVE+KNOB 1 implementation would undo before it can recognize the encoder turn. The morph feature must explicitly defer the SAVE hold action until release or until the encoder combo is resolved, and consume the relevant encoder delta before normal page editing. The normal SAVE tap must continue to open the SAVE family; SAVE held with no knob turn must still undo. This ordering is now a mandatory regression case.
+
+## 13. Corrected Gold architecture audit — 21 Dec 2026
+
+The current `asl-gold-feature-integration` source has eleven resident audio parts, not four:
+
+- `firmware/src/core.h` defines `NPART 11`, `NTRK NPART`, `NVOICE_BUDGET 11u` and `NSTEP 64`.
+- `track_t` contains per-track sequencer, LFO and engine state; `project_t` stores `proj_trk_t t[NTRK]` and the eleven-track chain.
+- The eleven-track design uses eleven independently rendered audio parts sharing eleven sounding voices globally. It does **not** provide eleven simultaneous polyphonic voices per track.
+- `persist_t` stores `eq_track[NTRK][4]`, so the existing EQ settings are sized for eleven tracks.
+
+This corrects the four-track statements and capacity estimates in Sections 1–6 and 11–12. Those earlier estimates must not be used for implementation or release claims.
+
+### Scene persistence consequence
+
+For the proposed 80-byte allowlist per track, two scenes across all eleven tracks and all four project slots require:
+
+- Parameter values: 4 × 2 × 11 × 80 = **7,040 bytes**.
+- Per-track four-band EQ plus master EQ: 4 × 2 × (11 × 4 + 4) = **384 bytes**.
+- Total before headers, metadata, global parameters or alignment: **7,424 bytes**.
+
+That cannot fit in the existing settings object's 3,840-byte payload. A full fixed-size scene bank for every project slot is therefore **blocked**.
+
+A valid implementation must first design and prove a sparse delta representation, a smaller allowlist, or another storage strategy within the existing flash map. It must include exact worst-case size and `sizeof(persist_t)` checks, backup compatibility, project-slot lifecycle tests and power-loss-safe A/B writes. Do not silently truncate scenes or reserve unallocated flash.
+
+### Current implementation status
+
+- Eleven audio tracks and 64-step patterns: present in source; CI/target and physical-device validation are separate gates.
+- Per-track/master EQ and independent Filter Delay: present in source; regression and target-budget gates remain.
+- Parameter locks, chance/conditions, ratchets, nudges and automation: present in source paths; individual behaviours still require full regression coverage.
+- A/B scenes and manual SAVE+KNOB 1 morph: **not implemented**. SAVE hold currently fires UNDO before the normal encoder scan, so the proposed gesture needs an explicit deferred-SAVE state machine before it can be safely enabled.
+- Full Octatrack-equivalent time-stretch/resampling: **not evidenced**; do not claim it.
+- Eleven-track source configuration is not proof of acceptable worst-case audio load on the physical FM-1.
