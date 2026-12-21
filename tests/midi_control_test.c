@@ -391,6 +391,27 @@ static int route_block_test(void)
  * (channels 1..4) are CH1-4 exactly */
 static void tch(uint32_t k, uint32_t ch) { menu_put(MI_TCH1 + k, ch); events_block(CTL); }
 static void pc(uint32_t ch, uint32_t prog) { queued(0xC0u | ch, prog, 0, 1); }
+static int route_11bit_ownership_test(void)
+{
+    int bad = 0;
+    uint32_t i;
+    midi_test_reset();
+    song.g[G_ROUTE] = ROUTE_TRACK;
+    for (i = 0; i < NTRK; i++) mch_set(i, i);
+    events_block(CTL);
+    for (i = 8; i < 11; i++) {
+        uint32_t note = 84u + i;
+        queued(0x90u | i, note, 100, 1);
+        bad += check("11-track MIDI ownership bit is set for upper track",
+                     (midi_ch[i].targets & (uint16_t)(1u << i)) != 0u &&
+                     midi_owners[i] == 1u && (midi_notes[i][note] & 0x7Fu) == i + 1u);
+        midi_forget_track(i);
+        bad += check("11-track panic clears upper-track MIDI ownership and note",
+                     !(midi_ch[i].targets & (uint16_t)(1u << i)) &&
+                     midi_owners[i] == 0u && midi_notes[i][note] == 0u);
+    }
+    return bad;
+}
 static int route_track_test(void)
 {
     int bad = 0, ok; uint32_t ch, i, r;
@@ -1057,6 +1078,6 @@ static int pc_test(void)
 int main(void)
 {
     int bad = controls_test() + sustain_test() + ownership_test() + clock_test(1) + clock_test(2) + clock_arp_and_boundaries() +
-              arp_ext_stop_test() + usb_burst_test() + route_test() + route_block_test() + route_track_test() + follow_test() + cc_map_test() + learn_test() + pc_test();
+              arp_ext_stop_test() + usb_burst_test() + route_test() + route_block_test() + route_track_test() + route_11bit_ownership_test() + follow_test() + cc_map_test() + learn_test() + pc_test();
     printf("%s\n", bad ? "MIDI CONTROL/CLOCK TEST FAILED" : "MIDI control/clock integration tests passed"); return bad != 0;
 }
