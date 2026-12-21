@@ -179,9 +179,9 @@ int main(void)
                  P_COUNT == PROJ_NP_V3 + 57u && PROJ_NP_V3 == PROJ_NP_V2 + 4u);
     /* The extension sidecar carries full audio state for tracks 5..11, not MIDI-only placeholders. */
     {
-        static uint8_t wire[PROJ_EXT_CAP];
-        project_t src, dst;
-        uint32_t t, i, packed;
+        static uint8_t wire[PROJ_EXT_CAP], legacy_wire[PROJ_EXT_CAP];
+        project_t src, dst, legacy_dst;
+        uint32_t t, i, packed, legacy_len;
         memset(&src, 0, sizeof src);
         chain_defaults(&src.chain);
         src.chain.count = 2u;
@@ -190,6 +190,11 @@ int main(void)
             for (t = NTRK_LEGACY; t < NTRK; ++t)
                 src.chain.row[i].slot[t] = (uint8_t)((i + t) % 4u);
         }
+        for (t = 0; t < NTRK; ++t)
+            for (i = 0; i < 4u; ++i)
+                src.eq_track[t][i] = (int8_t)(((t + i) % 25u) - 12);
+        for (i = 0; i < 4u; ++i)
+            src.eq_master[i] = (int8_t)((int32_t)i * 8 - 12);
         for (t = NTRK_LEGACY; t < NTRK; ++t) {
             src.t[t].engine = 0u;
             src.t[t].preset = (uint8_t)t;
@@ -227,7 +232,26 @@ int main(void)
         for (i = 0; i < src.chain.count; ++i)
             for (t = NTRK_LEGACY; t < NTRK; ++t)
                 ok &= dst.chain.row[i].slot[t] == src.chain.row[i].slot[t];
-        bad += check("ASL extension: seven extra audio tracks retain parameters, 64-step notes, drums, FM6 patches, MIDI channels and song-chain lanes", ok);
+        for (t = 0; t < NTRK; ++t)
+            for (i = 0; i < 4u; ++i)
+                ok &= dst.eq_track[t][i] == src.eq_track[t][i];
+        for (i = 0; i < 4u; ++i)
+            ok &= dst.eq_master[i] == src.eq_master[i];
+        bad += check("ASL extension v2: seven extra audio tracks retain parameters, 64-step notes, drums, FM6 patches, MIDI channels, chain lanes and all 44 EQ gains", ok);
+
+        /* v1 sidecars predate project EQ: they remain readable and initialise EQ flat. */
+        memcpy(legacy_wire, wire, packed);
+        legacy_wire[4] = 1u;
+        legacy_len = packed - (NTRK * 4u + 4u);
+        memset(&legacy_dst, 0, sizeof legacy_dst);
+        legacy_dst.chain = src.chain;
+        ok = proj_tracks_unpack(&legacy_dst, legacy_wire, legacy_len);
+        for (t = 0; t < NTRK; ++t)
+            for (i = 0; i < 4u; ++i)
+                ok &= legacy_dst.eq_track[t][i] == 0;
+        for (i = 0; i < 4u; ++i)
+            ok &= legacy_dst.eq_master[i] == 0;
+        bad += check("ASL extension v1 compatibility: older saved projects load with flat track and master EQ", ok);
     }
 
     bad += check("FUN10 fits one flash object, the retained cache in NOINIT", sizeof(project_store_t) <= 4096u - 256u &&
