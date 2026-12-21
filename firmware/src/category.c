@@ -11,10 +11,11 @@
 enum { CAT_NONE, CAT_BASS, CAT_LEAD, CAT_PAD, CAT_PLUCK, CAT_KEYS, CAT_DRUM, CAT_FX, CAT_OTHER,
        CAT_STAOC, CAT_CHLAR, CAT_YANAMASTE, CAT_MULERO,
        CAT_KICK, CAT_SNARE, CAT_CLAP, CAT_HAT_CLOSED, CAT_HAT_OPEN, CAT_RIDE, CAT_SHAKER, CAT_TOMS, CAT_PERC,
-       CAT_RENE_WISE, CAT_FUTURE666, CAT_JOHN_AMASTE, CAT_N };
+       CAT_RENE_WISE, CAT_FUTURE666, CAT_JOHN_AMASTE,
+       CAT_MYTHON, CAT_MARCAL, CAT_ZISKO, CAT_IGNEZ, CAT_LARA, CAT_JKS, CAT_N };
 static const char *const CAT_NAME[CAT_N] = {"-", "BASS", "LEAD", "PAD", "PLUCK", "KEYS", "DRUM", "FX", "OTHER",
     "SETAOC MAS", "CHLAR", "YANAMASTE", "MULERO", "KICK", "SNARE", "CLAP", "HAT CL", "HAT OP", "RIDE", "SHAKER", "TOMS", "PERC",
-    "RENE WISE", "FUTURE.666", "JOHN AMASTE"};
+    "RENE WISE", "FUTURE.666", "YANAMASTE", "MYTHON", "MARCAL", "ZISKO", "IGNEZ", "LARA", "JKS"};
 /* the category a sound without one is listed under: a kit (DRUM, SLICE: engines 10, 13) DRUM, any other OTHER */
 static uint32_t cat_of_engine(uint32_t e) { return e == 10u || e == 13u ? CAT_DRUM : CAT_OTHER; }
 
@@ -24,27 +25,27 @@ static uint32_t cat_of_engine(uint32_t e) { return e == 10u || e == 13u ? CAT_DR
  * only; SAMPLE's retired PERC, past SMP_NPRESETS): its engine's (cat_of_engine). tests/ui_test.c checks every string
  * against its engine's preset count. A preset's category is a hint for browsing: nothing else reads it */
 static const char *const PRESET_CAT[16] = {
-    "LPBPBKLBULLPBBLPPPBUPPBL",              /* 0 ANALOG: SAW LEAD, SOFT PAD, SQR BASS, PWM STR, ACID, SINE KEY, RAVE, SUB BASS,
+    "LPBPBKLBULLPBRSCYFTAZILQJ",              /* 0 ANALOG: SAW LEAD, SOFT PAD, SQR BASS, PWM STR, ACID, SINE KEY, RAVE, SUB BASS,
                                   * PLUCK, BRASS, WIND, STRINGS, ASH 303 (BASS), TRIBE SUB (BASS), HYPNO PLS (LEAD), DARK STAB (PAD), RITUAL SY (PAD), SHAMAN PAD (PAD), GRIT SUB (BASS), GLASS PLK (PLUCK) */
     "",                          /* 1 DIGITAL (retired) */
-    "LKPLUUPFLFFFFFKBFFLKFBFF",                /* 2 PHASE: BRASS, ORGAN, STRING, RESO, BELL, WIRE */
-    "LBLLLLFFFFFFFFLKFFBPKFPL",                /* 3 LOFI: PULSE LD, WAVE BASS, ARP 8BIT, WAVE LEAD, STEP LEAD */
-    "KKLLBKKFPPLFDBPBFBBKFLLF",              /* 4 SAMPLE: PIANO, (PIANO: the retired TRANH's alias), FLUTE, SAX */
-    "PLBFLBLFFFFFFLFBFFFFLFBF",                /* 5 VOICE: original formants + ASH bank */
-    "BLLUPBBPFFBDBBBLDBBLDLBL",                /* 6 TRIO: FAT BASS, ARP LEAD, SYNC LEAD, RING BELL, CHIP CHOIR */
-    "KKKKKKKFPPKBPBKBFPPBKKBF",                /* 7 WHEEL: original organs + ASH banks */
-    "PFPPBFFBPFFFFFPFFFBFFBFF",                  /* 8 GRAIN: factory presets + ASH bank */
-    "UUUPUDDPUBFFDDKKDDFKFKKF",            /* 9 PHYS: original models + ASH bank */
+    "LKPLUUPFLFFFRSCYFTAZILQJ",                /* 2 PHASE: BRASS, ORGAN, STRING, RESO, BELL, WIRE */
+    "LBLLLLFFFFFFRSCYFTAZILQJ",                /* 3 LOFI: PULSE LD, WAVE BASS, ARP 8BIT, WAVE LEAD, STEP LEAD */
+    "KKLLBKKFPPLFRSCYFTAZILQJ",              /* 4 SAMPLE: PIANO, (PIANO: the retired TRANH's alias), FLUTE, SAX */
+    "PLBFLBLFFFFFFRSCYFTAZILQJ",                /* 5 VOICE: original formants + ASH bank */
+    "BLLUPBBPFFBDRSCYFTAZILQJ",                /* 6 TRIO: FAT BASS, ARP LEAD, SYNC LEAD, RING BELL, CHIP CHOIR */
+    "KKKKKKKFPPKBRSCYFTAZILQJ",                /* 7 WHEEL: original organs + ASH banks */
+    "PFPPBFFBPFFFRSCYFTAZILQJ",                  /* 8 GRAIN: factory presets + ASH bank */
+    "UUUPUDDPUBFFRSCYFTAZILQJ",            /* 9 PHYS: original models + ASH bank */
     "DDDDDDDDDDDDDDDDDD",      /* 18 DRUM presets: original, ASH and 808/909 model profiles */
-    "FFFFFFFFFFFFFFFBFFFFFFBF",                /* 11 NOISE: original textures + ASH banks */
-    "KUBLPUKUBLLPBLFFBBFBBLLF",          /* 12 FM6: factory patches + ASH macro profiles */
+    "FFFFFFFFFFFFRSCYFTAZILQJ",                /* 11 NOISE: original textures + ASH banks */
+    "KUBLPUKUBLLPRSCYFTAZILQJ",          /* 12 FM6: factory patches + ASH macro profiles */
     "DD",                        /* 13 SLICE: CHOP, STUTTER */
     "LLBBKKPD",                  /* 14 ADPCM: SQUARE LEAD, PULSE LEAD, SAW BASS, SUB BASS, SOFT SINE, ORGAN, ECHO PAD,
                                   * NOISE HAT */
 };
 static uint32_t preset_cat(uint32_t e, uint32_t k)    /* factory preset k of engine e */
 {
-    static const char L[] = "?BLPUKDFO";               /* (a letter's index is its CAT_*) */
+    static const char L[] = "?BLPUKDFOSCYMKRFTAZILQJ";               /* (a letter's index is its CAT_*) */
     const char *s = e < NELEM(PRESET_CAT) && PRESET_CAT[e] ? PRESET_CAT[e] : "";
     uint32_t i, c;
     for (i = 0; i < k && s[i]; i++)
