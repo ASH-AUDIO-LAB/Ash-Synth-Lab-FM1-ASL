@@ -152,7 +152,7 @@ PATCHES = [
         op(r=(99, 18, 9, 32), l=(99, 0, 0, 0), ol=80, det=9, rs=3),
         op(r=(99, 25, 12, 38), l=(99, 0, 0, 0), ol=48, fc=12, rs=3),
         op(ol=0), op(ol=0)], fb=3, lpms=0)),
-    ("LOW MACHINE", voice("LOW MACHINE", 5, [
+    ("LOW MACH", voice("LOW MACH", 5, [
         op(r=(99, 60, 48, 78), l=(99, 88, 68, 0), ol=99, kvs=2),
         op(r=(99, 72, 50, 80), l=(99, 82, 62, 0), ol=84, fc=4, kvs=5),
         op(r=(99, 65, 42, 76), l=(99, 80, 60, 0), ol=82, det=7),
