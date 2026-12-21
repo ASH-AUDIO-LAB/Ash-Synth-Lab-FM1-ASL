@@ -1810,7 +1810,7 @@ static void tr_meter(int32_t x, int32_t y, uint32_t c, uint16_t slot, uint16_t f
 static uint16_t track_color(uint32_t track)
 {
     static const uint16_t hue[11] = {
-        0xE35Bu, 0xE58Au, 0xD7B8u, 0x8CBFu, 0x4CAF u,
+        0xE35Bu, 0xE58Au, 0xD7B8u, 0x8CBFu, 0x4CAFu,
         0x37B3u, 0x45A9u, 0x557Fu, 0x8069u, 0xB15Cu, 0xD45Fu
     };
     if (settings.palette == UI_GREY_INDEX || settings.palette == UI_BW_INDEX)
