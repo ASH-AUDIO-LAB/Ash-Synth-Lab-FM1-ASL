@@ -252,6 +252,12 @@ int main(void)
         for (i = 0; i < 4u; ++i)
             ok &= legacy_dst.eq_master[i] == 0;
         bad += check("ASL extension v1 compatibility: older saved projects load with flat track and master EQ", ok);
+
+        memcpy(legacy_wire, wire, packed);
+        legacy_wire[packed - 1u] = 25u;             /* an EQ gain outside -12..+12 dB */
+        memset(&legacy_dst, 0, sizeof legacy_dst);
+        legacy_dst.chain = src.chain;
+        bad += check("ASL extension v2 rejects an out-of-range EQ gain", !proj_tracks_unpack(&legacy_dst, legacy_wire, packed));
     }
 
     bad += check("FUN10 fits one flash object, the retained cache in NOINIT", sizeof(project_store_t) <= 4096u - 256u &&
