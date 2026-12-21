@@ -192,7 +192,7 @@ int main(void)
         }
         for (t = 0; t < NTRK; ++t)
             for (i = 0; i < 4u; ++i)
-                src.eq_track[t][i] = (int8_t)(((t + i) % 25u) - 12);
+                src.eq_track[t][i] = (int8_t)((int32_t)((t + i) % 25u) - 12);
         for (i = 0; i < 4u; ++i)
             src.eq_master[i] = (int8_t)((int32_t)i * 8 - 12);
         for (t = NTRK_LEGACY; t < NTRK; ++t) {
