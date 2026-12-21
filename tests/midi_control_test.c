@@ -433,6 +433,17 @@ static int route_track_test(void)
         ok &= midi_slot(ch) == (ch < NTRK ? (int32_t)ch : -1);
     }
     bad += check("ASH 11-track MIDI: channels 1..11 address tracks 1..11 independently; 12..16 are ignored", ok);
+    /* The seven added tracks live in the ASL two-sector project extension.
+     * Verify their MIDI channel assignments survive the same save/load path
+     * as the four legacy tracks; do not merely test the in-RAM song.mch map. */
+    midi_test_reset(); song.g[G_ROUTE] = ROUTE_TRACK;
+    for (i = 0; i < NTRK; i++) mch_set(i, (i * 3u + 2u) & 15u);
+    project_save(3);
+    for (i = 0; i < NTRK; i++) mch_set(i, MCH_OFF);
+    project_load(3);
+    ok = song.g[G_ROUTE] == ROUTE_TRACK;
+    for (i = 0; i < NTRK; i++) ok &= mch_get(i) == ((i * 3u + 2u) & 15u);
+    bad += check("ASH 11-track MIDI: all eleven per-track channel assignments survive project save/load", ok);
     /* drums on 10, bass on 2, OMNI, OFF */
     midi_test_reset(); song.sel = 3; song.g[G_ROUTE] = ROUTE_TRACK; trk[0].p[P_VOICE] = trk[2].p[P_VOICE] = V_POLY;
     events_block(CTL);
