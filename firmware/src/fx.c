@@ -60,6 +60,14 @@ static int32_t ash_eq_sample(int32_t x, int32_t *state, const int8_t *gain)
     if (sum < -2147483648LL) sum = -2147483648LL;
     return (int32_t)sum;
 }
+/* Called at a stopped project boundary: do not carry filter history from the previous project. */
+static void ash_eq_reset(void)
+{
+    memset(ash_eq_track_state, 0, sizeof ash_eq_track_state);
+    memset(ash_eq_master_state, 0, sizeof ash_eq_master_state);
+    ash_eq_master_active = 0u;
+}
+
 static void ash_eq_track_block(track_t *t, int32_t *b, uint32_t n, uint32_t channel)
 {
     uint32_t i, k = (uint32_t)(t - trk);
