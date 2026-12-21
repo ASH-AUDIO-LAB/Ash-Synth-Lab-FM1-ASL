@@ -49,8 +49,6 @@ static int grain_partial_tail_guard(void)
     if (!P->zcnt[0] || P->zdone[0] != P->zcnt[0])
         return 0;
     reset();
-    memset(eng_mem, 0, sizeof eng_mem);
-    memset(eng_mem_owner, 0, sizeof eng_mem_owner);
     return 1;
 }
 int main(int argc, char **argv)
