@@ -47,7 +47,8 @@ static volatile uint32_t fm6_pgen[NTRK];         /* +1 after each write of fm6_p
                                                   * store for the audio side; with fm6_eff_drop) */
 static uint8_t fm6_slot[NTRK];                   /* the SLOT value last loaded (main loop); 0xFF = none */
 static uint8_t fm6_own[NTRK][FM6_PACKED] __attribute__((section(".pool")));   /* the own patch while SLOT shows a factory one (fm6_poll) */
-static uint8_t fm6_own_ok;                       /* bit tr: fm6_own[tr] holds it */
+static uint16_t fm6_own_ok;                      /* bit tr: fm6_own[tr] holds it (NTRK may exceed eight) */
+_Static_assert(NTRK <= 16u, "FM6 own-patch mask must cover every track");
 static struct {                                  /* the patch through the macros: the audio ISR's copy */
     uint8_t p[FP_SIZE + 1u];
     uint32_t gen;                                /* fm6_pgen[t] it was made at */
@@ -203,7 +204,7 @@ static void fm6_adopt(uint32_t tr)
     track_t *t = &trk[tr % NTRK];
     int32_t s = t->p[P_E7];
     tr %= NTRK;
-    fm6_own_ok &= (uint8_t)~(1u << tr);
+    fm6_own_ok &= (uint16_t)~(1u << tr);
     if (t->eng_req == ENGI_FM6) {
         uint8_t v[FP_SIZE + 1u];
         uint32_t k, f = s >= 0 && s < (int32_t)FM6_NFACTORY ? (uint32_t)s : 0u;
@@ -260,7 +261,7 @@ static void fm6_poll(void)
                 fm6_unpack(fm6_own[tr], v);
                 fm6_set_patch(tr, v);
             }
-            fm6_own_ok &= (uint8_t)~bit;
+            fm6_own_ok &= (uint16_t)~bit;
             fm6_slot[tr] = FM6_OWN;
             if (s != FM6_OWN)
                 trk[tr].p[P_E7] = FM6_OWN;
@@ -268,7 +269,7 @@ static void fm6_poll(void)
         }
         if (fm6_slot[tr] == FM6_OWN && !(fm6_own_ok & bit) && fm6_slot_ok(s)) {
             fm6_pack(fm6_patch[tr], fm6_own[tr]);
-            fm6_own_ok |= (uint8_t)bit;
+            fm6_own_ok |= (uint16_t)bit;
         }
         if (fm6_load_slot(tr, (uint32_t)s))                  /* a bank slot without a voice: SLOT back */
             trk[tr].p[P_E7] = (int16_t)(fm6_slot[tr] <= FM6_OWN + FM6_NBANK ? fm6_slot[tr] : FM6_OWN);
