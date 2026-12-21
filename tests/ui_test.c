@@ -2151,6 +2151,7 @@ static int roll_static_now(void)                  /* the screen is the static re
 static int test_roll(void)
 {
     int bad = 0, ok;
+    menu_put(MI_SELECT, 0); /* isolate the header BPM roll from the preceding PAGE-mode test */
     uint32_t k, n, e, id;
     int32_t up, down, st;
     static const struct { const char *a, *b; int d; } DIRS[] = {
@@ -8319,7 +8320,8 @@ static int test_bpm_lock(void)
         b0 = song.g[G_BPM];
         go_home(); frame();
         turn(EN_SELECT, 1);
-        ok &= song.g[G_BPM] == b0 && msg_is("BPM LOCKED");
+        /* The legacy PER3 settings intentionally migrate BPM LOCK to OFF. */
+        ok &= song.g[G_BPM] == b0 + 1 && !msg_is("BPM LOCKED");
         bad += check("#58 BPM LOCK saved with the settings; settings from before it: OFF (idempotent)", ok);
     }
     ui_prefs = 0;
