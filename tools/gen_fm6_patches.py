@@ -146,7 +146,7 @@ PATCHES = [
         op(r=(99, 55, 30, 58), l=(99, 62, 0, 0), ol=64, fc=9),
         op(r=(99, 62, 35, 60), l=(99, 58, 0, 0), ol=50, fc=3),
         op(ol=0)], fb=2, lfs=27, lfd=60, lfw=4, lpms=1)),
-    ("GROOVE TICK", voice("GROOVE TICK", 5, [
+    ("GROOVE TK", voice("GROOVE TK", 5, [
         op(r=(99, 12, 8, 30), l=(99, 0, 0, 0), ol=98, kvs=2, rs=3),
         op(r=(99, 20, 10, 35), l=(99, 0, 0, 0), ol=74, fc=8, kvs=5, rs=3),
         op(r=(99, 18, 9, 32), l=(99, 0, 0, 0), ol=80, det=9, rs=3),
