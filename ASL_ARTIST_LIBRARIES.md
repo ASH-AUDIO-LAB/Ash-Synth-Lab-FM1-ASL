@@ -21,6 +21,21 @@ The collections use the twelve ASH-designed presets already present at the end o
 | LARA | fluid harmonic movement, glassy tones, atmospheric detail |
 | JKS | hardgroove drive, tribal energy, forceful rhythmic and metallic layers |
 
+## FM6 factory voice expansion
+
+The FM6 six-operator engine now defines sixteen original factory voices (up from eight). The eight additions are:
+
+- **SUB PULSE** — focused sub layer with a restrained FM edge.
+- **RITUAL FM** — dark, syncopated metallic tone with slow movement.
+- **IRON STAB** — short, hard-edged industrial chord stab.
+- **DARK GLASS** — tuned, glassy metallic layer for hypnotic accents.
+- **GROOVE TICK** — short percussive FM tick for offbeat detail.
+- **LOW MACHINE** — weighty low-register sequence voice.
+- **HAUNTED AIR** — evolving atmospheric pad.
+- **TAPE PERC** — dry, transient-focused synthetic percussion.
+
+These are newly authored parameter definitions in the repository's FM6 voice format, not recordings or artist presets. Their generated 128-byte patch records are included in the firmware build; actual audibility, gain staging and CPU headroom still need target and hardware verification.
+
 ## Preset index
 
 Each row lists the corresponding preset in the same category across the engine banks. The SAMPLE entry is a generated profile using the existing CC0 PIANO / FLUTE / SAX source material; it is not a new recording.
