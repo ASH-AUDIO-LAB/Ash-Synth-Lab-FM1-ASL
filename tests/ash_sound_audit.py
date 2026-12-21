@@ -371,9 +371,9 @@ def main():
     # accidental regressions back to the four-track UI. Static guard only;
     # renderer pixel/layout tests remain the visual verification.
     colors_source = Path("firmware/src/track_colors.h").read_text(encoding="utf-8")
-    count_match = re.search(r"#define ASL_TRACK_COUNT (\\d+)u", colors_source)
+    count_match = re.search(r"#define ASL_TRACK_COUNT (\d+)u", colors_source)
     palette_match = re.search(
-        r"ASL_TRACK_COLOR_RGB565\\[ASL_TRACK_COUNT\\]\\s*=\\s*\\{([\\s\\S]*?)\\};",
+        r"ASL_TRACK_COLOR_RGB565\[ASL_TRACK_COUNT\]\s*=\s*\{([\s\S]*?)\};",
         colors_source,
     )
     palette = re.findall(r"0x([0-9A-Fa-f]{4})u", palette_match.group(1)) if palette_match else []
@@ -381,14 +381,14 @@ def main():
         errors.append("TRACK COLORS: ASL_TRACK_COUNT must remain 11")
     if len(palette) != 11 or len(set(palette)) != 11:
         errors.append("TRACK COLORS: eleven distinct RGB565 entries are required")
-    if not re.search(r"track < ASL_TRACK_COUNT \\? track : 0u", colors_source):
+    if not re.search(r"track < ASL_TRACK_COUNT \? track : 0u", colors_source):
         errors.append("TRACK COLORS: out-of-range track fallback must remain bounded")
     graph_source = Path("firmware/src/ui_graph.c").read_text(encoding="utf-8")
     if '#include "track_colors.h"' not in graph_source:
         errors.append("TRACK COLORS: graph renderer must include the shared palette")
-    if len(re.findall(r"asl_track_color_theme\\(trk_index\\(t\\)\\)", graph_source)) < 2:
+    if len(re.findall(r"asl_track_color_theme\(trk_index\(t\)\)", graph_source)) < 2:
         errors.append("TRACK COLORS: piano roll and drum grid must retain per-track identity")
-    if len(re.findall(r"asl_track_color_theme\\(c\\)", graph_source)) < 2:
+    if len(re.findall(r"asl_track_color_theme\(c\)", graph_source)) < 2:
         errors.append("TRACK COLORS: mixer / track views must retain per-track identity")
 
 
