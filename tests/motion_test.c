@@ -863,6 +863,38 @@ static int scenes_ab_morph(void)
         trk[0].p[P_PAN] == 40 && trk[3].p[P_PAN] == 37);
     bad += check("mid morph interpolates continuously and rejects out-of-range values", scene_morph(64u) == 0 &&
         trk[0].p[P_LEVEL] > 12 && trk[0].p[P_LEVEL] < 112 && scene_morph(128u) != 0);
+    /* Exhaustively exercise every captured parameter at its declared limits. */
+    {
+        uint32_t p;
+        int schema_bad = 0;
+        for (t = 0; t < NTRK; t++)
+            for (p = 0; p < SCENE_PARAMS; p++) {
+                const param_desc_t *d = track_desc(&trk[t], scene_param[p]);
+                if (!d || d->min > d->max) { schema_bad++; continue; }
+                trk[t].p[scene_param[p]] = d->min;
+            }
+        if (!schema_bad && scene_capture(0u) != 0) schema_bad++;
+        for (t = 0; t < NTRK; t++)
+            for (p = 0; p < SCENE_PARAMS; p++) {
+                const param_desc_t *d = track_desc(&trk[t], scene_param[p]);
+                if (d) trk[t].p[scene_param[p]] = d->max;
+            }
+        if (!schema_bad && scene_capture(1u) != 0) schema_bad++;
+        if (!schema_bad && scene_morph(0u) != 0) schema_bad++;
+        for (t = 0; t < NTRK; t++)
+            for (p = 0; p < SCENE_PARAMS; p++) {
+                const param_desc_t *d = track_desc(&trk[t], scene_param[p]);
+                if (d && trk[t].p[scene_param[p]] != d->min) schema_bad++;
+            }
+        if (!schema_bad && scene_morph(127u) != 0) schema_bad++;
+        for (t = 0; t < NTRK; t++)
+            for (p = 0; p < SCENE_PARAMS; p++) {
+                const param_desc_t *d = track_desc(&trk[t], scene_param[p]);
+                if (d && trk[t].p[scene_param[p]] != d->max) schema_bad++;
+            }
+        bad += check("all scene parameters on every track round-trip both descriptor limits", schema_bad == 0);
+    }
+    ui_power_on();
     return bad;
 }
 int main(void)
