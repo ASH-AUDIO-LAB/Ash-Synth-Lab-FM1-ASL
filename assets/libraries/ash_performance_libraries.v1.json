@@ -1,0 +1,356 @@
+{
+  "format": "ASH-SYNTH-LAB-performance-library",
+  "version": 1,
+  "scope": "Curated indexes over factory firmware patches; not additional device preset slots.",
+  "collections": [
+    {
+      "id": "ASL-01",
+      "name": "HYPNOTIC FOUNDATION",
+      "purpose": "rolling bass, low pulses and restrained tonal movement.",
+      "patches": {
+        "ANALOG": [
+          "SUB BASS",
+          "TRIBE SUB",
+          "GRIT SUB",
+          "LOW TIDE"
+        ],
+        "TRIO": [
+          "FAT BASS",
+          "ASH SUB",
+          "GRAVEL SUB",
+          "NIGHT PULSE"
+        ],
+        "FM6": [
+          "FM BASS",
+          "SUB MOD",
+          "SUB ORBIT",
+          "DARK OPERATOR"
+        ],
+        "GRAIN": [
+          "BASS PARTICLE",
+          "SUB ATMOS"
+        ]
+      },
+      "performance": "keep the fundamental stable; automate filter and decay in small movements. Avoid stacking several sub-heavy parts."
+    },
+    {
+      "id": "ASL-02",
+      "name": "RENE WISE / DEEP HYPNOSIS",
+      "purpose": "minimal, evolving loops with no oversized lead.",
+      "patches": {
+        "ANALOG": [
+          "HYPNO PLS",
+          "BASALT",
+          "IRON VEIL"
+        ],
+        "PHASE": [
+          "HYPNO",
+          "NARROW PULSE",
+          "MIRROR TONE"
+        ],
+        "TRIO": [
+          "NIGHT PULSE",
+          "STEPPED METAL",
+          "HOLLOW DRIVE"
+        ],
+        "GRAIN": [
+          "SILT MOTION",
+          "PHANTOM BED"
+        ]
+      },
+      "performance": "use one repeating tonal voice, one quiet texture and dry percussion. Slow changes should be felt rather than heard as a sweep."
+    },
+    {
+      "id": "ASL-03",
+      "name": "HARDGROOVE TOOLBOX",
+      "purpose": "short stabs, punchy syncopation and fast rhythmic accents.",
+      "patches": {
+        "ANALOG": [
+          "DARK STAB",
+          "IRON VEIL",
+          "ASH 303"
+        ],
+        "TRIO": [
+          "PULSE TRIBE",
+          "VOLT STAB",
+          "PHASE KICK",
+          "WARPED TOM"
+        ],
+        "PHASE": [
+          "COLD ARC",
+          "FRACTURE",
+          "RUSTED EDGE"
+        ],
+        "FM6": [
+          "IRON BELL",
+          "METAL SEQUENCE"
+        ]
+      },
+      "performance": "shorten release, use velocity/accent variation, and keep reverb low on the transient layer."
+    },
+    {
+      "id": "ASL-04",
+      "name": "TRIBAL PERCUSSION",
+      "purpose": "tuned drums, hand-drum colors and metallic rhythmic answers.",
+      "patches": {
+        "PHYS": [
+          "HAND DRUM",
+          "TOMS",
+          "TRIBE SKIN",
+          "SKIN TOM",
+          "RITUAL BELL",
+          "STEEL TICK"
+        ],
+        "TRIO": [
+          "WARPED TOM",
+          "PHASE KICK",
+          "TRIBAL ENGINE"
+        ],
+        "ANALOG": [
+          "TRIBE SUB"
+        ]
+      },
+      "performance": "use the DRUM engine's eight modeled lanes and GM map. Layer tuned PHYS hits sparingly; leave kick and snare transients clear."
+    },
+    {
+      "id": "ASL-05",
+      "name": "INDUSTRIAL / IRON",
+      "purpose": "concrete, metallic resonances and controlled aggression.",
+      "patches": {
+        "PHASE": [
+          "FRACTURE",
+          "RUSTED EDGE",
+          "DENSE CIRCUIT",
+          "COLD MACHINE"
+        ],
+        "PHYS": [
+          "MUTED ANVIL",
+          "TUNED SLAB",
+          "RINGING PLATE",
+          "BASALT BELL"
+        ],
+        "FM6": [
+          "IRON BELL",
+          "RITUAL METAL",
+          "FM PRESSURE"
+        ],
+        "NOISE": [
+          "CONCRETE",
+          "METAL BREATH"
+        ]
+      },
+      "performance": "use short decay for rhythmic hits; longer tails only on occasional fills. Check resonant peaks before raising drive."
+    },
+    {
+      "id": "ASL-06",
+      "name": "DARK ATMOSPHERES",
+      "purpose": "sparse beds, air, drones and transitions.",
+      "patches": {
+        "GRAIN": [
+          "DARK DUST",
+          "VOID RAIN",
+          "PHANTOM BED",
+          "EMBER FIELD",
+          "SUB ATMOS"
+        ],
+        "NOISE": [
+          "DARK AIR",
+          "SUB STATIC",
+          "DIGITAL FOG",
+          "AIR SHAFT"
+        ],
+        "VOICE": [
+          "BREATH TEMPLE",
+          "VOWEL DRONE",
+          "LOW CHANT"
+        ],
+        "WHEEL": [
+          "CATHEDRAL",
+          "DUST CHORALE"
+        ]
+      },
+      "performance": "keep ambience below the rhythmic foreground. Fade or filter layers out before dense drops."
+    },
+    {
+      "id": "ASL-07",
+      "name": "FORMANT / RITUAL VOICES",
+      "purpose": "non-literal vocal-like tones, throat textures and chant drones.",
+      "patches": {
+        "VOICE": [
+          "LOW CHANT",
+          "BREATH TEMPLE",
+          "HOLLOW CHANT",
+          "FORMANT KNIFE",
+          "GUTTER TALK",
+          "SHATTER VOX"
+        ],
+        "WHEEL": [
+          "ASH RITUAL",
+          "IRON CHOIR",
+          "WORN REED"
+        ],
+        "GRAIN": [
+          "MICRO RITUAL",
+          "RITUAL DUST"
+        ]
+      },
+      "performance": "use as tonal punctuation or low-level atmosphere, not as a lead competing with the kick."
+    },
+    {
+      "id": "ASL-08",
+      "name": "GLASS / COLD CIRCUITS",
+      "purpose": "narrow crystalline tones, brittle plucks and cold FM.",
+      "patches": {
+        "FM6": [
+          "GLASS FM",
+          "GLASS SUB",
+          "DARK FM",
+          "HOLLOW FM"
+        ],
+        "PHASE": [
+          "BLACK PRISM",
+          "GLASS NEEDLE",
+          "ORBITAL GLASS",
+          "SHARD"
+        ],
+        "ANALOG": [
+          "GLASS PLK"
+        ],
+        "PHYS": [
+          "GLASS CAVITY"
+        ]
+      },
+      "performance": "use short notes and moderate level. Add width to upper layers only; keep bass centered."
+    },
+    {
+      "id": "ASL-09",
+      "name": "TAPE / DEGRADED MACHINES",
+      "purpose": "unstable digital timbres, broken tape and lo-fi motion.",
+      "patches": {
+        "LOFI": [
+          "TAPE GHOST",
+          "ASH MEMORY",
+          "BIT ROTOR",
+          "TAPE MOTOR",
+          "BROKEN TAPE",
+          "GLITCH CHOIR"
+        ],
+        "NOISE": [
+          "STATIC",
+          "IRON RAIN",
+          "WIND TUNNEL"
+        ],
+        "GRAIN": [
+          "CINDER",
+          "FROZEN RUST"
+        ]
+      },
+      "performance": "introduce texture in gaps and breakdowns. Avoid filling every bar with noise."
+    },
+    {
+      "id": "ASL-10",
+      "name": "SEQUENCED PULSES",
+      "purpose": "repeating sequences, interlocking pulses and hypnotic rhythmic pitch.",
+      "patches": {
+        "TRIO": [
+          "NIGHT PULSE",
+          "STEPPED METAL",
+          "PULSE TRIBE",
+          "RUBBER TONE"
+        ],
+        "FM6": [
+          "METAL SEQUENCE",
+          "HYPNO EP",
+          "TRIBE FM"
+        ],
+        "PHASE": [
+          "NARROW PULSE",
+          "SUB PHASER"
+        ],
+        "LOFI": [
+          "SQUARE TICK",
+          "NOISY STEP"
+        ]
+      },
+      "performance": "offset phrase lengths and note accents; use rests to make the loop breathe."
+    },
+    {
+      "id": "ASL-11",
+      "name": "LOW-END / SUB ARCHITECTURE",
+      "purpose": "distinct sub roles without masking the kick.",
+      "patches": {
+        "ANALOG": [
+          "SUB BASS",
+          "GRIT SUB",
+          "LOW TIDE"
+        ],
+        "TRIO": [
+          "ASH SUB",
+          "GRAVEL SUB",
+          "BLADE SUB"
+        ],
+        "FM6": [
+          "SUB MOD",
+          "SUB ORBIT",
+          "GLASS SUB"
+        ],
+        "VOICE": [
+          "VOCAL SUB"
+        ],
+        "GRAIN": [
+          "BASS PARTICLE",
+          "SUB ATMOS"
+        ]
+      },
+      "performance": "choose one primary sub per arrangement section. Keep competing bass parts higher or shorter; check phase and mono compatibility."
+    },
+    {
+      "id": "ASL-12",
+      "name": "TRANSITIONS / IMPACTS",
+      "purpose": "fills, risers, punctuation and scene changes.",
+      "patches": {
+        "NOISE": [
+          "DUST IMPACT",
+          "DIGITAL FOG",
+          "WIND TUNNEL",
+          "WHITE RITUAL"
+        ],
+        "GRAIN": [
+          "EMBER FIELD",
+          "GLASS SWARM",
+          "SHARD FIELD",
+          "VOID RAIN"
+        ],
+        "PHYS": [
+          "RINGING PLATE",
+          "MUTED ANVIL"
+        ],
+        "PHASE": [
+          "FRACTURE",
+          "COLD ARC"
+        ]
+      },
+      "performance": "automate level and filter deliberately; do not let long tails obscure the next downbeat."
+    }
+  ],
+  "sample_profiles": [
+    "ASH PIANO"
+  ],
+  "drum_kits": [
+    "STD",
+    "80",
+    "10",
+    "66",
+    "55",
+    "77",
+    "DEEP",
+    "TIGHT",
+    "PERC"
+  ],
+  "notes": [
+    "Original ASH sound-design groupings; no artist presets or endorsements.",
+    "SAMPLE profiles are parameter variations of credited CC0 source recordings.",
+    "Drum kits are modeled, not WAV sample packs.",
+    "This manifest is not yet a device-import format."
+  ]
+}
