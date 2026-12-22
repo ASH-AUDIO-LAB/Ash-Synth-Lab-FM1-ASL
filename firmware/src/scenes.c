@@ -3,7 +3,7 @@
  *
  * Scenes deliberately store only continuous, musically safe controls. Engine
  * identity, transport, MIDI routing, voice allocation and discrete modes are
- * never morphed. Two scenes for four tracks cost 560 bytes of static RAM.
+ * never morphed. Two scenes for four tracks cost 544 bytes of static RAM.
  * Capture/morph are main-loop operations; publication is protected from the
  * audio ISR with the same guard used by motion.c.
  */
@@ -16,6 +16,7 @@ static const uint8_t scene_param[SCENE_PARAMS] = {
     P_IA, P_IB, P_IC, P_IMIX,
     P_E0, P_E1, P_E2, P_E3, P_E4, P_E5, P_E6, P_E7
 };
+_Static_assert(NELEM(scene_param) == SCENE_PARAMS, "scene parameter schema");
 static int16_t scene_value[2][NTRK][SCENE_PARAMS];
 static uint8_t scene_valid[2];
 static uint8_t scene_mix;
@@ -46,7 +47,8 @@ static int scene_morph(uint32_t amount)
             uint32_t id = scene_param[p];
             const param_desc_t *d = track_desc(q, id);
             int32_t a = scene_value[0][t][p], b = scene_value[1][t][p];
-            int32_t v = (a * (127 - (int32_t)amount) + b * (int32_t)amount + 63) / 127;
+            int32_t delta = (b - a) * (int32_t)amount;
+            int32_t v = a + (delta >= 0 ? (delta + 63) / 127 : (delta - 63) / 127);
             if (d) v = clamp(v, d->min, d->max);
             q->p[id] = (int16_t)v;
         }
