@@ -25,6 +25,7 @@ static int sample_slots(void)
     /* 16 zones over overlapping data, each almost the whole slot (every zone inside the data) */
     h = (smp_user_hdr_t *)host_samples[0];
     h->magic = SMP_USER_MAGIC; h->version = 1; h->nz = 16; h->data_len = dl;
+    h->crc = smp_crc32((const uint8_t *)h + SMP_USER_DATA, dl);
     for (i = 0; i < 16u; i++) zone_set(&h->zone[i], 32u * i, 2u * (dl - 32u * i));
     smp_user_scan(0);
 #if FELUCCA_SLICE
@@ -36,6 +37,7 @@ static int sample_slots(void)
     /* zone 0 good, zone 1 malformed: nothing of the slot is left (usr_zone[1][0] was copied before the check) */
     h = (smp_user_hdr_t *)host_samples[1];
     h->magic = SMP_USER_MAGIC; h->version = 1; h->nz = 2; h->data_len = 4096;
+    h->crc = smp_crc32((const uint8_t *)h + SMP_USER_DATA, h->data_len);
     zone_set(&h->zone[0], 0, 4096);
     zone_set(&h->zone[1], 0, 4096); h->zone[1].idx = 99;
     smp_user_scan(1);
