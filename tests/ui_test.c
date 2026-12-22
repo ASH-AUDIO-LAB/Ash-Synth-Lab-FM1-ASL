@@ -4136,6 +4136,7 @@ static void host_slot_make(uint32_t k)                /* USR k + 1: 2 s at 22.05
         r = r * 1103515245u + 12345u;
         d[i] = i % 2756u < 400u ? (uint8_t)(r >> 16) : 0x80u;
     }
+    h->crc = smp_crc32(d, h->data_len);
     h->zone[0].n = n;
     h->zone[0].le = n - 1u;
     h->zone[0].rate = 32768u;                        /* 22050 / 44100, Q16 */
@@ -4267,7 +4268,7 @@ static int test_slices(void)
         memcpy(hi0, sp.hi, sizeof hi0);
         for (k = 0; k < h->data_len; k++)
             d[k] = 0x80u;                            /* silence, the same length */
-        h->crc ^= 1u;
+        h->crc = smp_crc32(d, h->data_len);
         smp_user_scan(0);                            /* (the upload's END) */
         ui.force = 1; frame();
         ok = memcmp(lo0, sp.lo, sizeof lo0) || memcmp(hi0, sp.hi, sizeof hi0);
