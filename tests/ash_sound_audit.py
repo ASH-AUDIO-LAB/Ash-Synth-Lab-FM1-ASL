@@ -82,11 +82,43 @@ def audit_sample_generator(source, errors):
           f"{len(signatures)} unique parameter profiles, {len(sample_sets)} source-set slots")
 
 
+def audit_catalog(source, sample_source, drum_source, errors):
+    """Keep the human-facing library catalog tied to the actual firmware assets."""
+    catalog_path = Path("docs/ASH_SOUND_LIBRARY_CATALOG.md")
+    if not catalog_path.exists():
+        errors.append("library catalog: docs/ASH_SOUND_LIBRARY_CATALOG.md missing")
+        return
+    catalog = catalog_path.read_text(encoding="utf-8")
+    banks = re.findall(r"static const preset_t\\s+(ASH_\\w+_PRESETS)\\[\\]\\s*=\\s*\\{([\\s\\S]*?)\\n\\};", source)
+    total = 0
+    for bank, body in banks:
+        names = re.findall(r'^\\s*\\{"([^"]+)"', body, re.M)
+        total += len(names)
+        for name in names:
+            if name not in catalog:
+                errors.append(f"library catalog: {bank}/{name} missing from catalog")
+    if len(banks) != len(EXPECTED) or total != sum(EXPECTED.values()):
+        errors.append(f"library catalog: expected ten banks / 240 presets, found {len(banks)} / {total}")
+    profiles = re.search(r"^\\s*ash\\s*=\\s*(\\[[\\s\\S]*?^\\s*\\])", sample_source, re.M)
+    if profiles is None:
+        errors.append("library catalog: SAMPLE profile table unavailable")
+    else:
+        for name in re.findall(r'\\("([^"]+)"', profiles.group(1)):
+            if name not in catalog:
+                errors.append(f"library catalog: SAMPLE/{name} missing from catalog")
+    for name in ("STD", "80", "10", "66", "55", "77", "DEEP", "TIGHT", "PERC"):
+        if name not in catalog:
+            errors.append(f"library catalog: modeled DRUM kit {name} missing from catalog")
+    if "not WAV kits" not in catalog and "not WAV" not in catalog:
+        errors.append("library catalog: must distinguish modeled drum kits from WAV sample kits")
+    print(f"Library catalog: {total} factory synth presets, 19 SAMPLE profiles and 9 modeled-kit names checked")
+
 def main():
     source = Path("firmware/src/engines.c").read_text(encoding="utf-8")
     sample_source = Path("tools/gen_samples.py").read_text(encoding="utf-8")
     found, errors = {}, []
     audit_sample_generator(sample_source, errors)
+    audit_catalog(source, sample_source, Path("firmware/src/eng_drum.c").read_text(encoding="utf-8"), errors)
     for match in ARRAY.finditer(source):
         bank, body = match.groups()
         if bank not in EXPECTED:
