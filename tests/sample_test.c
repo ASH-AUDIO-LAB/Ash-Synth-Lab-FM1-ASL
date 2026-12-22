@@ -429,6 +429,20 @@ int main(int argc, char **argv)
     {
         smp_user_hdr_t saved = *(const smp_user_hdr_t *)host_slots;
         uint32_t k;
+        uint8_t saved_byte = ((uint8_t *)host_slots)[SMP_USER_DATA + 123u];
+        ((uint8_t *)host_slots)[SMP_USER_DATA + 123u] ^= 0x40u;
+        smp_user_scan(0);
+        check("USR1: a modified ADPCM payload fails CRC-32 and rejects every zone",
+              !usr_nz[0] && smp_set_missing(SMP_NSETS) && !usr_zone[0][0].n && !usr_zone[0][15].n);
+        ((uint8_t *)host_slots)[SMP_USER_DATA + 123u] = saved_byte;
+        ((smp_user_hdr_t *)host_slots)->crc ^= 1u;
+        smp_user_scan(0);
+        check("USR1: a corrupt CRC field rejects the complete sample slot",
+              !usr_nz[0] && smp_set_missing(SMP_NSETS) && !usr_zone[0][0].n);
+        *(smp_user_hdr_t *)host_slots = saved;
+        smp_user_scan(0);
+        check("USR1: restoring the original CRC and payload recovers all zones",
+              usr_nz[0] == 5u && !smp_set_missing(SMP_NSETS));
         ((smp_user_hdr_t *)host_slots)->version = 2u;
         smp_user_scan(0);
         check("USR1: unsupported header version rejects the whole slot",
