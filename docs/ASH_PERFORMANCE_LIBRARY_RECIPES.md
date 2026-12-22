@@ -4,6 +4,8 @@
 
 ## Design brief
 
+The same 12 collections are available as a machine-readable manifest at `assets/libraries/ash_performance_libraries.v1.json`. It records the exact factory engine/preset references, performance notes, all 19 SAMPLE profiles and the modeled kit names. The manifest is a curated index, not yet an on-device import format.
+
 Target sound: dark hypnotic techno, tribal techno and hardgroove. Keep sub information mono/centered, leave kick space, use short envelopes for groove material, and reserve long tails for sparse transitions. Build intensity with arrangement and modulation rather than permanently loud patches.
 
 Artist references are broad directional context only: René Wise (priority reference for hypnotic restraint), Chlär, Setaoc Mas, Yanamaste, Future.666, Mython, Marcal, Zisko, Ignez, Lara and JKS. No artist's sound bank or identity is represented as copied.
