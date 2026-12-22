@@ -334,7 +334,25 @@
     }
   ],
   "sample_profiles": [
-    "ASH PIANO"
+    "ASH PIANO",
+    "DARK PIANO",
+    "PIANO DUST",
+    "FLUTE AIR",
+    "DARK FLUTE",
+    "SAX STAB",
+    "SAX GRAIN",
+    "TRIBE HIT",
+    "SUB PIANO",
+    "FLUTE RITUAL",
+    "SUB SAX",
+    "RITUAL SAX",
+    "SUB CHANT",
+    "SUB PIANO EDGE",
+    "PIANO GLASS",
+    "FLUTE DUST",
+    "FLUTE CUT",
+    "SAX IRON",
+    "SAX SHADOW"
   ],
   "drum_kits": [
     "STD",
