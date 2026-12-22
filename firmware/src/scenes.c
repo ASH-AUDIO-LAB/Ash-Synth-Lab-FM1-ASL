@@ -7,15 +7,14 @@
  * Capture/morph are main-loop operations; publication is protected from the
  * audio ISR with the same guard used by motion.c.
  */
-#define SCENE_PARAMS 35u
+#define SCENE_PARAMS 34u
 static const uint8_t scene_param[SCENE_PARAMS] = {
     P_LEVEL, P_ATK, P_DEC, P_SUS, P_REL,
     P_ED_FLT, P_ED_PIT, P_ED_SHP,
     P_LRATE, P_LFADE, P_LD_PIT, P_LD_FLT, P_LD_SHP, P_LD_AMP,
     P_DIST, P_CHOR, P_DLY, P_REV, P_GLIDE, P_PAN, P_DETUNE, P_SPRD,
     P_IA, P_IB, P_IC, P_IMIX,
-    P_E0, P_E1, P_E2, P_E3, P_E4, P_E5, P_E6, P_E7,
-    P_LEVEL
+    P_E0, P_E1, P_E2, P_E3, P_E4, P_E5, P_E6, P_E7
 };
 static int16_t scene_value[2][NTRK][SCENE_PARAMS];
 static uint8_t scene_valid[2];
