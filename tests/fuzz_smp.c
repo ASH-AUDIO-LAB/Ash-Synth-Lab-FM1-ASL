@@ -84,6 +84,7 @@ int main(int argc, char **argv)
                 z->looped = (uint8_t)(rnd() % 2u); z->root16 = (int16_t)(rnd() % 4096u); z->pred = (int16_t)rnd();
             }
         }
+        h->crc = smp_crc32((const uint8_t *)h + SMP_USER_DATA, h->data_len <= SMP_USER_SIZE - SMP_USER_DATA ? h->data_len : 0u);
         /* half the time as the firmware does before a rescan (SMP_BEGIN / ERASE: the zones' n go to 0, sounding voices
          * end), half not: a slot that fails its check must leave no zone behind for a voice still on it (1.1) */
         if (rnd() % 2u) {
