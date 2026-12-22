@@ -316,6 +316,9 @@ Legacy stored kit IDs 1–3 are compatibility aliases and resolve to the support
 
 ## 4. Performance-oriented sound collections
 
+A more extensive twelve-collection performance index, including all 19 SAMPLE profiles and the modeled drum palette, is maintained in [ASH_PERFORMANCE_LIBRARY_RECIPES.md](ASH_PERFORMANCE_LIBRARY_RECIPES.md). Its references are checked by `tests/ash_performance_library_audit.py` during the host regression suite.
+
+
 The following are curated browsing concepts over the factory presets above, not extra preset banks. A patch may appear in more than one collection.
 
 | Collection | Intended role | Starting patches |
