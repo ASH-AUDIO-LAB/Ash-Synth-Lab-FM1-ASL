@@ -71,6 +71,20 @@ static void slc_user_scan(uint32_t k, int valid);   /* eng_slice.c: SLICE's slic
 #endif
 static uint32_t smp_user_gen;                       /* + 1 per slot scan (GRAIN: its seek index follows uploads) */
 
+/* CRC-32/ISO-HDLC, identical to zlib.crc32. Sample slots are scanned only
+ * after boot or a completed upload, never in the audio render path. */
+static uint32_t smp_crc32(const uint8_t *data, uint32_t n)
+{
+    uint32_t crc = 0xFFFFFFFFu, i;
+    for (i = 0; i < n; i++) {
+        uint32_t b, x = data[i];
+        crc ^= x;
+        for (b = 0; b < 8u; b++)
+            crc = (crc >> 1) ^ (0xEDB88320u & (uint32_t)-(int32_t)(crc & 1u));
+    }
+    return crc ^ 0xFFFFFFFFu;
+}
+
 /* (re)read slot k from flash: valid header -> zones usable; call after boot and after an upload
  * (main loop: SLICE scans the slot's audio here). The zones are checked in a copy: an unusable slot leaves
  * every zone of it empty (n 0: a voice still on it ends), never a half-checked one */
@@ -83,7 +97,8 @@ static void smp_user_scan(uint32_t k)
     usr_nz[k] = 0;
     slc_user_scan(k, 0);
     if (h->magic == SMP_USER_MAGIC && h->version == 1 && h->nz && h->nz <= 16u &&
-        h->data_len <= SMP_USER_SIZE - SMP_USER_DATA) {
+        h->data_len <= SMP_USER_SIZE - SMP_USER_DATA &&
+        smp_crc32(smp_user_xip(k) + SMP_USER_DATA, h->data_len) == h->crc) {
         base = (uint32_t)(uintptr_t)(smp_user_xip(k) + SMP_USER_DATA) - (uint32_t)(uintptr_t)SMP_DATA;
         for (nz = h->nz, i = 0; i < nz; i++) {
             smp_zone_t *z = &zt[i];
