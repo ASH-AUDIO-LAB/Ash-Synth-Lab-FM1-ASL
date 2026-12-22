@@ -89,21 +89,21 @@ def audit_catalog(source, sample_source, drum_source, errors):
         errors.append("library catalog: docs/ASH_SOUND_LIBRARY_CATALOG.md missing")
         return
     catalog = catalog_path.read_text(encoding="utf-8")
-    banks = re.findall(r"static const preset_t\\s+(ASH_\\w+_PRESETS)\\[\\]\\s*=\\s*\\{([\\s\\S]*?)\\n\\};", source)
+    banks = re.findall(r"static const preset_t\s+(ASH_\w+_PRESETS)\[\]\s*=\s*\{([\s\S]*?)\n\};", source)
     total = 0
     for bank, body in banks:
-        names = re.findall(r'^\\s*\\{"([^"]+)"', body, re.M)
+        names = re.findall(r'^\s*\{"([^"]+)"', body, re.M)
         total += len(names)
         for name in names:
             if name not in catalog:
                 errors.append(f"library catalog: {bank}/{name} missing from catalog")
     if len(banks) != len(EXPECTED) or total != sum(EXPECTED.values()):
         errors.append(f"library catalog: expected ten banks / 240 presets, found {len(banks)} / {total}")
-    profiles = re.search(r"^\\s*ash\\s*=\\s*(\\[[\\s\\S]*?^\\s*\\])", sample_source, re.M)
+    profiles = re.search(r"^\s*ash\s*=\s*(\[[\s\S]*?^\s*\])", sample_source, re.M)
     if profiles is None:
         errors.append("library catalog: SAMPLE profile table unavailable")
     else:
-        for name in re.findall(r'\\("([^"]+)"', profiles.group(1)):
+        for name in re.findall(r'\("([^"]+)"', profiles.group(1)):
             if name not in catalog:
                 errors.append(f"library catalog: SAMPLE/{name} missing from catalog")
     for name in ("STD", "80", "10", "66", "55", "77", "DEEP", "TIGHT", "PERC"):
