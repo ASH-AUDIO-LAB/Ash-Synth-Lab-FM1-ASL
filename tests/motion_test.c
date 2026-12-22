@@ -835,10 +835,40 @@ static int auto_list(void)
     ui_prefs &= ~PREF_LARGE;
     return bad;
 }
+static int scenes_ab_morph(void)
+{
+    uint32_t t;
+    int bad = 0;
+    scene_valid[0] = scene_valid[1] = 0;
+    bad += check("A/B morph refuses uncaptured scenes", scene_morph(64u) != 0);
+    for (t = 0; t < NTRK; t++) {
+        trk[t].p[P_LEVEL] = 12 + (int16_t)t;
+        trk[t].p[P_PAN] = -40 + (int16_t)t;
+    }
+    bad += check("Scene A captures all four tracks", scene_capture(0u) == 0 && scene_is_valid(0u));
+    for (t = 0; t < NTRK; t++) {
+        trk[t].p[P_LEVEL] = 112 - (int16_t)t;
+        trk[t].p[P_PAN] = 40 - (int16_t)t;
+    }
+    bad += check("Scene B captures independently from A", scene_capture(1u) == 0 && scene_is_valid(1u));
+    for (t = 0; t < NTRK; t++) {
+        trk[t].p[P_LEVEL] = 64;
+        trk[t].p[P_PAN] = 0;
+    }
+    bad += check("morph at A restores captured level and pan on every track", scene_morph(0u) == 0 &&
+        scene_morph_value() == 0u && trk[0].p[P_LEVEL] == 12 && trk[3].p[P_LEVEL] == 15 &&
+        trk[0].p[P_PAN] == -40 && trk[3].p[P_PAN] == -37);
+    bad += check("morph at B restores B level and pan on every track", scene_morph(127u) == 0 &&
+        scene_morph_value() == 127u && trk[0].p[P_LEVEL] == 112 && trk[3].p[P_LEVEL] == 109 &&
+        trk[0].p[P_PAN] == 40 && trk[3].p[P_PAN] == 37);
+    bad += check("mid morph interpolates continuously and rejects out-of-range values", scene_morph(64u) == 0 &&
+        trk[0].p[P_LEVEL] > 12 && trk[0].p[P_LEVEL] < 112 && scene_morph(128u) != 0);
+    return bad;
+}
 int main(void)
 {
     int bad = motion_recording() + motion_capacity() + probability_playback() + compact_project() + fun7_89() + loads_and_song() + repeat_mode();
-    bad += arp_new_modes();
+    bad += arp_new_modes() + scenes_ab_morph();
     bad += lock_playback() + lock_edit() + lock_project() + lock_ui() + lock_undo() + auto_list();
     printf("%s\n", bad ? "MOTION TEST FAILED" : "motion/chance/compact storage tests passed"); return bad != 0;
 }
